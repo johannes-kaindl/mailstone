@@ -2,22 +2,14 @@
 
 ## Project character
 
-Mail als Vault-Notiz: ein **Server-Ordner** entscheidet als Allowlist, was Notiz wird; die
-Message-ID ist die Identität, das `.eml` liegt als Treuefläche daneben. Dazu SMTP-Versand, den
-`calendar-notes` als iMIP-Transport registriert. Specs und Pläne liegen im Vault-Cockpit unter `_SDD/` (CORE-META-14), z. B. `_SDD/2026-08-23-mailstone-design.md`; Handproben-Protokoll `docs/SMOKE.md`.
+Mail als Vault-Notiz: ein **Server-Ordner** entscheidet als Allowlist, was Notiz wird; die Message-ID ist die Identität, das `.eml` liegt als Treuefläche daneben. Dazu SMTP-Versand, den `calendar-notes` als iMIP-Transport registriert. Specs und Pläne liegen im Vault-Cockpit unter `_SDD/` (CORE-META-14), z. B. `_SDD/2026-08-23-mailstone-design.md`; Handproben-Protokoll `docs/SMOKE.md`.
 
-> **Workspace-Standards (maintainer-lokal):** Die verbindliche Leitkonvention steht in
-> `_docs/CONVENTIONS.md` im Multi-Projekt-Workspace des Maintainers, `../../workspace/_docs` relativ zu
-> diesem Repo — nicht Teil dieses Repos, ignorieren falls im Klon nicht vorhanden. Modell
-> comply-or-explain.
+> **Workspace-Standards (maintainer-lokal):** Die verbindliche Leitkonvention steht in `_docs/CONVENTIONS.md` im Multi-Projekt-Workspace des Maintainers, `../../workspace/_docs` relativ zu diesem Repo — nicht Teil dieses Repos, ignorieren falls im Klon nicht vorhanden. Modell comply-or-explain.
 
 ## Architecture principles
 
-- `src/core/**` ist obsidian-/DOM-/node-frei (`npm run check:pure` verbietet dort auch
-  `process` und `window`). Sockets, Dateisystem und Secrets werden aus `src/obsidian/**`
-  hineingereicht.
-- Kit-Module nur über `npm run kit:sync` (Herkunfts-Header + `VENDOR.json`), nie von Hand:
-  `src/vendor/kit` (obsidian-kit, pur), `src/vendor/kit-obsidian`, `src/vendor/code-kit`.
+- `src/core/**` ist obsidian-/DOM-/node-frei (`npm run check:pure` verbietet dort auch `process` und `window`). Sockets, Dateisystem und Secrets werden aus `src/obsidian/**` hineingereicht.
+- Kit-Module nur über `npm run kit:sync` (Herkunfts-Header + `VENDOR.json`), nie von Hand: `src/vendor/kit` (obsidian-kit, pur), `src/vendor/kit-obsidian`, `src/vendor/code-kit`.
 - **Netzwerkfunktionen (Sync, Versand, Posteingang) laufen nur am Desktop:** `node:tls`/`node:net` kommen per dynamischem Import aus `src/obsidian/tls-transport.ts`, ein `Platform.isMobile`-Guard (`networkFeaturesAvailable` in `src/main.ts`) hält Befehle und Tabs auf Mobile aus. Das Plugin selbst lädt mobil (`isDesktopOnly: false`) und zeigt dort nur bereits synchronisierte Notizen. `src/obsidian/node-sockets.d.ts` ist bewusst kein Modul.
 
 ## Commands
@@ -38,26 +30,18 @@ npm run release                    # nur der Master (CORE-AGENT-14), nach Freiga
 
 ## Conventions
 
-- `eslint.config.mjs`, `scripts/check-no-inline-disables.mjs` und
-  `scripts/check-no-abs-paths.mjs` sind byte-identische Template-Kopien (Dach
-  `tools/release-template/` bzw. `_docs/templates/scripts/`) — Änderungen gehören in die Quelle.
+- `eslint.config.mjs`, `scripts/check-no-inline-disables.mjs` und `scripts/check-no-abs-paths.mjs` sind byte-identische Template-Kopien (Dach `tools/release-template/` bzw. `_docs/templates/scripts/`) — Änderungen gehören in die Quelle.
 - **`.github/workflows/release.yml`** ist ebenfalls eine byte-identische Template-Kopie (`tools/template_drift_check.py` bewacht sie). Releases fährt der Master über `npm run release` (CORE-AGENT-14); Regeln: `../.claude/rules/release-und-store.md`.
-- **Volles Gate ist `npm run gate`**, und es ist mehr als `typecheck`: Lint, drei Typprüfungen,
-  Unit, **Integration**, `check:pure`, Build und ein Bundle-Test. Wer nur `npm test` fährt,
-  sieht die Integrationstests nicht — durch genau diese Lücke lag ein Bruch tagelang auf `main`.
+- **Volles Gate ist `npm run gate`**, und es ist mehr als `typecheck`: Lint, drei Typprüfungen, Unit, **Integration**, `check:pure`, Build und ein Bundle-Test. Wer nur `npm test` fährt, sieht die Integrationstests nicht — durch genau diese Lücke lag ein Bruch tagelang auf `main`.
 - **Nutzer-Doku:** `docs/README.md` ist der Doku-Index (Diátaxis, nur Quadranten mit Inhalt), `docs/getting-started.md` und `docs/how-to/troubleshooting.md` sind die zwei Pflichtteile; alles andere unter `docs/` (`SMOKE.md`, `internal/`) ist Maintainer-Material und wird aus der README nicht verlinkt. Die Symptomtexte im Troubleshooting sind wörtliche Strings aus `src/i18n/strings.ts`: wer dort einen Text ändert, zieht die Doku mit (CORE-META-18). Die README-Bilder entstehen mit `npm run shots` in einer Zweitinstanz (Vertrag `docs/images/README.md`); zwei Dinge daran sind gesetzt statt gemessen (Konto und Laufzustand im Seitenpanel), weil ein Sync ein echtes Postfach braucht.
 
 ## Gotchas
 
 **Ein Sync-Lauf darf `\Seen` nie setzen.**
 
-Lesende Pfade nutzen `EXAMINE` und `BODY.PEEK[…]`, nie `SELECT` oder `BODY[…]`. Das ist ein
-Vertrag gegenüber dem Postfach des Nutzers, kein Implementierungsdetail: eine Mail, die
-mailstone gespiegelt hat, muss im Mailprogramm weiterhin ungelesen aussehen — im Ordner
-`Belege` steuert ein anderer Abholer (paperless-ngx) über genau dieses „ungelesen".
+Lesende Pfade nutzen `EXAMINE` und `BODY.PEEK[…]`, nie `SELECT` oder `BODY[…]`. Das ist ein Vertrag gegenüber dem Postfach des Nutzers, kein Implementierungsdetail: eine Mail, die mailstone gespiegelt hat, muss im Mailprogramm weiterhin ungelesen aussehen — im Ordner `Belege` steuert ein anderer Abholer (paperless-ngx) über genau dieses „ungelesen".
 
-**Seit M4 ist der Client nicht mehr rein lesend, sondern in zwei Typen geteilt** — und die
-Grenze bewacht der Compiler, nicht die Aufmerksamkeit eines Reviewers:
+**Seit M4 ist der Client nicht mehr rein lesend, sondern in zwei Typen geteilt** — und die Grenze bewacht der Compiler, nicht die Aufmerksamkeit eines Reviewers:
 
 | Einstieg | Typ | Kann | Wer nimmt ihn |
 |---|---|---|---|
@@ -100,14 +84,6 @@ Keine.
 
 ## UI-Abweichungen
 
-Deklaration nach `UI-STANDARD.md` §1a — von einem verbindlichen §8-Baustein abzuweichen ist
-erlaubt, stillschweigend abzuweichen nicht.
+Deklaration nach `UI-STANDARD.md` §1a — von einem verbindlichen §8-Baustein abzuweichen ist erlaubt, stillschweigend abzuweichen nicht.
 
-- **endpoint-list** — Grund: `taskPresetGroup` in `src/obsidian/settings-tab.ts` ist ein
-  schlichter Schlüssel/Wert-Editor für `taskPreset` (zwei Textfelder je Zeile), keine
-  Provider-Endpunkte. Der Kit-Baustein `buildEndpointList` ist auf Endpunkte zugeschnitten (URL +
-  Schlüssel + Modell-Dropdown + Probe + Presets) und in mailstone nicht vendort — ihn für zwei
-  Textfelder zu importieren wäre semantisch falsch und zöge unbenutzten Ballast (Modell-Cache,
-  Erreichbarkeitsprobe) mit. Struktur ist trotzdem dieselbe native `SettingDefinitionList`
-  (Add/Delete, `emptyState`) wie bei den Konten, nicht neu erfunden.
-  gilt-solange: `src/obsidian/settings-tab.ts` enthaelt-nicht `from "../vendor/kit-obsidian/endpoint-list"`.
+- **endpoint-list** — Grund: `taskPresetGroup` in `src/obsidian/settings-tab.ts` ist ein schlichter Schlüssel/Wert-Editor für `taskPreset` (zwei Textfelder je Zeile), keine Provider-Endpunkte. Der Kit-Baustein `buildEndpointList` ist auf Endpunkte zugeschnitten (URL + Schlüssel + Modell-Dropdown + Probe + Presets) und in mailstone nicht vendort — ihn für zwei Textfelder zu importieren wäre semantisch falsch und zöge unbenutzten Ballast (Modell-Cache, Erreichbarkeitsprobe) mit. Struktur ist trotzdem dieselbe native `SettingDefinitionList` (Add/Delete, `emptyState`) wie bei den Konten, nicht neu erfunden. gilt-solange: `src/obsidian/settings-tab.ts` enthaelt-nicht `from "../vendor/kit-obsidian/endpoint-list"`.
