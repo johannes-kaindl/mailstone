@@ -14,7 +14,7 @@ This step needs no mailbox and no network: Mailstone can turn `.eml` files you a
 
 1. Put one or two `.eml` files into a folder of your vault, for example `Import`. Most mail programs can save a message as `.eml`.
 2. Open the command palette and run **Mailstone: Import .eml files from a vault folder**.
-3. In the dialog *Vault folder containing .eml files*, enter the folder (the field suggests your vault folders) and press **OK**.
+3. In the folder dialog (*Vault folder containing .eml files*), type part of the folder name, pick the folder and press **Enter**.
 
 A notice reports the result, for example *Imported 2 mails (0 updated, 0 skipped, 0 errors)*. Your notes are now in `Mail/<year>/`, named `<date>-<time>-<subject>.md`, and the original messages sit in `Mail/<year>/_eml/`. Open a note: the front matter carries sender, recipients, date and `mail_id`, and the message body sits between the `%% mailstone:begin %%` and `%% mailstone:end %%` markers. Write your own text **outside** those markers — it is never overwritten.
 
@@ -32,7 +32,7 @@ Before you start, make two folders on your mail server (in webmail or your mail 
 ## 4. Sync your first real message
 
 1. On the server, move one message into your allowlist folder — from your phone, from webmail, from a mail rule.
-2. Open the sidebar with the mail icon in the ribbon (or **Mailstone: Open the sidebar panel**) and press **Synchronise now** on your account.
+2. Open the sidebar with the mail icon in the ribbon (or **Mailstone: Open mail cockpit**) and press **Synchronise now** on your account.
 
 The panel shows what the run did (for example *1 new*), and the note appears in `Mail/<year>/`. From here on, Mailstone repeats this every five minutes (adjustable per account). Your message is still unread in your mail program: Mailstone reads without marking anything as read.
 

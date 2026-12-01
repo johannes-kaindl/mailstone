@@ -6,7 +6,7 @@ import { MailstoneSettingTab } from "./obsidian/settings-tab";
 import { createAttachmentResolver } from "./obsidian/attachment-targets";
 import { importEmlFolder } from "./obsidian/import-eml";
 import { noticeNotifier, type Notifier } from "./obsidian/notifier";
-import { FolderPromptModal } from "./obsidian/modals/folder-prompt";
+import { pickFolder } from "./vendor/kit-obsidian/pick-note";
 import { obsidianSecretStore } from "./vendor/kit-obsidian/secrets";
 import { nodeSocketTransport } from "./obsidian/tls-transport";
 import { createStatusBarItem, statusBarEnabled, type StatusBarItemHandle } from "./vendor/kit-obsidian/status-bar-item";
@@ -438,9 +438,9 @@ export default class MailstonePlugin extends Plugin {
     // es startet keinen Lauf mehr — "sync-mailbox" in der Befehlspalette bleibt der Weg fuer
     // einen direkten Sync ohne die Seitenleiste zu oeffnen.
     this.registerView(VIEW_TYPE_MAILSTONE, (leaf) => new MailstoneView(leaf, this.cockpitHost(notify), this.inboxHost(notify, secrets)));
-    this.addRibbonIcon("mail", t("cockpit.title"), () => { void activateMailstoneView(this.app); });
-    // Eigener Schluessel statt cockpit.title: Obsidian stellt jedem Kommandonamen den
-    // Plugin-Namen voran — mit dem View-Titel stuende in der Palette „Mailstone: Mailstone".
+    this.addRibbonIcon("mail", t("view.title"), () => { void activateMailstoneView(this.app); });
+    // UI-STANDARD §11 Variante A (Entscheidung 2026-11-25): die Ansicht traegt den Gegenstand-Titel „Mail cockpit“, der Befehl
+    // folgt ihm („Open mail cockpit“); Obsidian stellt den Plugin-Namen selbst voran.
     this.addCommand({ id: "open-cockpit", name: t("cmd.openCockpit.name"), callback: () => { void activateMailstoneView(this.app); } });
     // Auto-Oeffnen ist Opt-in, Default aus (REGISTRY: Opt-in-Gate fuer Startup-Seiteneffekt).
     this.app.workspace.onLayoutReady(() => {
@@ -505,8 +505,10 @@ export default class MailstonePlugin extends Plugin {
       id: "import-eml-folder",
       name: t("cmd.importEml.name"),
       callback: async () => {
-        const folder = await new FolderPromptModal(this.app, t("import.prompt.folder")).prompt();
-        if (!folder) return;
+        // Kit-Dialog (K12): nur vorhandene Ordner, ohne Vault-Wurzel; Abbruch ist `null`.
+        const picked = await pickFolder(this.app, { strings: { lang: getLang(), placeholder: t("import.prompt.folder") } });
+        if (!picked) return;
+        const folder = picked.path;
         // finally: die Zone-Hashes der bereits geschriebenen Notizen muessen auch dann
         // persistiert werden, wenn der Lauf unterwegs wirft — sonst gilt beim naechsten Lauf
         // jede davon als fremd editiert (zone-edited) und wird nie wieder aktualisiert.

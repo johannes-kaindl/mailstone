@@ -5,17 +5,20 @@ import type { MailIndex } from "../core/mirror/apply";
 import type { MailProfile } from "../core/mirror/profile";
 import { setFrontmatterField } from "../core/merge/merge";
 import { normalizeMessageId } from "../core/mime/headers";
-import { ensureDir } from "../vendor/code-kit/ensure-dir";
+import { ensureVaultFolder } from "../vendor/kit-obsidian/vault-folder";
 import { vaultDirname } from "../vendor/kit/vault-path";
 import { errorMessage } from "../vendor/kit/error-message";
 
 export type { PlanExecutionResult, PlanExecutor, ZoneHashStore };
 
-/** Der Ordner und seine fehlenden Eltern: `ensureDir` aus code-kit (prueft nach einem Wurf die Wirkung, nicht den Fehlertext — Sync und
- *  Kommandos laufen nebeneinander und legen denselben Ordner an). Angelegt wird ueber `vault.createFolder`, nicht `adapter.mkdir`: so kennt der
- *  Vault den Ordner sofort, die Notiz danach landet nicht in einem Ordner, den erst der Watcher meldet. */
+/** Der Ordner und seine fehlenden Eltern ueber den Kit-Baustein `ensureVaultFolder` (K15, Welle 39): Wettlauf zwischen Sync und Kommandos,
+ *  Eltern und `vault.createFolder` regelt das Kit (die fruehere Begruendung „erst nach dem Watcher“ fuer createFolder statt adapter.mkdir ist laut
+ *  Kit-Messung an Obsidian 1.15.1 unbelegt). Der Baustein wirft nie; ein Fehlschlag (`not-a-folder`: eine Datei liegt am Ort) wird hier zum Wurf,
+ *  damit der Plan wie bisher als Fehler der einzelnen Mail zaehlt. Geschrieben wird weiter in den geplanten Pfad, wie vorher: die Schreibung eines
+ *  schon vorhandenen Ordners (`result.path`) uebernimmt mailstone nicht, weil `emlPath` und die Links der Notiz am geplanten Pfad haengen. */
 async function ensureFolder(app: App, path: string): Promise<void> {
-  await ensureDir({ exists: (p) => app.vault.adapter.exists(p), mkdir: async (p) => { await app.vault.createFolder(p); } }, normalizePath(path));
+  const r = await ensureVaultFolder(app, path);
+  if (!r.ok) throw new Error(r.message);
 }
 
 const dirOf = vaultDirname;

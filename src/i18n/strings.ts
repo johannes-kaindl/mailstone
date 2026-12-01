@@ -115,7 +115,7 @@ export const en = {
 
   "cmd.sync.name": "Synchronise mailbox folder",
   "cmd.checkWaiting.name": "Check waiting mails",
-  "cmd.openCockpit.name": "Open the sidebar panel",
+  "cmd.openCockpit.name": "Open mail cockpit",
   "cmd.showFollowUps.name": "Show follow-up mails",
   "status.sync.running": "Mailstone: synchronising…",
   "status.sync.idle": "Mailstone: {0} notes updated · last sync {1}",
@@ -231,6 +231,7 @@ export const en = {
   "error.command.unexpected": "Something went wrong before anything was written. Nothing was changed.",
 
   "cockpit.title": "Mailstone",
+  "view.title": "Mail cockpit",
   "cockpit.syncAll": "Synchronise all",
   "cockpit.syncOne": "Synchronise now",
   "cockpit.empty": "No accounts set up yet.",
@@ -458,7 +459,7 @@ export const de: typeof en = {
 
   "cmd.sync.name": "Postfach-Ordner synchronisieren",
   "cmd.checkWaiting.name": "Wartende Mails prüfen",
-  "cmd.openCockpit.name": "Seitenleiste öffnen",
+  "cmd.openCockpit.name": "Mail-Cockpit öffnen",
   "cmd.showFollowUps.name": "Folge-Mails anzeigen",
   "status.sync.running": "Mailstone: synchronisiert…",
   "status.sync.idle": "Mailstone: {0} Notizen aktualisiert · zuletzt {1}",
@@ -574,6 +575,7 @@ export const de: typeof en = {
   "error.command.unexpected": "Es ist etwas schiefgelaufen, bevor irgendetwas geschrieben wurde. Es wurde nichts geändert.",
 
   "cockpit.title": "Mailstone",
+  "view.title": "Mail-Cockpit",
   "cockpit.syncAll": "Alle synchronisieren",
   "cockpit.syncOne": "Jetzt synchronisieren",
   "cockpit.empty": "Noch kein Konto eingerichtet.",

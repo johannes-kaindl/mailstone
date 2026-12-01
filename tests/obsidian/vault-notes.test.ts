@@ -108,6 +108,19 @@ describe("vaultPlanExecutor", () => {
     expect(r.errors[0]?.message).toContain("Kein Schreibrecht");
   });
 
+  // K15 (Welle 39): ensureVaultFolder wirft nie und meldet eine Datei am Ort des Ordners als `not-a-folder`; vault-notes macht daraus einen Fehler
+  // der einzelnen Mail, statt die Notiz in einen Pfad unter einer Datei zu schreiben.
+  it("eine Datei am Ort des Ordners ist ein Fehler der Mail, keine Notiz entsteht", async () => {
+    const app = makeApp();
+    await app.vault.create("Mail", "ich bin eine Datei");
+    const ex = vaultPlanExecutor(app, { get: () => null, set: () => {} });
+    const r = await ex.execute([{ kind: "create", path: "Mail/2026/x.md", emlPath: null, content: "x", eml: new Uint8Array([1]), mailId: "a@x", zoneHash: "h" }]);
+    expect(r.created).toBe(0);
+    expect(r.errors).toHaveLength(1);
+    expect(r.errors[0]?.message).toContain("Mail");
+    expect(await app.vault.adapter.exists("Mail/2026/x.md")).toBe(false);
+  });
+
   it("Fehler bei einem Plan stoppt die anderen nicht und landet in errors", async () => {
     const app = makeApp();
     const echt = app.vault.create;

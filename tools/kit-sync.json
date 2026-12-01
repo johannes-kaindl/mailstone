@@ -34,8 +34,7 @@
         "frontmatter-field",
         "settings_schema",
         "is-record",
-        "num",
-        "ensure-dir"
+        "num"
       ]
     },
     {
@@ -69,7 +68,8 @@
       "modules": [
         "secrets",
         "error-message",
-        "placeholder"
+        "placeholder",
+        "ensure-dir"
       ],
       "vendorJson": "src/vendor/code-kit"
     },
@@ -100,7 +100,8 @@
         "capability-apis",
         "pseudonymizer-call",
         "pseudonymizer-call-strings",
-        "segmented-control"
+        "segmented-control",
+        "vault-folder"
       ],
       "rewrite": [
         [
@@ -110,6 +111,20 @@
         [
           "../pure/",
           "../kit/"
+        ]
+      ]
+    },
+    {
+      "dir": "src/vendor/kit-obsidian",
+      "source": "obsidian-kit",
+      "from": "src/obsidian",
+      "modules": [
+        "pick-note"
+      ],
+      "rewrite": [
+        [
+          "../vendor/code-kit/pure/",
+          "../code-kit/"
         ]
       ]
     },

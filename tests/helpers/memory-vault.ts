@@ -69,6 +69,15 @@ export function makeApp(seed?: { path: string; frontmatter: Record<string, FmVal
   app.vault.getFileByPath = (path: string): TFile | null => files.get(path)?.file ?? null;
 
   app.vault.adapter.exists = async (path: string): Promise<boolean> => files.has(path) || folders.has(path);
+  // Fuer obsidian-kit `ensureVaultFolder` (K15): `stat` unterscheidet Datei und Ordner, `list` liefert die direkten Kinder (die Schreibung
+  // vorhandener Ordner). Ein Ordner, der nur als Elternteil einer Datei existiert, zaehlt nicht: angelegt wird er wie in Obsidian ueber createFolder.
+  app.vault.adapter.stat = async (path: string): Promise<{ type: "file" | "folder" } | null> =>
+    files.has(path) ? { type: "file" } : folders.has(path) ? { type: "folder" } : null;
+  app.vault.adapter.list = async (dir: string): Promise<{ files: string[]; folders: string[] }> => {
+    const prefix = dir === "/" || dir === "" ? "" : `${dir}/`;
+    const child = (p: string): boolean => p.startsWith(prefix) && p.length > prefix.length && !p.slice(prefix.length).includes("/");
+    return { files: [...files.keys()].filter(child), folders: [...folders].filter(child) };
+  };
   app.vault.adapter.read = async (path: string): Promise<string> => {
     const e = files.get(path);
     if (!e || isBinary(e.content)) throw new Error(`memory-vault: keine Textdatei: ${path}`);

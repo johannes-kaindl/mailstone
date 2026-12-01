@@ -21,7 +21,7 @@ export class MailstoneView extends ItemView {
   }
 
   getViewType(): string { return VIEW_TYPE_MAILSTONE; }
-  getDisplayText(): string { return t("cockpit.title"); }
+  getDisplayText(): string { return t("view.title"); }
   getIcon(): string { return "mail"; }
 
   async onOpen(): Promise<void> {
