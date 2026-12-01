@@ -150,7 +150,7 @@ button.okit-hub-more.is-hidden { display: none; }
 .mailstone-consent-from { display: flex; align-items: center; gap: var(--size-4-2); margin-block: var(--size-4-2); }
 .mailstone-consent-body { max-height: 12em; overflow: auto; white-space: pre-wrap; font-size: var(--font-ui-smaller); background: var(--background-secondary); padding: var(--size-4-2); border-radius: var(--radius-s); }
 
-/* Kit: segmented-control (obsidian-kit 0.100.0, SEGMENTED_CONTROL_CSS) — Schalter „Pseudonymisieren“ */
+/* Kit: segmented-control (obsidian-kit 0.115.0, SEGMENTED_CONTROL_CSS) — Schalter „Pseudonymisieren“ */
 .okit-segmented {
   display: inline-flex; flex-wrap: nowrap; align-items: stretch;
   border: 1px solid var(--background-modifier-border); border-radius: var(--radius-s);
@@ -171,6 +171,9 @@ button.okit-hub-more.is-hidden { display: none; }
 }
 .okit-segmented-btn:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: -2px; }
 .okit-segmented-btn:disabled { color: var(--text-faint); cursor: not-allowed; }
-
-/* Tippfläche mindestens 44 px am Telefon (UI-STANDARD). */
-.is-mobile .okit-segmented-btn { min-height: var(--size-4-11); }
+/* Am Telefon eine Tippfläche von mindestens 44 px (Welle 38, K4; vorher rund 21 px bei allen Trägern). Drei Selektorteile mit Element: die Kit-Mobilregel, damit Obsidians Knopfregeln am Telefon nicht gewinnen. */
+.is-mobile .okit-segmented button.okit-segmented-btn {
+  min-height: calc(var(--size-4-10) + var(--size-4-1));
+  min-width: calc(var(--size-4-10) + var(--size-4-1));
+  padding-inline: var(--size-4-3);
+}

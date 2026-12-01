@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.111.0, src/obsidian/segmented-control.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.115.0, src/obsidian/segmented-control.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /**
  * Segment-Schalter (UI-STANDARD §8, Zustands-Knopf für mehr als zwei Stellungen): eine Gruppe von Knöpfen, von denen
  * genau einer gewählt ist — „Aus · Beschreibung · Ganz".
@@ -143,4 +143,10 @@ export const SEGMENTED_CONTROL_CSS = `
 }
 .okit-segmented-btn:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: -2px; }
 .okit-segmented-btn:disabled { color: var(--text-faint); cursor: not-allowed; }
+/* Am Telefon eine Tippfläche von mindestens 44 px (Welle 38, K4; vorher rund 21 px bei allen Trägern). Drei Selektorteile mit Element: die Kit-Mobilregel, damit Obsidians Knopfregeln am Telefon nicht gewinnen. */
+.is-mobile .okit-segmented button.okit-segmented-btn {
+  min-height: calc(var(--size-4-10) + var(--size-4-1));
+  min-width: calc(var(--size-4-10) + var(--size-4-1));
+  padding-inline: var(--size-4-3);
+}
 `;

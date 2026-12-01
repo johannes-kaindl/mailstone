@@ -1,7 +1,7 @@
 {
   "source": "obsidian-kit",
-  "version": "0.111.0",
-  "sha": "3ba6442",
+  "version": "0.115.0",
+  "sha": "166ccc8",
   "vendored": "frontmatter.ts, frontmatter-patch.ts, vault-path.ts, pseudonymizer-source.ts, image-gen-provider.ts, ocr-provider.ts, describe-provider.ts",
   "license": "AGPL-3.0-or-later"
 }

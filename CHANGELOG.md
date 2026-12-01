@@ -4,6 +4,9 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+- **The three-way switch “Pseudonymize” in the settings has larger buttons on a phone** (at least 44 px each), from the shared obsidian-kit control.
+
 ## [0.15.0] — 2026-11-25
 
 ### Fixed

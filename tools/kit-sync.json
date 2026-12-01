@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.111.0"
+      "ref": "0.115.0"
     },
     "code-kit": {
-      "ref": "0.91.1"
+      "ref": "0.96.0"
     }
   },
   "targets": [
@@ -33,6 +33,7 @@
         "bytes-equal",
         "frontmatter-field",
         "settings_schema",
+        "is-record",
         "num",
         "ensure-dir"
       ]
