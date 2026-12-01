@@ -61,7 +61,7 @@ import { copyFileSync, existsSync, readFileSync, rmSync, writeFileSync } from "n
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { attachTo, beimAbbruch, bereiteInstanzVor, clickReal, istAbgebrochen, pollUntil, releaseAlwaysOnTop, requireVisible, schliesseEinstellungen, type Cdp } from "../../tools/obsidian-cdp/cdp.js";
+import { attachTo, beimAbbruch, bereiteInstanzVor, clickReal, istAbgebrochen, pollUntil, releaseAlwaysOnTop, requireVisible, schliesseDialog, schliesseEinstellungen, type Cdp } from "../../tools/obsidian-cdp/cdp.js";
 import { createBilanz, parseArgs, runDriver } from "../../tools/obsidian-cdp/bilanz.js";
 import { requireEigenerBuild } from "../../tools/obsidian-cdp/vault.js";
 
@@ -73,6 +73,8 @@ const REPO_ROOT = resolve(fileURLToPath(new URL(".", import.meta.url)));
 
 const PLUGIN_ID = "mailstone";
 const VIEW_TYPE = "mailstone-cockpit";
+/** Beschriftung des Ribbon-Symbols bei englischer Oberflaeche (`view.title`, seit Welle 39 der Gegenstand-Titel, vorher „Mailstone“). */
+const RIBBON_TITEL = "Mail cockpit";
 /** Konto-Id des Testkontos. Distinkt genug, dass ein Rest im Vault als Testrest erkennbar ist. */
 const SMOKE_ACCOUNT_ID = "gui-smoke-testkonto";
 // `deleteSecret` statt `setSecret(id, "")`: das Leeren lässt den Meta-Eintrag im Schlüsselbund stehen (Task „Treiber-Skripte räumen ihren Platzhalter-Schlüssel nicht ab“).
@@ -90,6 +92,8 @@ const TASKNOTES_NOTIZ_PFAD = "gui-smoke-tasknotes-notiz.md";
 const NAMEN = {
   V4: "V4 genau ein View-Type",
   V8: "V8 Kommandoname nennt die Handlung",
+  V26: "V26 Öffner nennt den Gegenstand des Ansichtstitels (§11 Variante A)",
+  V25: "V25 Import fragt den Ordner im Suchdialog (pickFolder), Escape importiert nichts",
   V10: "V10 Lauf-Anzeige dreht in der Kopfzeile, nicht in der Kontozeile",
   V3a: "V3a Ribbon öffnet, ohne einen Lauf zu starten",
   V3b: "V3b Befehlspalette startet weiterhin einen Lauf",
@@ -333,6 +337,71 @@ async function v8_kommandoname(cdp: Cdp): Promise<void> {
   );
 }
 
+/** UI-STANDARD §11 Variante A (Welle 39): die Ansicht traegt einen Gegenstand-Titel, der Oeffnen-Befehl nennt ihn („Open mail cockpit“ zu
+ *  „Mail cockpit“). Gelesen am registrierten Befehl und an `getDisplayText()` einer offenen Ansicht, nicht am Wortlaut im Quelltext. */
+async function v26_oeffnerNenntAnsichtstitel(cdp: Cdp): Promise<void> {
+  await cockpitOeffnen(cdp);
+  const r = await pollUntil<{ name: string; titel: string }>(
+    cdp,
+    `const leaf = app.workspace.getLeavesOfType(${JSON.stringify(VIEW_TYPE)})[0];
+     const name = app.commands.commands[${JSON.stringify(PLUGIN_ID + ":open-cockpit")}]?.name ?? null;
+     if (!leaf || !name) return null;
+     return { name, titel: leaf.view.getDisplayText() };`,
+    5000, 200,
+  );
+  if (r === null) { nichtErreicht("V26", "Ansicht oder Befehl open-cockpit nicht gefunden"); return; }
+  const rumpf = r.name.replace(/^Mailstone:\s*/i, "").trim().toLowerCase();
+  const titel = r.titel.trim().toLowerCase();
+  pruefe("V26", titel !== "mailstone" && rumpf.includes(titel), `Befehl „${r.name}“, Ansichtstitel „${r.titel}“`);
+  await cockpitSchliessen(cdp);
+}
+
+/** Ordner, den V25 im Suchdialog erwartet; der Punkt legt ihn an und raeumt ihn wieder ab. */
+const IMPORT_ORDNER = "gui-smoke-import-ordner";
+
+/** K12 (Welle 39): der Befehl „.eml-Dateien aus einem Vault-Ordner importieren“ fragt den Ordner in Obsidians Suchdialog (`pickFolder`,
+ *  `.prompt` mit `.suggestion-item`), der Platzhalter ist der bisherige Feldtext, und ein Abbruch (Escape) importiert nichts. Der Altdialog
+ *  (`FolderPromptModal`) war ein `.modal` mit Textfeld und Knoepfen, kein `.prompt`: er macht den Punkt rot. */
+async function v25_importOrdnerDialog(cdp: Cdp): Promise<void> {
+  await evaluieren(cdp, `if (!app.vault.getFolderByPath(${JSON.stringify(IMPORT_ORDNER)})) await app.vault.createFolder(${JSON.stringify(IMPORT_ORDNER)}); return true;`);
+  try {
+    const vorher = await evaluieren<number>(cdp, `return app.vault.getMarkdownFiles().length;`);
+    await evaluieren(cdp, `app.commands.executeCommandById(${JSON.stringify(PLUGIN_ID + ":import-eml-folder")}); return true;`);
+    const dialog = await pollUntil<{ platzhalter: string; eintraege: string[]; altdialog: boolean }>(
+      cdp,
+      `const p = activeDocument.querySelector(".prompt");
+       if (!p) return null;
+       const items = [...p.querySelectorAll(".suggestion-item")].map((e) => e.textContent ?? "");
+       if (items.length === 0) return null;
+       return { platzhalter: p.querySelector("input")?.getAttribute("placeholder") ?? "", eintraege: items, altdialog: !!activeDocument.querySelector(".modal .setting-item input[type=text]") };`,
+      5000, 200,
+    );
+    if (dialog === null) { pruefe("V25", false, "kein Suchdialog (.prompt mit Eintraegen) binnen 5 s"); return; }
+    // Der Suchdialog ist `.prompt` in einem `.modal-container`, kein `.modal`: der Brücken-Baustein `schliesseDialog` sieht ihn nicht (Lauf
+    // 2026-12-01: „Escape nicht gesendet“, der offene Dialog liess die folgenden Punkte rot). Geschlossen wird wie ein Nutzer: Klick auf den
+    // Hintergrund, sonst Escape am Suchfeld.
+    const zu = await evaluieren<{ weg: string }>(
+      cdp,
+      `const c = activeDocument.querySelector(".modal-container .prompt")?.closest(".modal-container");
+       if (!c) return { weg: "schon zu" };
+       const bg = c.querySelector(".modal-bg");
+       if (bg) { bg.click(); return { weg: "Hintergrund" }; }
+       c.querySelector("input")?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true }));
+       return { weg: "Escape" };`,
+    );
+    const geschlossen = await pollUntil<boolean>(cdp, `return !activeDocument.querySelector(".prompt");`, 3000, 100);
+    if (geschlossen !== true) await schliesseDialog(cdp, { escapeRueckfall: true }).catch(() => undefined);
+    // Der Abbruch meldet sich eine Makroaufgabe nach onClose; danach darf keine Notiz entstanden sein.
+    await warte(500);
+    const nachher = await evaluieren<number>(cdp, `return app.vault.getMarkdownFiles().length;`);
+    const offen = await evaluieren<boolean>(cdp, `return !!activeDocument.querySelector(".prompt");`);
+    const ok = dialog.platzhalter === "Vault folder containing .eml files" && dialog.eintraege.includes(IMPORT_ORDNER) && !dialog.altdialog && !offen && nachher === vorher;
+    pruefe("V25", ok, `Platzhalter „${dialog.platzhalter}“, ${String(dialog.eintraege.length)} Ordner (${IMPORT_ORDNER} ${dialog.eintraege.includes(IMPORT_ORDNER) ? "dabei" : "fehlt"}), geschlossen über ${zu.weg}, danach offen: ${String(offen)}, Notizen ${String(vorher)} → ${String(nachher)}`);
+  } finally {
+    await evaluieren(cdp, `const f = app.vault.getFolderByPath(${JSON.stringify(IMPORT_ORDNER)}); if (f && f.children.length === 0) await app.vault.delete(f); return true;`).catch(() => undefined);
+  }
+}
+
 async function v3_ribbonOeffnetNurUndPaletteLaeuft(cdp: Cdp): Promise<void> {
   await cockpitSchliessen(cdp);
   const vorher = await laufStand(cdp);
@@ -409,7 +478,7 @@ async function warteAufNeuenLauf(cdp: Cdp, vorher: number | null, frist: number)
 }
 
 async function ribbonKlicken(cdp: Cdp): Promise<boolean> {
-  const ausdruck = `document.querySelector(".side-dock-ribbon-action[aria-label=\\"Mailstone\\"]")`;
+  const ausdruck = `document.querySelector(".side-dock-ribbon-action[aria-label=\\"${RIBBON_TITEL}\\"]")`;
   const da = await evaluieren<boolean>(cdp, `return !!${ausdruck};`);
   if (!da) return false;
   // Echter Mausklick statt `element.click()`: ein synthetischer Klick trägt `isTrusted:false`
@@ -1486,6 +1555,8 @@ async function main(): Promise<void> {
     console.log("── Registrierung (ohne Neustart messbar)");
     await v4_genauEinViewType(cdp);
     await v8_kommandoname(cdp);
+    await v26_oeffnerNenntAnsichtstitel(cdp);
+    await v25_importOrdnerDialog(cdp);
     console.log("");
 
     console.log("── Lauf-Anzeige (Gegenstelle: Schweige-Server)");
