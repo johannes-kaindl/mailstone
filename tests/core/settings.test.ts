@@ -17,23 +17,6 @@ describe("settings", () => {
     expect(s.profile.fields.from).toBe("from");
     expect(s.profile.fields.richtung).toBe("richtung");
   });
-  // Fix-Runde 1, Task 7: taskPreset kennt keinen boolean mehr (toFm/needsQuoting machen daraus
-  // immer die Zeichenkette "false", nie ein echtes YAML-Bool — s. Kommentar an
-  // MailstoneSettings). loadSettings darf an einem aelteren data.json mit einem solchen Wert
-  // trotzdem nicht hart brechen.
-  it("loadSettings behaelt gueltige taskPreset-Werte (string/number)", () => {
-    const s = loadSettings({ taskPreset: { status: "open", prio: 1 } });
-    expect(s.taskPreset).toEqual({ status: "open", prio: 1 });
-  });
-  it("loadSettings wirft einen booleschen taskPreset-Wert aus einem aelteren data.json still weg", () => {
-    const s = loadSettings({ taskPreset: { status: "open", archived: true } });
-    expect(s.taskPreset).toEqual({ status: "open" });
-  });
-  it("loadSettings faellt bei fremdem taskPreset (Array/Objekt/null) auf {} zurueck, ohne zu werfen", () => {
-    expect(() => loadSettings({ taskPreset: ["junk"] })).not.toThrow();
-    expect(loadSettings({ taskPreset: ["junk"] }).taskPreset).toEqual({});
-    expect(loadSettings({ taskPreset: null }).taskPreset).toEqual({});
-  });
   it("newAccount + secretIdFor", () => {
     const a = newAccount("privat");
     expect(a.secretId).toBe(secretIdFor("privat"));
@@ -207,9 +190,21 @@ describe("onCreate-Enum", () => {
     expect(s.profile.onCreate).toEqual({ type: "mail" });
   });
 
-  it("loadSettings faellt bei einem nicht erlaubten onCreate-Wert auf das Default-onCreate zurueck", () => {
+  it("loadSettings setzt bei einer nicht erlaubten Kategorie nur type auf die Vorgabe zurueck", () => {
     const s = loadSettings({ profile: { onCreate: { type: "unbekannt" } } });
     expect(s.profile.onCreate).toEqual({ type: "mail" });
+  });
+
+  // Welle 39: die Zusatzfelder stehen in onCreate; eine fremde Kategorie darf sie nicht mitnehmen (bis 0.15 wurde das ganze onCreate
+  // zurueckgesetzt — mit den migrierten Zusatzfeldern waere das ein Datenverlust).
+  it("eine fremde Kategorie laesst die uebrigen Felder stehen", () => {
+    const s = loadSettings({ profile: { onCreate: { type: "unbekannt", status: "open", privat: true } } });
+    expect(s.profile.onCreate).toEqual({ type: "mail", status: "open", privat: true });
+  });
+
+  it("Freitext in anderen Feldern ist kein Enum-Fall", () => {
+    const s = loadSettings({ profile: { onCreate: { type: "mail", status: "open" } } });
+    expect(s.profile.onCreate).toEqual({ type: "mail", status: "open" });
   });
 
   it("loadSettings prueft gegen eine eigene onCreateAllowedValues-Liste, nicht nur den Default", () => {
@@ -237,8 +232,10 @@ describe("onCreate-Enum", () => {
     expect(s.onCreateAllowedValues).toEqual(["task", "mail"]);
   });
 
-  it("onCreateInvalidValues meldet nur String-Werte ausserhalb der Liste", () => {
-    expect(onCreateInvalidValues({ type: "mail", other: "task" }, ["mail"])).toEqual(["task"]);
+  it("onCreateInvalidValues meldet nur einen Text in type ausserhalb der Liste", () => {
+    expect(onCreateInvalidValues({ type: "task", other: "x" }, ["mail"])).toEqual(["task"]);
+    expect(onCreateInvalidValues({ type: "mail", other: "task" }, ["mail"])).toEqual([]);
+    expect(onCreateInvalidValues({ type: 3 }, ["mail"])).toEqual([]);
     expect(onCreateInvalidValues({ type: "mail" }, ["mail"])).toEqual([]);
     expect(onCreateInvalidValues({ type: "mail", prio: 3 }, ["mail"])).toEqual([]);
     expect(onCreateInvalidValues(undefined, ["mail"])).toEqual([]);
@@ -374,5 +371,38 @@ describe("ownAddressesOf (richtung ohne Identitaet)", () => {
     expect(hasOwnAddress(a)).toBe(false);
     a.username = "ich@example.org";
     expect(hasOwnAddress(a)).toBe(true);
+  });
+});
+
+// Welle 39 (Entscheidung 2026-11-25, Teil 2): taskPreset geht beim Laden in profile.onCreate auf.
+describe("Migration taskPreset → onCreate", () => {
+  const alt = { taskPreset: { status: "open", privat: "true", offen: " false ", leer: "", prio: 2, kaputt: true }, profile: { onCreate: { type: "mail" } } };
+
+  it("mischt die Zusatzfelder in onCreate: leere Werte und Fremdes fallen weg, true/false wird ein Wahrheitswert", () => {
+    const s = loadSettings(alt);
+    expect(s.profile.onCreate).toEqual({ type: "mail", status: "open", privat: true, offen: false, prio: 2 });
+    expect(s).not.toHaveProperty("taskPreset");
+  });
+
+  it("Speichern und erneutes Laden behaelt die Felder; ein zweiter Lauf aendert nichts", () => {
+    const erst = loadSettings(alt);
+    const gespeichert: unknown = JSON.parse(JSON.stringify(erst));
+    expect(gespeichert).not.toHaveProperty("taskPreset");
+    const zweit = loadSettings(gespeichert);
+    expect(zweit).toEqual(erst);
+  });
+
+  it("onCreate gewinnt bei gleichem Namen", () => {
+    const s = loadSettings({ taskPreset: { type: "task", status: "open" }, profile: { onCreate: { type: "mail", status: "erledigt" } } });
+    expect(s.profile.onCreate).toEqual({ type: "mail", status: "erledigt" });
+  });
+
+  it("ohne onCreate in der data.json landen die Felder neben der Vorgabe type: mail", () => {
+    expect(loadSettings({ taskPreset: { status: "open" } }).profile.onCreate).toEqual({ status: "open", type: "mail" });
+  });
+
+  it("ein fremdes taskPreset (Array, null) bricht das Laden nicht", () => {
+    expect(loadSettings({ taskPreset: ["junk"] }).profile.onCreate).toEqual({ type: "mail" });
+    expect(loadSettings({ taskPreset: null }).profile.onCreate).toEqual({ type: "mail" });
   });
 });

@@ -25,10 +25,10 @@ export interface Account {
     followThreads: boolean;
   };
 }
-// taskPreset speichert Text oder Zahl, kein `boolean`: die Einstellung kennt nur Textfelder. Ein Wert genau `true`/`false` wird erst
-// beim Mischen in `onCreate` (`withTaskPreset`) zum Wahrheitswert und als YAML-Literal geschrieben (W37); ein `boolean` in einer
-// Hand-Edit von data.json faellt beim Laden weiter weg (`repairTaskPreset`).
-export interface MailstoneSettings { schemaVersion: 1; language: "auto" | "en" | "de"; accounts: Account[]; profile: MailProfile; taskPreset: Record<string, string | number>; onCreateAllowedValues: string[]; debugLog: boolean; openViewOnStartup: boolean; trustedSenders: TrustedSender[];
+// Die Zusatzfelder fuer neue Mail-Notizen stehen seit 0.16 in `profile.onCreate` (eine Liste fuer ein Ding, Entscheidung 2026-11-25,
+// Teil 2 in Welle 39). Das fruehere `taskPreset` gibt es nur noch als Altwert in einer data.json: `loadSettings` mischt es in onCreate
+// und laesst den Schluessel fallen (`migrateTaskPreset`).
+export interface MailstoneSettings { schemaVersion: 1; language: "auto" | "en" | "de"; accounts: Account[]; profile: MailProfile; onCreateAllowedValues: string[]; debugLog: boolean; openViewOnStartup: boolean; trustedSenders: TrustedSender[];
   /** Eintrag in der Statusleiste (Standard an; UI-STANDARD § 8). */
   showStatusBar: boolean }
 
@@ -133,17 +133,20 @@ function repairAccount(raw: unknown): Account {
 // openViewOnStartup: Default AUS — ein Plugin, das sich beim Start ungefragt in die
 // Seitenleiste draengt, ist ein Aergernis (REGISTRY: Opt-in-Gate fuer Startup-Seiteneffekt,
 // n=2 in vim-dojo und kuro-gamification).
-export const DEFAULT_SETTINGS: MailstoneSettings = { schemaVersion: 1, language: "auto", accounts: [], profile: defaultMailProfile(), taskPreset: {}, onCreateAllowedValues: ["mail"], debugLog: false, openViewOnStartup: false, trustedSenders: [], showStatusBar: true };
+export const DEFAULT_SETTINGS: MailstoneSettings = { schemaVersion: 1, language: "auto", accounts: [], profile: defaultMailProfile(), onCreateAllowedValues: ["mail"], debugLog: false, openViewOnStartup: false, trustedSenders: [], showStatusBar: true };
 
-/** Reine Pruefung ohne Reparatur: welche STRING-Werte in `onCreate` stehen nicht in `allowed`?
- *  Nicht-String-Werte (number/boolean/string[], s. `FmVal`) sind kein Enum-Fall und bleiben
- *  unberuehrt — die Liste beschreibt Kategorien wie "mail"/"task", keine beliebigen
- *  Frontmatter-Werte. Wiederverwendet in `loadSettings` (Reparatur) UND in main.ts
- *  (Notice-Entscheidung) — dieselbe Berechnung an beiden Stellen statt zweier Fassungen, die
- *  auseinanderlaufen koennten. */
+/** Das Feld in `profile.onCreate`, das `onCreateAllowedValues` bewacht: die Kategorie der Notiz (`mail`, `task` …). Alle anderen
+ *  Felder in onCreate sind Freitext des Nutzers (die Zusatzfelder aus dem Einstellungs-Tab) und werden nicht gegen die Liste geprueft;
+ *  bis 0.15 galt die Pruefung fuer jeden Textwert, das haette die in onCreate aufgegangenen Zusatzfelder beim Laden geloescht. */
+export const ONCREATE_CATEGORY_KEY = "type";
+
+/** Reine Pruefung ohne Reparatur: steht in `onCreate.type` ein Text, der nicht in `allowed` steht? Liefert ihn (sonst `[]`).
+ *  Nur das Kategorie-Feld (`ONCREATE_CATEGORY_KEY`) und nur ein Text-Wert ist ein Enum-Fall. Wiederverwendet in `loadSettings`
+ *  (Reparatur) UND in main.ts (Notice-Entscheidung) — dieselbe Berechnung an beiden Stellen statt zweier Fassungen. */
 export function onCreateInvalidValues(onCreate: Record<string, unknown> | undefined, allowed: readonly string[]): string[] {
   if (!onCreate) return [];
-  return Object.values(onCreate).filter((v): v is string => typeof v === "string" && !allowed.includes(v));
+  const v = onCreate[ONCREATE_CATEGORY_KEY];
+  return typeof v === "string" && !allowed.includes(v) ? [v] : [];
 }
 
 /** Extrahiert `raw.profile.onCreate` als Objekt, ohne es zu reparieren — main.ts (obsidian-Schicht)
@@ -172,21 +175,29 @@ function repairInheritFields(raw: unknown): string[] {
   return [...new Set(raw.filter((v): v is string => typeof v === "string"))];
 }
 
-/** Wirft nie: ein alteres `data.json` (oder ein Hand-Edit) kann `taskPreset`-Werte tragen, die
- *  der aktuelle Typ nicht mehr kennt — ein `boolean` (Fix-Runde 1, s. Kommentar an
- *  `MailstoneSettings`) oder Fremdes (Array, Objekt, `null`). Ein solcher Eintrag wird beim
- *  Laden stillschweigend fallengelassen statt den Ladevorgang zu brechen: er war ohnehin nie
- *  funktional (der Boolean-Fall) bzw. nie gueltig. */
-function repairTaskPreset(raw: unknown): Record<string, string | number> {
+/** Wirft nie: die Zusatzfelder einer data.json bis 0.15 (`taskPreset`, nur Text oder Zahl) als onCreate-Werte. Fremdes (ein
+ *  `boolean` aus einem Hand-Edit, Array, Objekt, `null`) faellt still weg wie bisher beim Laden; ein leerer Wert war eine noch nicht
+ *  ausgefuellte Zeile und wurde nie geschrieben, er faellt ebenfalls weg. Ein Wert genau `true`/`false` (getrimmt) wurde beim Anlegen
+ *  als Wahrheitswert geschrieben (W37) und wird jetzt einer. */
+function presetAsOnCreate(raw: unknown): Record<string, FmVal> {
   if (!isPlainObject(raw)) return {};
-  const out: Record<string, string | number> = {};
+  const out: Record<string, FmVal> = {};
   for (const [k, v] of Object.entries(raw)) {
-    if (typeof v === "string" || typeof v === "number") out[k] = v;
+    if (typeof v === "number") out[k] = v;
+    else if (typeof v === "string" && v !== "") out[k] = v.trim() === "true" ? true : v.trim() === "false" ? false : v;
   }
   return out;
 }
 
-/** Wirft nie (gleiche Begruendung wie repairTaskPreset): ein Hand-Edit an `data.json` darf den
+/** Migration (Welle 39): die Zusatzfelder aus `taskPreset` gehen in `onCreate` auf. Bei gleichem Namen gewinnt onCreate, wie bisher
+ *  beim Anlegen (`withTaskPreset` bis 0.15: das Profil traegt strukturelle Marker, das Preset ist Freitext). Ohne Altwert kommt
+ *  `onCreate` unveraendert zurueck; ein zweiter Lauf auf dem gespeicherten Ergebnis findet keinen Altwert mehr (idempotent). */
+function migrateTaskPreset(onCreate: Record<string, FmVal>, rawTaskPreset: unknown): Record<string, FmVal> {
+  const preset = presetAsOnCreate(rawTaskPreset);
+  return Object.keys(preset).length === 0 ? onCreate : { ...preset, ...onCreate };
+}
+
+/** Wirft nie: ein Hand-Edit an `data.json` darf den
  *  Ladevorgang nicht brechen. Unbrauchbare Eintraege fallen still weg — sie waren nie funktional.
  *  Doppelte `pluginId` werden auf den ersten Eintrag reduziert, damit ein Widerruf in der UI
  *  wirklich alles entfernt und nicht einen zweiten Eintrag stehen laesst. */
@@ -206,10 +217,22 @@ function repairTrustedSenders(raw: unknown): TrustedSender[] {
   return out;
 }
 
+/** onCreate aus den Rohdaten: ohne Objekt die Vorgabe `{ type: "mail" }`; mit fremder Kategorie (`categoryInvalid`) nur `type` auf die
+ *  Vorgabe zurueck, die uebrigen Felder bleiben (main.ts meldet es per Notice, CORE-DATA-01). */
+function repairOnCreate(onCreateRoh: Record<string, unknown> | undefined, categoryInvalid: boolean): Record<string, FmVal> {
+  if (!onCreateRoh) return { ...defaultMailProfile().onCreate };
+  const out = { ...(onCreateRoh as Record<string, FmVal>) };
+  if (categoryInvalid) {
+    const fallback = defaultMailProfile().onCreate[ONCREATE_CATEGORY_KEY];
+    if (fallback === undefined) delete out[ONCREATE_CATEGORY_KEY];
+    else out[ONCREATE_CATEGORY_KEY] = fallback;
+  }
+  return out;
+}
+
 export function loadSettings(raw: unknown): MailstoneSettings {
   const s = mergeSettings(DEFAULT_SETTINGS, raw && typeof raw === "object" ? raw : {});
   s.accounts = (Array.isArray(s.accounts) ? s.accounts : []).map((a) => repairAccount(a));
-  s.taskPreset = repairTaskPreset(isPlainObject(raw) ? raw.taskPreset : undefined);
   s.onCreateAllowedValues = repairOnCreateAllowedValues(isPlainObject(raw) ? raw.onCreateAllowedValues : undefined);
   s.trustedSenders = repairTrustedSenders(isPlainObject(raw) ? raw.trustedSenders : undefined);
   // Nur ein Boolean gilt; fehlt der Schluessel (alte data.json), startet das Plugin mit an — ein gespeichertes `false` bleibt aus.
@@ -234,7 +257,9 @@ export function loadSettings(raw: unknown): MailstoneSettings {
     // Nur Text gilt; fehlt der Schluessel (alte data.json) oder ist er etwas anderes, gilt mail_follow. Ein leerer Text schaltet die Markierung aus.
     followField: typeof rawProfile.followField === "string" ? rawProfile.followField : defaultMailProfile().followField,
     inheritFields: repairInheritFields(rawProfile.inheritFields),
-    onCreate: onCreateRoh && onCreateUngueltig.length === 0 ? { ...(onCreateRoh as Record<string, FmVal>) } : { ...defaultMailProfile().onCreate },
+    onCreate: migrateTaskPreset(repairOnCreate(onCreateRoh, onCreateUngueltig.length > 0), isPlainObject(raw) ? raw.taskPreset : undefined),
   };
+  // mergeSettings uebernimmt jeden Schluessel der Rohdaten: ohne dieses delete schriebe das naechste Speichern den Altwert zurueck.
+  Reflect.deleteProperty(s, "taskPreset");
   return s;
 }

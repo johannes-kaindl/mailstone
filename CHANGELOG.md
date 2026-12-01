@@ -5,6 +5,10 @@ All notable changes to this project are documented here. The format follows [Kee
 ## [Unreleased]
 
 ### Changed
+- **One list for the fields of a new mail note.** The setting “Extra fields for new mail notes” now edits the same fields the plugin writes on creation (`profile.onCreate`), including `type: mail`, instead of a second list next to it. Your existing extra fields are moved over when the plugin loads; a value of exactly `true` or `false` becomes a checkbox as before, and where both lists named the same field, the creation value wins as before. The field `type` only takes a value from `onCreateAllowedValues` in `data.json`.
+
+### Fixed
+- **A note category outside the allowed list no longer resets all creation fields.** Only `type` goes back to `mail`; your other fields are kept.
 - **The three-way switch “Pseudonymize” in the settings has larger buttons on a phone** (at least 44 px each), from the shared obsidian-kit control.
 
 ## [0.15.0] — 2026-11-25

@@ -14,7 +14,7 @@ import {
 import { getLang, t } from "../vendor/code-kit/i18n";
 import { confirmAction, applyDestructive } from "../vendor/kit-obsidian/confirm";
 import { initI18n } from "../i18n/strings";
-import { newAccount, uniqueAccountId, type Account, type MailstoneSettings } from "../core/settings";
+import { newAccount, onCreateInvalidValues, uniqueAccountId, type Account, type MailstoneSettings } from "../core/settings";
 import type { SecretStore } from "../vendor/kit/secrets";
 import type { SocketTransport } from "../core/net/types";
 import { effectiveFollowField, followFieldProblem, inheritFieldProblem, threadFieldProblem } from "../core/thread/field";
@@ -26,7 +26,7 @@ import { AccountModal } from "./modals/account-modal";
 import { pluginName } from "./plugin-api";
 import { githubHelpUrls, helpSettingDefinition } from "../vendor/kit-obsidian/help-setting";
 import { buildSegmentedControl } from "../vendor/kit-obsidian/segmented-control";
-import { effectiveSaveEml, isPseudonymizeMode, isPseudonymizing, type PseudonymizeMode } from "../core/mirror/profile";
+import { effectiveSaveEml, isPseudonymizeMode, isPseudonymizing, type FmVal, type PseudonymizeMode } from "../core/mirror/profile";
 import { VAULT_TARGET, type CommandDescriptor } from "../core/commands/types";
 import { RECOMPUTE_THREADS_COMMAND } from "../core/commands/recompute-threads";
 import { REMOVE_EML_COMMAND } from "../core/commands/remove-eml";
@@ -338,7 +338,7 @@ export class MailstoneSettingTab extends PluginSettingTab {
     );
   }
 
-  // ── taskPreset (M5 § 5, "der Weg ohne TaskNotes") ───────────────────────
+  // ── Zusatzfelder fuer neue Mail-Notizen = profile.onCreate (M5 § 5, "der Weg ohne TaskNotes") ──
   // Schlichter Schluessel/Wert-Editor statt eines Kit-Bausteins: der einzige verbindliche
   // Katalog-Eintrag dafuer (`buildEndpointList`, UI-STANDARD § 8) ist auf Provider-Endpunkte
   // zugeschnitten (URL + Schluessel + Modell-Dropdown + Probe + Presets) und in mailstone nicht
@@ -349,14 +349,12 @@ export class MailstoneSettingTab extends PluginSettingTab {
   // Overhead. Struktur ist trotzdem dieselbe native `SettingDefinitionList` (Add/Delete,
   // `emptyState`) wie bei den Konten, nicht neu erfunden.
   //
-  // taskPreset bleibt selbst ein `Record<string, string | number>` (core/settings.ts; kein
-  // `boolean`) — die UI verwaltet nur Zeichenketten; ein Wert genau `true`/`false` macht
-  // `withTaskPreset` beim Anlegen zum YAML-Wahrheitswert. Zahl-Werte sind weiterhin gueltig (z. B. per Hand in
-  // data.json gesetzt) und werden beim Rendern als Text angezeigt/ueberschrieben; das deckt den
-  // Anwendungsfall aus der Spec (`{status: "open"}`) vollstaendig ab, ohne einen Typ-Umschalter
-  // pro Zeile zu brauchen.
-  private taskPresetEntries(): [string, string][] {
-    return Object.entries(this.host.settings.taskPreset).map(([k, v]) => [k, String(v)]);
+  // Die Zeilen bearbeiten `profile.onCreate` (seit Welle 39 die einzige Liste; das fruehere `taskPreset` geht beim Laden darin auf,
+  // core/settings.ts `migrateTaskPreset`). Die UI verwaltet Text: ein Wert genau `true`/`false` wird beim Speichern ein Wahrheitswert
+  // (`onCreateValue`). Zahlen, Wahrheitswerte und Listen aus der data.json werden als Text gezeigt und bleiben, was sie sind, solange
+  // ihr Text nicht geaendert wird. Das Feld `type` (die Kategorie) nimmt nur Werte aus `onCreateAllowedValues` an.
+  private taskPresetEntries(): [string, FmVal][] {
+    return Object.entries(this.host.settings.profile.onCreate);
   }
 
   /** Eine neu hinzugefuegte Zeile, die noch keinen Feldnamen hat. Sie lebt nur im Tab, nicht in den Settings: ein Record kennt
@@ -381,7 +379,8 @@ export class MailstoneSettingTab extends PluginSettingTab {
   }
 
   private renderTaskPresetRow(setting: Setting, index: number): void {
-    const [key, value] = this.taskPresetEntries()[index] ?? ["", ""];
+    const [key, raw] = this.taskPresetEntries()[index] ?? ["", ""];
+    const value = onCreateText(raw);
     let valueField: TextComponent | null = null;
     setting.addText((tx) => {
       tx.setPlaceholder(t("settings.taskPreset.key.placeholder")).setValue(key);
@@ -399,14 +398,12 @@ export class MailstoneSettingTab extends PluginSettingTab {
     });
   }
 
-  /** Ersetzt den ganzen Record aus der Zeilen-Liste — leere Schluessel fallen dabei weg (eine
-   *  Zeile mit leerem Namen darf kein Frontmatter-Feld "" erzeugen). Kollisionen zwischen zwei
-   *  Zeilen sind an dieser Stelle NICHT mehr moeglich: `addTaskPresetEntry` vergibt einen
-   *  kollisionsfreien Schluessel, `renameTaskPresetKey` lehnt eine Umbenennung auf einen
-   *  bestehenden Schluessel explizit ab (Fix-Runde 1, Important 2 — vorher gewann hier still
-   *  der letzte Eintrag per Object.fromEntries, ohne Notice, mit Datenverlust). */
-  private applyTaskPreset(entries: readonly [string, string][]): void {
-    this.host.settings.taskPreset = Object.fromEntries(entries.filter(([k]) => k.trim().length > 0));
+  /** Ersetzt `profile.onCreate` aus der Zeilen-Liste — leere Schluessel fallen dabei weg (eine Zeile mit leerem Namen darf kein
+   *  Frontmatter-Feld "" erzeugen). Kollisionen zwischen zwei Zeilen sind an dieser Stelle NICHT mehr moeglich: `renameTaskPresetKey`
+   *  lehnt eine Umbenennung auf einen bestehenden Schluessel explizit ab (Fix-Runde 1, Important 2 — vorher gewann hier still der
+   *  letzte Eintrag per Object.fromEntries, ohne Notice, mit Datenverlust). */
+  private applyTaskPreset(entries: readonly [string, FmVal][]): void {
+    this.host.settings.profile.onCreate = Object.fromEntries(entries.filter(([k]) => k.trim().length > 0));
   }
 
   private async renameTaskPresetKey(index: number, newKeyRaw: string): Promise<void> {
@@ -444,10 +441,18 @@ export class MailstoneSettingTab extends PluginSettingTab {
     // Kein update(): die Zeile traegt keine Beschriftung mit dem Namen (mehr).
   }
 
-  private async setTaskPresetValue(index: number, value: string): Promise<void> {
+  private async setTaskPresetValue(index: number, text: string): Promise<void> {
     const entries = this.taskPresetEntries();
     const current = entries[index];
-    if (!current || current[1] === value) return;
+    // Unveraenderter Text: der gespeicherte Wert bleibt, auch wenn er eine Zahl, ein Wahrheitswert oder eine Liste ist.
+    if (!current || onCreateText(current[1]) === text) return;
+    const value = onCreateValue(text);
+    const [invalid] = onCreateInvalidValues({ [current[0]]: value }, this.host.settings.onCreateAllowedValues);
+    if (invalid !== undefined) {
+      new Notice(t("settings.taskPreset.type.invalid", invalid, this.host.settings.onCreateAllowedValues.join(", ")));
+      this.update();
+      return;
+    }
     this.applyTaskPreset(entries.map((e, i) => (i === index ? [e[0], value] : e)));
     await this.host.saveSettings();
     // Kein update() noetig: der Wert traegt keine Zeilen-Beschriftung.
@@ -472,9 +477,9 @@ export class MailstoneSettingTab extends PluginSettingTab {
   }
 
   // ── onCreateAllowedValues: keine Zeile im Tab (Entscheidung 2026-11-25, W38) ─────────────
-  // Die Liste bewacht nur `profile.onCreate`, das die Oberflaeche nicht bearbeitet; untereinander mit den Zusatzfeldern wirkten zwei
-  // Listen wie eine. Die Pruefung beim Laden bleibt (core/settings.ts, Notice in main.ts); wer onCreate in der data.json pflegt,
-  // pflegt die Liste dort mit.
+  // Die Liste bewacht nur das Feld `type` in `profile.onCreate` (die Kategorie); die Zusatzfeld-Zeilen oben lehnen einen fremden Wert
+  // dort ab, die Pruefung beim Laden bleibt (core/settings.ts, Notice in main.ts). Wer eine Kategorie ergaenzen will, pflegt die Liste
+  // in der data.json.
 
 
   // ── Im Vorgang weitergegebene Felder (A2, E7) ────────────────────────────────────────────
@@ -669,4 +674,16 @@ export class MailstoneSettingTab extends PluginSettingTab {
     if ((hinweisVorher !== null && hinweisVorher !== hinweise()) || (key === "profile.pseudonymize" && pseudoVorher !== isPseudonymizing(this.host.settings.profile))
       || emlVorher !== effectiveSaveEml(this.host.settings.profile)) this.update();
   }
+}
+
+/** Ein onCreate-Wert als Text fuer das Eingabefeld: eine Liste mit Komma, alles andere wie `String()`. */
+function onCreateText(v: FmVal): string {
+  return Array.isArray(v) ? v.join(", ") : String(v);
+}
+
+/** Der Text aus dem Eingabefeld als onCreate-Wert: genau `true`/`false` (getrimmt) ist ein Wahrheitswert, damit ein Bases-Filter auf
+ *  die Checkbox greift (W37); alles andere bleibt Text. */
+function onCreateValue(text: string): FmVal {
+  const trimmed = text.trim();
+  return trimmed === "true" ? true : trimmed === "false" ? false : text;
 }

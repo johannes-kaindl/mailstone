@@ -112,7 +112,7 @@ Global settings:
 | Follow field | Front matter field on the first mail of a thread. `false` there means: stop following this thread. *Stop following this thread* and *Follow this thread again* set and remove it. A stopped thread is left out of *Show follow-up mails* and is not copied by *Follow threads*. Empty switches these two commands off | `mail_follow` |
 | Fields passed on in a thread | A list of front matter fields (for example `projekt`) that a new note copies unchanged from the previous mail of its thread when it is created. *Align fields in thread* copies the first mail's values into the whole thread. Empty passes nothing on | empty |
 | Filename template | Placeholders `{date}`, `{time}`, `{slug}`, `{year}` | `{date}-{time}-{slug}` |
-| Extra fields for new mail notes | Fields written once into a note's front matter when it is first created, for example `status: open` | none |
+| Extra fields for new mail notes | Fields written once into a note's front matter when it is first created, for example `status: open`; the field `type` is the note's category | `type: mail` |
 | Plugins allowed to send | Plugins that send through Mailstone without asking; revoke one to be asked again | none |
 | Status bar | Shows the sync state in the status bar (desktop); turn it off if the bar gets too wide | on |
 | Open the panel at startup | Opens the sidebar panel when Obsidian starts | off |

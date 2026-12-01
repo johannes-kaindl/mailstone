@@ -30,7 +30,7 @@ import { threadNotes } from "./obsidian/thread-index";
 import { openFollowUps } from "./obsidian/follow-ups";
 import { followContext } from "./obsidian/follow-context";
 import { findNotePathForMailId, mailIndex, trashEml, vaultPlanExecutor, writeAttachment, type ZoneHashStore } from "./obsidian/vault-notes";
-import { withNoteHeadings, withOwnAddresses, withTaskPreset, type MailProfile, type PseudonymizeMode } from "./core/mirror/profile";
+import { withNoteHeadings, withConfiguredOnCreate, withOwnAddresses, type MailProfile, type PseudonymizeMode } from "./core/mirror/profile";
 import { commandRegistry, ensureDefaultCommands } from "./core/commands/registry";
 import { CREATE_TASK_COMMAND } from "./core/commands/create-task";
 import type { CommandDescriptor } from "./core/commands/types";
@@ -313,11 +313,11 @@ export default class MailstonePlugin extends Plugin {
   private commandProfile(): MailProfile {
     return withOwnAddresses(this.settings.profile, this.ownAddresses());
   }
-  /** Das Profil fuer Schreibwege: taskPreset (nur onCreate) und die Notiz-Ueberschriften in der
+  /** Das Profil fuer Schreibwege: onCreate ohne leere Zusatzfelder und die Notiz-Ueberschriften in der
    *  Oberflaechensprache (nur NEUE Notizen — Bestand behaelt seine, s. `blockHeadingOf`). Laufzeit,
    *  nie in den Settings gespeichert. */
   private writeProfile(): MailProfile {
-    return withNoteHeadings(withOwnAddresses(withTaskPreset(this.settings.profile, this.settings.taskPreset), this.ownAddresses()), { notes: t("note.heading.notes"), message: t("note.heading.message") });
+    return withNoteHeadings(withOwnAddresses(withConfiguredOnCreate(this.settings.profile), this.ownAddresses()), { notes: t("note.heading.notes"), message: t("note.heading.message") });
   }
   /** Der Port zum Plugin pseudonymizer (A5): liest die Stellung des Schalters und die Plugin-API frisch je Aufruf. Aus ruft die API nie;
    *  Verlangt schreibt ohne bereites Plugin nichts (der Kit-Aufruf kapselt den Rueckfall, kein Verbraucher entscheidet ihn selbst). */
@@ -340,7 +340,7 @@ export default class MailstonePlugin extends Plugin {
     this.zoneHashes = raw?.zoneHashes ?? {};
     this.runState = parseRunState(raw?.runState);
     initI18n(this.settings.language === "auto" ? getLanguage() : this.settings.language);
-    // loadSettings faellt bei einem onCreate-Wert ausserhalb von onCreateAllowedValues still auf
+    // loadSettings setzt bei einer Kategorie (`type`) ausserhalb von onCreateAllowedValues nur `type` still auf
     // den Default zurueck (CORE-DATA-01 verbietet ein STILLES Verwerfen) — dieselbe Pruefung
     // hier NOCHMAL auf denselben Rohwert, weil `core/settings.ts` obsidian-frei bleibt (AGENTS.md)
     // und deshalb selbst keine Notice werfen darf.
@@ -385,8 +385,7 @@ export default class MailstonePlugin extends Plugin {
     const hashes = { get: (k: string) => this.zoneHashes[k] ?? null, set: (k: string, v: string) => { this.zoneHashes[k] = v; } };
     this.syncService = createSyncService({
       accounts: () => this.settings.accounts,
-      // taskPreset (Settings) fliesst nur ueber onCreate ein — planMailNote wendet onCreate
-      // ausschliesslich im create-Zweig an (M5 § 5).
+      // Die Zusatzfelder stehen in onCreate — planMailNote wendet onCreate ausschliesslich im create-Zweig an (M5 § 5).
       profile: () => this.writeProfile(),
       secret: (id) => secrets.get(id),
       transport: () => nodeSocketTransport(),

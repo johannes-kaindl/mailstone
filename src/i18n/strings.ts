@@ -306,7 +306,7 @@ export const en = {
   // once, when a mail note is first created, so the note fits whatever schema the vault already
   // uses (e.g. for Obsidian Bases). Later syncs and updates never touch these fields again.
   "settings.taskPreset": "Extra fields for new mail notes",
-  "settings.taskPreset.desc": "Written once into the frontmatter of a mail note when it is first created — for example status: open. Existing notes are never touched, and once the note exists, the fields are yours to edit or remove. A value of exactly true or false becomes a checkbox (a real boolean). Leave empty to add nothing.",
+  "settings.taskPreset.desc": "Written once into the frontmatter of a mail note when it is first created — for example status: open. Existing notes are never touched, and once the note exists, the fields are yours to edit or remove. A value of exactly true or false becomes a checkbox (a real boolean). The field type is the note's category and only takes a value from onCreateAllowedValues in the plugin's data.json (mail by default).",
   "settings.taskPreset.empty": "No extra fields.",
   "settings.taskPreset.add": "Add field",
   "settings.taskPreset.key.placeholder": "Field name (e.g. status)",
@@ -319,7 +319,8 @@ export const en = {
   // written into a mail note's frontmatter at creation (e.g. type: mail). Replaces the earlier
   // plan of reading an enum from a vault-specific schema file (_types/mail.md) — that would
   // couple the plugin to one vault's schema (decided 2026-09-15, portability).
-  "notice.settings.onCreateInvalid": "⚠️ Note-creation value \"{0}\" is not in the allowed list — reset to the default (mail). Check profile.onCreate and onCreateAllowedValues in the plugin's data.json.",
+  "notice.settings.onCreateInvalid": "⚠️ Note category type \"{0}\" is not in the allowed list — type reset to the default (mail), your other extra fields are kept. Check profile.onCreate and onCreateAllowedValues in the plugin's data.json.",
+  "settings.taskPreset.type.invalid": "The field type only takes one of these values: {1}. \"{0}\" was not saved.",
 
   "api.consent.title": "Send mail on behalf of another plugin?",
   "api.consent.caller": "Requesting plugin: {0}",
@@ -645,7 +646,7 @@ export const de: typeof en = {
   "settings.openViewOnStartup.desc": "Standardmäßig aus. Die Ansicht bleibt über das Ribbon-Symbol und die Befehlspalette erreichbar.",
 
   "settings.taskPreset": "Zusatzfelder für neue Mail-Notizen",
-  "settings.taskPreset.desc": "Wird beim ERSTEN Anlegen einer Mail-Notiz einmalig ins Frontmatter geschrieben — zum Beispiel status: open. Bestehende Notizen werden dadurch nie verändert, und sobald die Notiz existiert, gehören die Felder dir: bearbeiten oder entfernen wie jedes andere Frontmatter-Feld. Ein Wert genau true oder false wird eine Checkbox (ein echter Wahrheitswert). Leer lassen, um nichts hinzuzufügen.",
+  "settings.taskPreset.desc": "Wird beim ERSTEN Anlegen einer Mail-Notiz einmalig ins Frontmatter geschrieben — zum Beispiel status: open. Bestehende Notizen werden dadurch nie verändert, und sobald die Notiz existiert, gehören die Felder dir: bearbeiten oder entfernen wie jedes andere Frontmatter-Feld. Ein Wert genau true oder false wird eine Checkbox (ein echter Wahrheitswert). Das Feld type ist die Kategorie der Notiz und nimmt nur einen Wert aus onCreateAllowedValues in der data.json des Plugins an (Vorgabe mail).",
   "settings.taskPreset.empty": "Keine Zusatzfelder.",
   "settings.taskPreset.add": "Feld hinzufügen",
   "settings.taskPreset.key.placeholder": "Feldname (z. B. status)",
@@ -654,7 +655,8 @@ export const de: typeof en = {
   "settings.taskPreset.value.aria": "Feldwert",
   "settings.taskPreset.key.duplicate": "Ein Feld namens \"{0}\" gibt es schon.",
 
-  "notice.settings.onCreateInvalid": "⚠️ Wert \"{0}\" bei Neuanlage ist nicht in der erlaubten Liste — auf den Default (mail) zurückgesetzt. Prüfe profile.onCreate und onCreateAllowedValues in der data.json des Plugins.",
+  "notice.settings.onCreateInvalid": "⚠️ Kategorie type \"{0}\" ist nicht in der erlaubten Liste — type auf den Default (mail) zurückgesetzt, deine übrigen Zusatzfelder bleiben. Prüfe profile.onCreate und onCreateAllowedValues in der data.json des Plugins.",
+  "settings.taskPreset.type.invalid": "Das Feld type nimmt nur einen dieser Werte an: {1}. „{0}“ wurde nicht gespeichert.",
 
   "api.consent.title": "Mail im Auftrag eines anderen Plugins senden?",
   "api.consent.caller": "Anfragendes Plugin: {0}",

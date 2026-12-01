@@ -223,9 +223,9 @@ describe("MailstoneSettingTab — Vertrauensliste", () => {
   });
 });
 
-// M5 Task 7: die Settings-UI fuer taskPreset — nur die Struktur der Definitionen, wie oben
-// (kein DOM-Rendering im Mock, s. Kommentar an newTab()).
-describe("MailstoneSettingTab — taskPreset", () => {
+// M5 Task 7: die Settings-UI fuer die Zusatzfelder — nur die Struktur der Definitionen, wie oben
+// (kein DOM-Rendering im Mock, s. Kommentar an newTab()). Seit Welle 39 bearbeiten die Zeilen profile.onCreate (vorher taskPreset).
+describe("MailstoneSettingTab — Zusatzfelder (profile.onCreate)", () => {
   function presetList(tab: MailstoneSettingTab) {
     const defs = tab.getSettingDefinitions() as { type?: string; addItem?: { name?: string }; items?: unknown[] }[];
     // Seit Welle 2 (onCreate-Enum) gibt es vier Listen (Konten, taskPreset, onCreateAllowedValues,
@@ -238,20 +238,22 @@ describe("MailstoneSettingTab — taskPreset", () => {
     return preset as { items: { name: string }[] };
   }
 
-  it("ist leer, wenn taskPreset leer ist", () => {
+  it("ist leer, wenn onCreate leer ist, und zeigt die Vorgabe type: mail als Zeile", () => {
     const tab = newTab();
+    expect(presetList(tab).items).toHaveLength(Object.keys(tab["host"].settings.profile.onCreate).length);
+    tab["host"].settings.profile.onCreate = {};
     expect(presetList(tab).items).toEqual([]);
   });
 
   it("zeigt einen bestehenden Preset-Eintrag als Zeile, ohne den Namen als Ueberschrift zu wiederholen", () => {
     const tab = newTab();
-    tab["host"].settings.taskPreset = { status: "open" };
+    tab["host"].settings.profile.onCreate = { status: "open" };
     expect(presetList(tab).items.map((i) => i.name)).toEqual([""]);
   });
 
   it("addItem haengt eine leere Zeile an, gespeichert wird erst mit einem Namen", async () => {
     const tab = newTab();
-    tab["host"].settings.taskPreset = { status: "x" };
+    tab["host"].settings.profile.onCreate = { status: "x" };
     // Der Obsidian-Mock kennt kein PluginSettingTab.update() (echtes Obsidian ruft es fuer
     // einen Re-Render) — hier reicht ein No-op, da nur die Settings-Mutation geprueft wird.
     (tab as unknown as { update: () => void }).update = () => {};
@@ -260,27 +262,27 @@ describe("MailstoneSettingTab — taskPreset", () => {
     list.addItem!.action({} as HTMLElement);
     await Promise.resolve();
     // Kein vorbelegter Name (bis 0.14: `field`), die Settings bleiben unveraendert, die Liste zeigt eine Zeile mehr.
-    expect(tab["host"].settings.taskPreset).toEqual({ status: "x" });
+    expect(tab["host"].settings.profile.onCreate).toEqual({ status: "x" });
     expect(presetList(tab).items).toHaveLength(2);
     const tabIntern = tab as unknown as { renameTaskPresetKey: (i: number, k: string) => Promise<void>; setTaskPresetValue: (i: number, v: string) => Promise<void> };
     await tabIntern.renameTaskPresetKey(1, "  ");
-    expect(tab["host"].settings.taskPreset).toEqual({ status: "x" });
+    expect(tab["host"].settings.profile.onCreate).toEqual({ status: "x" });
     await tabIntern.renameTaskPresetKey(1, "prio");
     await tabIntern.setTaskPresetValue(1, "hoch");
-    expect(tab["host"].settings.taskPreset).toEqual({ status: "x", prio: "hoch" });
+    expect(tab["host"].settings.profile.onCreate).toEqual({ status: "x", prio: "hoch" });
     expect(presetList(tab).items).toHaveLength(2);
   });
 
   it("die leere neue Zeile laesst sich loeschen, ohne einen Eintrag anzufassen", async () => {
     const tab = newTab();
-    tab["host"].settings.taskPreset = { status: "x" };
+    tab["host"].settings.profile.onCreate = { status: "x" };
     (tab as unknown as { update: () => void }).update = () => {};
     const defs = tab.getSettingDefinitions() as { type?: string; addItem?: { name?: string; action: (el: HTMLElement) => void }; onDelete?: (i: number) => void }[];
     const list = defs.find((d) => d.type === "list" && d.addItem?.name === t("settings.taskPreset.add"))!;
     list.addItem!.action({} as HTMLElement);
     list.onDelete!(1);
     await Promise.resolve();
-    expect(tab["host"].settings.taskPreset).toEqual({ status: "x" });
+    expect(tab["host"].settings.profile.onCreate).toEqual({ status: "x" });
     expect(presetList(tab).items).toHaveLength(1);
   });
 
@@ -288,7 +290,7 @@ describe("MailstoneSettingTab — taskPreset", () => {
   // Zielwert nicht mehr still per Object.fromEntries verschlucken.
   it("rename auf einen bestehenden Schluessel wird abgelehnt, kein Wert geht verloren", async () => {
     const tab = newTab();
-    tab["host"].settings.taskPreset = { status: "open", prio: "high" };
+    tab["host"].settings.profile.onCreate = { status: "open", prio: "high" };
     (tab as unknown as { update: () => void }).update = () => {};
     // Notice.instances ist eine reine Test-Instrumentierung des Mocks (tests/vendor/kit/
     // obsidian-mock.ts) und existiert in den echten Obsidian-Typings nicht — deshalb ueber
@@ -296,8 +298,35 @@ describe("MailstoneSettingTab — taskPreset", () => {
     const NoticeSpy = (await import("obsidian")).Notice as unknown as { instances: unknown[] };
     NoticeSpy.instances.length = 0;
     await (tab as unknown as { renameTaskPresetKey: (i: number, k: string) => Promise<void> }).renameTaskPresetKey(0, "prio");
-    expect(tab["host"].settings.taskPreset).toEqual({ status: "open", prio: "high" });
+    expect(tab["host"].settings.profile.onCreate).toEqual({ status: "open", prio: "high" });
     expect(NoticeSpy.instances.length).toBe(1);
+  });
+
+  it("true/false wird ein Wahrheitswert, ein unveraenderter Text laesst Zahl und Liste stehen", async () => {
+    const tab = newTab();
+    tab["host"].settings.profile.onCreate = { type: "mail", prio: 3, tags: ["a", "b"], privat: "x" };
+    (tab as unknown as { update: () => void }).update = () => {};
+    const tabIntern = tab as unknown as { setTaskPresetValue: (i: number, v: string) => Promise<void> };
+    await tabIntern.setTaskPresetValue(1, "3");
+    await tabIntern.setTaskPresetValue(2, "a, b");
+    await tabIntern.setTaskPresetValue(3, " true ");
+    expect(tab["host"].settings.profile.onCreate).toEqual({ type: "mail", prio: 3, tags: ["a", "b"], privat: true });
+  });
+
+  it("type nimmt nur einen erlaubten Wert an, sonst Notice und nichts gespeichert", async () => {
+    const tab = newTab();
+    tab["host"].settings.profile.onCreate = { type: "mail", status: "open" };
+    tab["host"].settings.onCreateAllowedValues = ["mail", "task"];
+    (tab as unknown as { update: () => void }).update = () => {};
+    const NoticeSpy = (await import("obsidian")).Notice as unknown as { instances: unknown[] };
+    NoticeSpy.instances.length = 0;
+    const tabIntern = tab as unknown as { setTaskPresetValue: (i: number, v: string) => Promise<void> };
+    await tabIntern.setTaskPresetValue(0, "notiz");
+    expect(tab["host"].settings.profile.onCreate).toEqual({ type: "mail", status: "open" });
+    expect(NoticeSpy.instances.length).toBe(1);
+    await tabIntern.setTaskPresetValue(0, "task");
+    await tabIntern.setTaskPresetValue(1, "notiz");
+    expect(tab["host"].settings.profile.onCreate).toEqual({ type: "task", status: "notiz" });
   });
 });
 

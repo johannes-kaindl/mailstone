@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { defaultMailProfile, identityKeys, managedKeys, fmKeyFor, withTaskPreset } from "../../../src/core/mirror/profile";
+import { defaultMailProfile, identityKeys, managedKeys, fmKeyFor, withConfiguredOnCreate } from "../../../src/core/mirror/profile";
 describe("MailProfile", () => {
   it("Default-Profil hat Identitaetsfelder und Mapping", () => {
     const p = defaultMailProfile();
@@ -15,40 +15,21 @@ describe("MailProfile", () => {
   });
 });
 
-describe("withTaskPreset", () => {
-  it("leeres Preset laesst das Profil unveraendert (identisches Objekt)", () => {
-    const p = defaultMailProfile();
-    expect(withTaskPreset(p, {})).toBe(p);
+describe("withConfiguredOnCreate", () => {
+  const mit = (onCreate: Record<string, string | number | boolean | string[]>) => ({ ...defaultMailProfile(), onCreate });
+  it("onCreate ohne leere Werte laesst das Profil unveraendert (identisches Objekt)", () => {
+    const p = mit({ type: "mail", status: "open", prio: 3, privat: false });
+    expect(withConfiguredOnCreate(p)).toBe(p);
   });
-  it("mischt das Preset additiv in onCreate", () => {
-    const p = withTaskPreset(defaultMailProfile(), { status: "open" });
+  // Fix-Runde 2, Punkt 6: der Tab legt eine neue Zeile mit Namen und leerem WERT an — ohne diesen Filter bekaeme jede neu
+  // angelegte Mail-Notiz ab dem Benennen ein leeres Frontmatter-Feld.
+  it("ein Eintrag mit leerem Wert schlaegt NICHT ins Frontmatter durch, andere bleiben", () => {
+    const p = withConfiguredOnCreate(mit({ type: "mail", field: "", status: "open" }));
     expect(p.onCreate).toEqual({ type: "mail", status: "open" });
   });
-  // W37: die Einstellung speichert nur Text; ein Wert genau `true`/`false` heisst Wahrheitswert (Checkbox in Bases), alles andere bleibt Text.
-  it("ein Wert true/false im Preset wird ein Wahrheitswert, anderer Text und Zahlen bleiben, was sie sind", () => {
-    const p = withTaskPreset(defaultMailProfile(), { privat: "true", offen: " false ", text: "truefalse", gross: "True", zahl: 3 });
-    expect(p.onCreate).toEqual({ type: "mail", privat: true, offen: false, text: "truefalse", gross: "True", zahl: 3 });
-  });
-  it("Profil-onCreate gewinnt bei einer Schluessel-Kollision gegen das Preset", () => {
-    const p = withTaskPreset(defaultMailProfile(), { type: "task" });
-    expect(p.onCreate.type).toBe("mail");
-  });
-
-  // Fix-Runde 2, Punkt 6: addTaskPresetEntry legt eine neue Zeile mit leerem WERT an
-  // (Platzhalter-Schluessel "field", Wert "") — ohne diesen Filter bekaeme jede neu angelegte
-  // Mail-Notiz ab dem Klick auf "Feld hinzufuegen" ein leeres Frontmatter-Feld.
-  it("ein Eintrag mit leerem Wert schlaegt NICHT ins Frontmatter durch", () => {
-    const p = withTaskPreset(defaultMailProfile(), { field: "" });
-    expect(p.onCreate).not.toHaveProperty("field");
-  });
-
-  it("ein leerer Wert lässt andere, konfigurierte Eintraege unberuehrt", () => {
-    const p = withTaskPreset(defaultMailProfile(), { field: "", status: "open" });
-    expect(p.onCreate).toEqual({ type: "mail", status: "open" });
-  });
-
-  it("nur leere Werte im Preset laesst das Profil unveraendert (identisches Objekt)", () => {
-    const p = defaultMailProfile();
-    expect(withTaskPreset(p, { field: "" })).toBe(p);
+  it("veraendert das gespeicherte Profil nicht", () => {
+    const p = mit({ type: "mail", field: "" });
+    withConfiguredOnCreate(p);
+    expect(p.onCreate).toEqual({ type: "mail", field: "" });
   });
 });
