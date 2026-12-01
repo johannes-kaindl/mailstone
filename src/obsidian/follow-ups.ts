@@ -11,6 +11,7 @@ import type { BusyGuard } from "../vendor/code-kit/busy-guard";
 import { followContext } from "./follow-context";
 import { FollowUpsModal } from "./modals/follow-ups-modal";
 import { nodeSocketTransport } from "./tls-transport";
+import { openNote } from "../vendor/kit-obsidian/open-note";
 
 export interface FollowUpsHost {
   app: App;
@@ -51,6 +52,6 @@ export function openFollowUps(host: FollowUpsHost): void {
   new FollowUpsModal(host.app, {
     context: () => followContext(host.app, host.profile()),
     run: (ctx) => runFollowUps(followRunDeps(host, ctx)),
-    openNote: (path) => { void host.app.workspace.openLinkText(path, "", false); },
+    openNote: (path) => { void openNote(host.app, path); },
   }).open();
 }

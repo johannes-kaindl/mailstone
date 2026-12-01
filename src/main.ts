@@ -7,6 +7,7 @@ import { createAttachmentResolver } from "./obsidian/attachment-targets";
 import { importEmlFolder } from "./obsidian/import-eml";
 import { noticeNotifier, type Notifier } from "./obsidian/notifier";
 import { pickFolder } from "./vendor/kit-obsidian/pick-note";
+import { openPluginSettings } from "./vendor/kit-obsidian/plugin-settings";
 import { obsidianSecretStore } from "./vendor/kit-obsidian/secrets";
 import { nodeSocketTransport } from "./obsidian/tls-transport";
 import { createStatusBarItem, statusBarEnabled, type StatusBarItemHandle } from "./vendor/kit-obsidian/status-bar-item";
@@ -603,18 +604,9 @@ export default class MailstonePlugin extends Plugin {
       // dazwischenfunken), der Zaehler ueberbrueckt die Luecken zwischen zwei Konten eines Laufs.
       isBusy: () => this.busy.isBusy() || this.cockpitRuns > 0,
       syncNow: (accountId) => { void this.runSync(notify, false, accountId ? [accountId] : undefined); },
-      // `setting` ist undokumentierte Obsidian-Flaeche, deshalb optional zugegriffen statt fest
-      // gecastet — fehlt sie einmal, oeffnet sich nichts, statt dass die Zeile wirft.
-      // `openTabById` ist der zweite Teil: `open()` allein landet auf dem ZULETZT benutzten Tab,
-      // und wer gerade „noch kein Konto" gelesen hat, stuende dann womoeglich bei „Darstellung".
-      // Vorbild kuro-gamification/src/main.ts:461.
-      openSettings: () => {
-        const setting = (this.app as unknown as {
-          setting?: { open(): void; openTabById(id: string): void };
-        }).setting;
-        setting?.open();
-        setting?.openTabById(this.manifest.id);
-      },
+      // Kit `openPluginSettings` (Divergenz Welle 39): `open()` plus `openTabById`, sonst landete man auf dem ZULETZT benutzten Tab.
+      // Ein `false` (kein `app.setting`) bleibt still wie bisher und wie der Kit-eigene Aufruf in `endpoint-source`.
+      openSettings: () => { openPluginSettings(this.app, this.manifest.id); },
       onChange: (cb) => this.cockpitChanged.on("changed", cb),
     });
   }
@@ -727,13 +719,7 @@ export default class MailstonePlugin extends Plugin {
       // Kommando-Weg durchreichen (`error.command.*`), nicht nur InboxActionCode-Werte
       // (`inbox.error.*`) — ein Punkt im Code heisst "bereits vollstaendig qualifiziert".
       notifyError: (code) => notify.error(code.includes(".") ? code : `inbox.error.${code}`),
-      openSettings: () => {
-        const setting = (this.app as unknown as {
-          setting?: { open(): void; openTabById(id: string): void };
-        }).setting;
-        setting?.open();
-        setting?.openTabById(this.manifest.id);
-      },
+      openSettings: () => { openPluginSettings(this.app, this.manifest.id); },
       // "synced" UND "changed": ein Sync ohne inhaltliche Aenderung (synced) kann trotzdem
       // den imVault-Status einer Zeile veraendert haben (Notiz woanders geloescht+neu erkannt),
       // "changed" feuert dagegen nur bei tatsaechlich ausgefuehrten NotePlans (Spec § 8).

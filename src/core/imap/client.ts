@@ -10,6 +10,7 @@ import { assertNoCrlf, buildUidSet, chunk, encodeMailbox, isSearchableValue, quo
 import { findAtomValue, firstLiteral, parseResponse, readRawLine } from "./parser";
 import type { ImapErrorCode, ImapItem, ImapResponse } from "./types";
 import { MAX_UNTAGGED_PER_COMMAND } from "./types";
+import { utf8ToBase64 } from "../../vendor/code-kit/data-url";
 
 export interface ImapConnectOptions {
   host: string;
@@ -110,13 +111,6 @@ function pushUntagged(untagged: ImapResponse[], r: ImapResponse): void {
     throw new NetError("protocol", `mehr als ${String(MAX_UNTAGGED_PER_COMMAND)} untagged Antworten auf ein Kommando`);
   }
   untagged.push(r);
-}
-
-function base64Utf8(s: string): string {
-  const bytes = new TextEncoder().encode(s);
-  let bin = "";
-  for (const b of bytes) bin += String.fromCharCode(b);
-  return btoa(bin);
 }
 
 class Connection {
@@ -358,7 +352,7 @@ async function runConnect(transport: SocketTransport, opts: ImapConnectOptions):
 
     const authTag = conn.nextTag();
     const auth = canSaslIr
-      ? await conn.command(authTag, `AUTHENTICATE PLAIN ${base64Utf8(`\0${opts.username}\0${opts.password}`)}`, `AUTHENTICATE PLAIN ****`)
+      ? await conn.command(authTag, `AUTHENTICATE PLAIN ${utf8ToBase64(`\0${opts.username}\0${opts.password}`)}`, `AUTHENTICATE PLAIN ****`)
       : await conn.command(authTag, `LOGIN ${quoteArg(opts.username)} ${quoteArg(opts.password)}`, `LOGIN **** ****`);
     if (auth.status !== "OK") return { ok: false, code: "auth", detail: auth.text };
 

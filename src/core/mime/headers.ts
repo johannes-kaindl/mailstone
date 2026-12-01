@@ -1,5 +1,6 @@
 import { sha256HexUtf8 } from "../../vendor/code-kit/sha256";
 import type { MailAddress } from "./types";
+import { utf8ToBase64 } from "../../vendor/code-kit/data-url";
 
 export function normalizeMessageId(raw: string | null | undefined): string | null {
   if (!raw) return null;
@@ -31,13 +32,6 @@ export function splitReferences(raw: string | null | undefined): string[] {
 
 export function formatAddress(a: MailAddress): string {
   return a.name ? `${a.name} <${a.address}>` : a.address;
-}
-
-function utf8ToBase64(s: string): string {
-  const bytes = new TextEncoder().encode(s);
-  let bin = "";
-  for (const b of bytes) bin += String.fromCharCode(b);
-  return btoa(bin);
 }
 
 // RFC 2047 begrenzt ein einzelnes encoded-word auf 75 Zeichen. Budget fuer die base64-Nutzlast:

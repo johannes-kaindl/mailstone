@@ -34,7 +34,9 @@
         "frontmatter-field",
         "settings_schema",
         "is-record",
-        "num"
+        "num",
+        "data-url",
+        "typed-emitter"
       ]
     },
     {
@@ -48,7 +50,8 @@
         "pseudonymizer-source",
         "image-gen-provider",
         "ocr-provider",
-        "describe-provider"
+        "describe-provider",
+        "link-target"
       ],
       "rewrite": [
         [
@@ -101,7 +104,11 @@
         "pseudonymizer-call",
         "pseudonymizer-call-strings",
         "segmented-control",
-        "vault-folder"
+        "vault-folder",
+        "resolve-link",
+        "open-note",
+        "plugin-settings",
+        "sidebar-view"
       ],
       "rewrite": [
         [

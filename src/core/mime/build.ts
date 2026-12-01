@@ -1,6 +1,7 @@
 import { encodeHeaderWord, foldHeader } from "./headers";
 import { isAddress, type OutgoingMessage, type Sender } from "../send/outgoing";
 import { sha256HexUtf8 } from "../../vendor/code-kit/sha256";
+import { bytesToBase64 } from "../../vendor/code-kit/data-url";
 
 export interface BuildOptions { sender: Sender; messageId: string; date: Date; boundarySeed?: string }
 const CRLF = "\r\n";
@@ -67,9 +68,7 @@ export function encodeQuotedPrintable(text: string): string {
 }
 
 function base64Lines(data: Uint8Array): string {
-  let bin = "";
-  for (const b of data) bin += String.fromCharCode(b);
-  const b64 = btoa(bin);
+  const b64 = bytesToBase64(data);
   const lines: string[] = [];
   for (let i = 0; i < b64.length; i += 76) lines.push(b64.slice(i, i + 76));
   return lines.join(CRLF);

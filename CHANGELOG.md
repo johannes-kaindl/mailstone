@@ -7,6 +7,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Changed
 - **The sidebar is called “Mail cockpit”**, and the command to open it is *Open mail cockpit* (was *Open the sidebar panel*); the ribbon icon shows the same name.
 - **The import command picks the folder in Obsidian's own search dialog** (*Import .eml files from a vault folder*): type part of a folder name and choose it from the list of existing folders. A path typed freely is no longer accepted.
+- **Opening the mail cockpit falls back to a tab** when Obsidian offers no place in the right sidebar, instead of doing nothing.
 - **One list for the fields of a new mail note.** The setting “Extra fields for new mail notes” now edits the same fields the plugin writes on creation (`profile.onCreate`), including `type: mail`, instead of a second list next to it. Your existing extra fields are moved over when the plugin loads; a value of exactly `true` or `false` becomes a checkbox as before, and where both lists named the same field, the creation value wins as before. The field `type` only takes a value from `onCreateAllowedValues` in `data.json`.
 
 ### Fixed

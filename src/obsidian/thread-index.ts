@@ -1,7 +1,8 @@
-import { TFile, type App } from "obsidian";
+import type { App } from "obsidian";
 import type { MailNoteRef } from "../core/commands/types";
 import { normalizeMessageId } from "../core/mime/headers";
 import { fmKeyFor, type MailProfile } from "../core/mirror/profile";
+import { resolveLinkTarget } from "../vendor/kit-obsidian/resolve-link";
 import type { KnownThreadNote } from "../core/thread/create-links";
 import { effectiveInheritFields } from "../core/thread/field";
 import { noteSubject } from "../core/thread/token";
@@ -14,11 +15,11 @@ const text = (v: unknown): string => (typeof v === "string" ? v : "");
 export function mailIdOfValue(app: App, profile: MailProfile, sourcePath: string, value: string): string | null {
   const v = value.trim();
   if (v === "") return null;
-  const link = /^\[\[([^\]|#]*)[^\]]*\]\]$/.exec(v);
-  if (!link) return normalizeMessageId(v) ?? v;
-  const dest = app.metadataCache.getFirstLinkpathDest(link[1]!.trim(), sourcePath);
-  if (!(dest instanceof TFile)) return null;
-  const id: unknown = app.metadataCache.getFileCache(dest)?.frontmatter?.[profile.idField];
+  // Nur ein Wikilink wird aufgeloest; eine rohe Message-ID (`<a@b>`) waere fuer den Kit-Parser ein „bare“-Link.
+  if (!/^\[\[[^\]]*\]\]$/.test(v)) return normalizeMessageId(v) ?? v;
+  const r = resolveLinkTarget(app, v, sourcePath);
+  if (!r.ok) return null;
+  const id: unknown = app.metadataCache.getFileCache(r.file)?.frontmatter?.[profile.idField];
   return typeof id === "string" && id !== "" ? id : null;
 }
 
