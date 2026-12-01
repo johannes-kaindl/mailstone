@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.16.0] — 2026-12-01
+
 ### Changed
 - **The sidebar is called “Mail cockpit”**, and the command to open it is *Open mail cockpit* (was *Open the sidebar panel*); the ribbon icon shows the same name.
 - **The import command picks the folder in Obsidian's own search dialog** (*Import .eml files from a vault folder*): type part of a folder name and choose it from the list of existing folders. A path typed freely is no longer accepted.
