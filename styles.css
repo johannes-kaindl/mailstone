@@ -69,7 +69,7 @@
 .mailstone-inbox-status.is-checking { color: var(--text-muted); }
 .mailstone-inbox-status.is-checking svg { animation: mailstone-spin 1s linear infinite; }
 
-/* Kit: hub (obsidian-kit 0.108.0, HUB_CSS) — wortgleich, der Waechter tests/kit-css.test.ts prueft es. */
+/* Kit: hub (obsidian-kit 0.116.0, HUB_CSS) — wortgleich, der Waechter tests/kit-css.test.ts prueft es. */
 /* Hub-Tab-Leiste (obsidian-kit: buildHubInto). Die vier nummerierten Zutaten gehören
    zusammen — jede einzeln ist wirkungslos, s. Modulkopf von src/obsidian/hub.ts. */
 .okit-hub-root { display: flex; flex-direction: column; height: 100%; overflow: hidden; }
@@ -105,6 +105,9 @@
   white-space: nowrap;
 }
 .okit-hub-tab-icon { display: inline-flex; flex: 0 0 auto; }
+/* Option iconOnlyBelow (seit Welle 40): unter der Breite zeigt jeder Tab nur das Icon; das Label-Element ist weg, der Name steht im aria-label am Tab. */
+.okit-hub-tabs.is-icon-only .okit-hub-tab-label { display: none; }
+.okit-hub-tabs.is-icon-only .okit-hub-tab { min-width: calc(var(--size-4-10) + var(--size-4-1)); padding-inline: var(--size-4-2); }   /* 44 px Tippfläche */
 .okit-hub-tab:hover { color: var(--text-normal); background: var(--background-modifier-hover); }
 .okit-hub-tab.is-active { color: var(--text-normal); border-bottom-color: var(--interactive-accent); }
 /* Menü-Modus (Option overflow "menu", seit 0.107.0): die Leiste bleibt einzeilig, was nicht passt, liegt hinter dem Knopf.
@@ -150,7 +153,7 @@ button.okit-hub-more.is-hidden { display: none; }
 .mailstone-consent-from { display: flex; align-items: center; gap: var(--size-4-2); margin-block: var(--size-4-2); }
 .mailstone-consent-body { max-height: 12em; overflow: auto; white-space: pre-wrap; font-size: var(--font-ui-smaller); background: var(--background-secondary); padding: var(--size-4-2); border-radius: var(--radius-s); }
 
-/* Kit: segmented-control (obsidian-kit 0.115.0, SEGMENTED_CONTROL_CSS) — Schalter „Pseudonymisieren“ */
+/* Kit: segmented-control (obsidian-kit 0.116.0, SEGMENTED_CONTROL_CSS) — Schalter „Pseudonymisieren“ */
 .okit-segmented {
   display: inline-flex; flex-wrap: nowrap; align-items: stretch;
   border: 1px solid var(--background-modifier-border); border-radius: var(--radius-s);

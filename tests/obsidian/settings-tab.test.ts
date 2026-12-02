@@ -30,12 +30,9 @@ function fakeSecrets(overrides?: Partial<SecretStore>): SecretStore {
 
 /** Baut den Tab mit einer Attrappe fuer `SettingsHost` (Muster: calendar-notes/tests/obsidian/
  *  settings-tab.test.ts `fakeHost`/`newTab`). Wir pruefen `getSettingDefinitions()` — die eine
- *  Wahrheit, aus der sowohl der native 1.13-Renderer als auch der `display()`-Fallback fuer
- *  aeltere Obsidian-Versionen ihren Baum ziehen — statt einen gerenderten DOM-Baum zu erwarten,
+ *  Wahrheit, aus der der native Renderer seinen Baum zieht — statt einen gerenderten DOM-Baum zu erwarten,
  *  den der Mock (anders als das echte Obsidian) fuer `Setting.setName`/`setDesc` gar nicht erst
- *  aufbaut. Das deckt sich mit Fix-Runde 1: der zuvor genutzte `settings_walker`-Fallback-Renderer
- *  ist fuer Obsidian <1.13 gedacht, das Manifest hier fuehrt aber 1.13.0 als Untergrenze und der
- *  Tab hat kein eigenes `display()` — der gerenderte Pfad waere also nie der reale gewesen.
+ *  aufbaut. Der Tab hat kein eigenes `display()`, ein gerenderter Walker-Pfad waere nie der reale.
  */
 function newTab(opts: { accounts?: Account[]; secrets?: Partial<SecretStore>; runState?: RunState; onStatusBar?: (on: boolean) => void; onVaultCommand?: (d: CommandDescriptor) => void } = {}): MailstoneSettingTab {
   const settings: MailstoneSettings = { ...loadSettings(undefined), accounts: opts.accounts ?? [] };
@@ -48,7 +45,7 @@ function newTab(opts: { accounts?: Account[]; secrets?: Partial<SecretStore>; ru
     setStatusBarVisible: opts.onStatusBar ?? (() => {}),
     runVaultCommand: opts.onVaultCommand ?? (() => {}),
   };
-  const manifest = { id: "mailstone", name: "Mailstone", version: "0.1.0", minAppVersion: "1.13.0", description: "", author: "" };
+  const manifest = { id: "mailstone", name: "Mailstone", version: "0.1.0", minAppVersion: "1.15.1", description: "", author: "" };
   const app = new App();
   return new MailstoneSettingTab(app, new TestPlugin(app, manifest), host);
 }

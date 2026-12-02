@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+- **Mailstone now needs Obsidian 1.15.1 or newer** (before: 1.13.0). The building blocks it vendors from the library are measured against that version.
+- Kit pins move to obsidian-kit 0.116.0 and code-kit 0.97.0 (before: 0.115.0 and 0.96.0).
+
 ## [0.16.0] — 2026-12-01
 
 ### Changed

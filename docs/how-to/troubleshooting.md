@@ -363,7 +363,7 @@ Mailstone needs the network only for syncing, the inbox tab and sending. Without
 
 ## Mobile
 
-Mailstone loads on mobile Obsidian (1.13.0 or newer) for **reading**: notes that a desktop already synchronised are ordinary notes there, and the sidebar panel stays. Synchronising, sending and the inbox tab need a network layer that mobile Obsidian does not provide, so they are not offered:
+Mailstone loads on mobile Obsidian (1.15.1 or newer) for **reading**: notes that a desktop already synchronised are ordinary notes there, and the sidebar panel stays. Synchronising, sending and the inbox tab need a network layer that mobile Obsidian does not provide, so they are not offered:
 
 - The sidebar panel says: "Synchronisation only works on the desktop. Already synchronised notes stay readable here; open Mailstone on the desktop to fetch new mail."
 - The inbox says: "The inbox reads the mailbox live and only works on the desktop."

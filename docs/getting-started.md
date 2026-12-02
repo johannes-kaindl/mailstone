@@ -4,7 +4,7 @@
 
 ## 1. Install and enable
 
-Install Mailstone by one of the ways in the [README](https://github.com/johannes-kaindl/mailstone#install) — the [AnySource Sideloader](https://github.com/johannes-kaindl/anysource-sideloader) is the least effort — then enable it under Settings → Community plugins. Mailstone needs **Obsidian 1.13.0 or newer**.
+Install Mailstone by one of the ways in the [README](https://github.com/johannes-kaindl/mailstone#install) — the [AnySource Sideloader](https://github.com/johannes-kaindl/anysource-sideloader) is the least effort — then enable it under Settings → Community plugins. Mailstone needs **Obsidian 1.15.1 or newer**.
 
 You should now see a mail icon in the left ribbon, and Settings has a **Mailstone** page.
 

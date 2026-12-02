@@ -50,7 +50,7 @@ export interface SettingsHost {
 }
 
 /** M1: Ordner, Jahr-Unterordner, Dateiname-Template, Sprache. M2: Konten (Accounts-Liste +
- *  `AccountModal`). Deklarativ (`getSettingDefinitions()`, `minAppVersion` 1.13.0) — kein
+ *  `AccountModal`). Deklarativ (`getSettingDefinitions()`) — kein
  *  `display()`-Fallback, s. calendar-notes/src/obsidian/settings-tab.ts (Kopfkommentar dort): ein
  *  zusaetzliches `display()` neben `getSettingDefinitions()` waere selbst eine Scanner-Warnung
  *  (`obsidianmd/settings-tab/no-deprecated-display`). Der Ordner-Wert nutzt den nativen
