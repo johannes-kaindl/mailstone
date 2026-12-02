@@ -62,7 +62,7 @@ import { copyFileSync, existsSync, readFileSync, rmSync, writeFileSync } from "n
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { attachTo, beimAbbruch, bereiteInstanzVor, clickReal, istAbgebrochen, pollUntil, releaseAlwaysOnTop, requireVisible, schliesseDialog, schliesseEinstellungen, type Cdp } from "../../tools/obsidian-cdp/cdp.js";
+import { attachTo, beimAbbruch, bereiteInstanzVor, clearNotices, clickReal, istAbgebrochen, pollUntil, releaseAlwaysOnTop, requireVisible, schliesseDialog, schliesseEinstellungen, type Cdp } from "../../tools/obsidian-cdp/cdp.js";
 import { createBilanz, parseArgs, runDriver } from "../../tools/obsidian-cdp/bilanz.js";
 import { requireEigenerBuild } from "../../tools/obsidian-cdp/vault.js";
 
@@ -879,6 +879,10 @@ async function tabKlicken(cdp: Cdp, tabId: string): Promise<boolean> {
   const ausdruck = `document.querySelector('.okit-hub-tab[data-tab="${tabId}"]')`;
   const da = await evaluieren<boolean>(cdp, `return !!${ausdruck};`);
   if (!da) return false;
+  // Notices liegen oben rechts, genau ueber den Hub-Tabs der rechten Seitenleiste: eine stehende
+  // Meldung (gemessen 2026-12-02, Obsidian 1.15.1: „Secrets are stored without encryption …") schluckte
+  // den echten Klick, V11 stand deshalb rot, V12/V13 trafen den Tab nach ihrem Verschwinden.
+  await clearNotices(cdp);
   // Echter Mausklick wie beim Ribbon — ein synthetischer Klick liefe an denselben
   // Host-Pfaden vorbei (s. `ribbonKlicken`).
   await clickReal(cdp, ausdruck, 150);

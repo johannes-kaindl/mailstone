@@ -89,13 +89,14 @@ async function zustandHerstellen(cdp: Cdp): Promise<void> {
   const vorhanden = await cdp.evaluate<number>(`return app.vault.getMarkdownFiles().filter(f => f.path.startsWith("Mail/")).length;`);
   if (vorhanden === 0) {
     await cdp.evaluate(`app.commands.executeCommandById("${PLUGIN_ID}:import-eml-folder"); return true;`);
-    const ok = await pollUntil(cdp, `return document.querySelector(".modal input[type=text]") ? true : null;`, 8000, 200);
-    if (!ok) throw new Error("Import-Dialog erschien nicht");
-    await cdp.evaluate(`
-      const input = document.querySelector(".modal input[type=text]");
-      input.value = "Import"; input.dispatchEvent(new Event("input", { bubbles: true }));
-      document.querySelector(".modal .mod-cta").click();
-      return true;`);
+    // Seit 0.16.0 fragt der Befehl den Ordner in Obsidians Suchdialog (`pickFolder`, `.prompt` mit `.suggestion-item`).
+    const ok = await pollUntil(cdp, `return activeDocument.querySelector(".prompt .suggestion-item") ? true : null;`, 8000, 200);
+    if (!ok) throw new Error("Ordner-Suchdialog erschien nicht");
+    const gewaehlt = await cdp.evaluate<boolean>(`
+      const eintrag = [...activeDocument.querySelectorAll(".prompt .suggestion-item")].find((e) => e.textContent.trim() === "Import");
+      eintrag?.click();
+      return Boolean(eintrag);`);
+    if (!gewaehlt) throw new Error("Ordner „Import“ steht nicht im Suchdialog");
     const fertig = await pollUntil(cdp, `return app.vault.getMarkdownFiles().filter(f => f.path.startsWith("Mail/")).length >= 3 ? true : null;`, 15000, 300);
     if (!fertig) throw new Error("Import lieferte keine drei Notizen");
     await pause(800);

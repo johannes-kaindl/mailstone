@@ -401,3 +401,7 @@ Der Lauf lief gegen eine **zweite Obsidian-Instanz** (`--user-data-dir=/tmp/obs-
 V27 startet `scripts/fake-imap.mjs` auf dem Port „CDP-Port plus 2000“, legt nur im Speicher ein Konto mit Allowlist `Baum` an (darunter `Projekt A` und `Projekt A/Tief`), fährt zwei Läufe und räumt Zielordner `GuiSmokeBaum` und Schlüssel wieder ab. Zwischen den Läufen verschiebt der Treiber eine Mail über eine eigene Verbindung (`SELECT`, `UID MOVE`), wie ein Mailprogramm. Geprüft werden die drei gleichnamigen Vault-Ordner, der Umzug von Notiz und `.eml` und die Zähler (`moved` 1, `detached` 0, `created` 0).
 
 V28 fährt im selben Aufbau mit eingeschaltetem *Stern, beantwortet und Schlagwörter übernehmen*: erst müssen Stern und Schlagwörter der Wurzel-Mail im Frontmatter stehen, dann setzt der Treiber am Fake `UID STORE`, und der nächste Lauf muss die Notiz nachziehen (`marked` 1). Gegen ein echtes Postfach mit Thunderbird ist das nicht gemessen.
+
+## V11 war rot, weil eine Notice über dem Tab lag (2026-12-02)
+
+V11 stand seit 0.15.0 rot (Inbox-Panel da, aber versteckt), V12 und V13 klickten denselben Tab und waren grün. Gemessen unmittelbar vor dem Klick (Zweitinstanz, Obsidian 1.15.1): `document.elementFromPoint` in der Mitte des Inbox-Tabs traf `.notice-message` mit „Secrets are stored without encryption because no secret store is available on this system.“. `tabKlicken` räumt deshalb vor dem echten Klick die Notices ab (`clearNotices` der Brücke). Ohne den Aufruf 28 grün, 1 rot (V11), mit ihm 29 grün von 29; das Plugin war nicht beteiligt.
