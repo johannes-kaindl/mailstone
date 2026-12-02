@@ -4,12 +4,12 @@ import { newAccount, type Account } from "../../../src/core/settings";
 import type { RunState } from "../../../src/core/sync/run-state";
 import type { SyncCounts } from "../../../src/core/sync/events";
 
-const NIX: SyncCounts = { created: 0, reattached: 0, detached: 0, skipped: 0, detachSkipped: 0, waiting: 0, errors: 0 };
+const NIX: SyncCounts = { created: 0, reattached: 0, detached: 0, skipped: 0, detachSkipped: 0, waiting: 0, errors: 0, moved: 0, marked: 0 };
 
 function acc(id: string, label = id, enabled = true): Account {
   const a = newAccount(id);
   a.label = label;
-  a.sync = { enabled, intervalMin: 5, followThreads: false };
+  a.sync = { enabled, intervalMin: 5, followThreads: false, subfolders: false };
   return a;
 }
 
@@ -94,7 +94,7 @@ describe("buildCockpitViewModel — Zaehlerverdichtung", () => {
   });
 
   it("nennt wartende Mails nur bei N > 0 und vor den Fehlern (A5, Schritt 4a)", () => {
-    const rs: RunState = { a: { at: 100, ok: true, counts: { ...NIX, created: 1, waiting: 3, errors: 2 } } };
+    const rs: RunState = { a: { at: 100, ok: true, counts: { ...NIX, created: 1, waiting: 3, errors: 2, moved: 0, marked: 0 } } };
     const vm = buildCockpitViewModel({ accounts: [acc("a")], runState: rs, nextDue: keineFaelligkeit, busy: false });
     expect(vm.rows[0]?.countsKey).toBe("cockpit.counts.created cockpit.counts.waiting cockpit.counts.errors");
     expect(vm.rows[0]?.countsArgs).toEqual([1, 3, 2]);

@@ -33,7 +33,11 @@ export type NotePlan =
       mailId: string;
       reason: "unchanged" | "fences-missing" | "zone-edited" | "frontmatter-unparseable" | "missing-target" | "content-changed";
     }
-  | { kind: "setState"; path: string; mailId: string; state: "live" | "detached"; stateField: string };
+  | { kind: "setState"; path: string; mailId: string; state: "live" | "detached"; stateField: string }
+  /** Die Mail liegt jetzt in einem anderen gespiegelten Serverordner: Herkunft (`source`) und Zustand `live` werden gesetzt, die
+   *  Notiz (und ihre `.eml`) zieht nach `to`. `to === path`: die Notiz bleibt liegen (der Nutzer hat sie selbst verschoben). */
+  | { kind: "setMarkers"; path: string; mailId: string; values: Record<string, FmVal> }
+  | { kind: "relocate"; path: string; to: string; eml: { from: string; to: string } | null; mailId: string; source: string; sourceField: string; stateField: string };
 
 export interface ExistingNote {
   path: string;
@@ -74,7 +78,7 @@ export interface PlanInput {
  *  belegte .eml treffen — createBinary wuerfe, und der ganze Plan waere ein Fehlschlag. */
 export interface AssignedPaths { path: string; emlPath: string }
 
-function freePaths(folder: string, emlDir: string, base: string, taken: Set<string>): AssignedPaths {
+export function freePaths(folder: string, emlDir: string, base: string, taken: Set<string>): AssignedPaths {
   let n = 1;
   for (;;) {
     const suffix = n === 1 ? "" : `-${n}`;
@@ -93,11 +97,14 @@ export function assignRunPaths(
   profile: MailProfile,
   mails: readonly ParsedMail[],
   taken: Set<string>,
+  /** Das Profil je Mail, wenn ihr Zielordner abweicht (Unterordner des Postfachs). */
+  profileOf: (mail: ParsedMail) => MailProfile = () => profile,
 ): { paths: AssignedPaths[]; targets: Map<string, string> } {
   const paths: AssignedPaths[] = [];
   const targets = new Map<string, string>();
   for (const mail of mails) {
-    const p = freePaths(mailFolder(profile, mail), emlFolder(profile, mail), mailFilename(profile, mail), taken);
+    const own = profileOf(mail);
+    const p = freePaths(mailFolder(own, mail), emlFolder(own, mail), mailFilename(own, mail), taken);
     taken.add(p.path); taken.add(p.emlPath);
     paths.push(p);
     if (!targets.has(mail.id)) targets.set(mail.id, p.path.replace(/\.md$/, ""));

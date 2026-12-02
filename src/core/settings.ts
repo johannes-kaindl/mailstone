@@ -23,6 +23,9 @@ export interface Account {
      *  Allowlist-Ordner auf dem Server. Die erste Schreibstelle eines Sync-Laufs ohne Klick des Nutzers, deshalb Standard
      *  `false`, auch fuer bestehende Installationen (nur ein gespeichertes `true` gilt). */
     followThreads: boolean;
+    /** Ordner unterhalb des Allowlist-Ordners mitspiegeln: ihre Mails landen im gleichnamigen Unterordner des Zielordners
+     *  (Standard `true`, auch fuer bestehende Installationen; der Sync liest dort nur). */
+    subfolders: boolean;
   };
 }
 // Die Zusatzfelder fuer neue Mail-Notizen stehen seit 0.16 in `profile.onCreate` (eine Liste fuer ein Ding, Entscheidung 2026-11-25,
@@ -82,7 +85,7 @@ export function uniqueAccountId(label: string, existingIds: readonly string[]): 
 
 export function newAccount(id: string): Account {
   return { id, label: id, imap: { host: "", port: 993, tls: "implicit" }, smtp: { host: "", port: 465, tls: "implicit" }, username: "", secretId: secretIdFor(id),
-    identities: [], defaultIdentityId: "", folders: { inbox: "INBOX", allowlist: "Vault", archive: "Archive", sent: "Sent" }, sync: { enabled: true, intervalMin: 5, followThreads: false } };
+    identities: [], defaultIdentityId: "", folders: { inbox: "INBOX", allowlist: "Vault", archive: "Archive", sent: "Sent" }, sync: { enabled: true, intervalMin: 5, followThreads: false, subfolders: true } };
 }
 
 const IMAP_TLS_VALUES = ["implicit", "starttls"] as const;
@@ -126,6 +129,7 @@ function repairAccount(raw: unknown): Account {
       ...base.sync, ...(isPlainObject(r.sync) ? r.sync : {}),
       // Nur ein Boolean true gilt; fehlt der Schluessel (alte data.json) oder ist er etwas anderes, bleibt es aus.
       followThreads: isPlainObject(r.sync) && r.sync.followThreads === true,
+      subfolders: !(isPlainObject(r.sync) && r.sync.subfolders === false),
     },
   };
 }
@@ -248,6 +252,8 @@ export function loadSettings(raw: unknown): MailstoneSettings {
     saveEml: typeof rawProfile.saveEml === "boolean" ? rawProfile.saveEml : true,
     // Nur ein Boolean gilt; fehlt der Schluessel (alte data.json) oder ist er etwas anderes, bleibt es aus (nichts wird ungefragt geschrieben).
     saveAttachments: typeof rawProfile.saveAttachments === "boolean" ? rawProfile.saveAttachments : false,
+    serverMarkers: rawProfile.serverMarkers === true,
+    keywordNames: typeof rawProfile.keywordNames === "string" ? rawProfile.keywordNames : "",
     // Nur eine der drei Stellungen gilt; fehlt der Schluessel (alte data.json) oder ist er etwas anderes, bleibt es aus.
     pseudonymize: isPseudonymizeMode(rawProfile.pseudonymize) ? rawProfile.pseudonymize : "off",
     // Nur Text gilt; fehlt der Schluessel (alte data.json), bleibt der Vorgang aus.

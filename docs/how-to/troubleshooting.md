@@ -326,6 +326,12 @@ The setting *Pseudonymize* hands new mails to the plugin `pseudonymizer` before 
 
 **Fix:** Nothing is broken. Set *Pseudonymize* to *Off* to get stored originals again. *Remove stored .eml files* moves the ones you already have to the trash.
 
+### Mails in a subfolder do not become notes, or notes do not follow a moved mail
+
+**Cause:** *Mirror subfolders* (account settings) is off, or pseudonymisation is on (folder names are plain text and would end up in vault paths, so subfolders are not read then). Inbox, sent and archive of the account are never mirrored as subfolders. A note moves with its mail only while it still lies where Mailstone put it; if one sync run could not read every folder (the cockpit then shows left-out detachments), nothing is moved in that run.
+
+**Fix:** Switch the setting on and run *Synchronise now*. A note you filed elsewhere stays there; only its `mail_source` follows the mail.
+
 ## Sending
 
 ### "No account with a sending identity is set up yet."

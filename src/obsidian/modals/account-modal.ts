@@ -100,6 +100,9 @@ export class AccountModal extends Modal {
         if (Number.isFinite(n) && n > 0) this.draft.sync.intervalMin = n;
       }),
     );
+    new Setting(this.contentEl).setName(t("settings.account.sync.subfolders")).setDesc(t("settings.account.sync.subfolders.desc")).addToggle((c) =>
+      c.setValue(this.draft.sync.subfolders).onChange((v) => { this.draft.sync.subfolders = v; }),
+    );
     // Vorgang-Folgen schreibt auf dem Server (UID COPY): Standard aus, der Text sagt es.
     new Setting(this.contentEl).setName(t("settings.account.sync.follow")).setDesc(t("settings.account.sync.follow.desc")).addToggle((c) =>
       c.setValue(this.draft.sync.followThreads).onChange((v) => { this.draft.sync.followThreads = v; }),

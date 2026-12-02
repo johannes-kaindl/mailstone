@@ -163,6 +163,16 @@ export class MailstoneSettingTab extends PluginSettingTab {
         control: { type: "toggle", key: "profile.saveAttachments" },
       },
       {
+        name: t("settings.serverMarkers"),
+        desc: t("settings.serverMarkers.desc"),
+        control: { type: "toggle", key: "profile.serverMarkers" },
+      },
+      {
+        name: t("settings.keywordNames"),
+        desc: t("settings.keywordNames.desc"),
+        control: { type: "textarea", key: "profile.keywordNames" },
+      },
+      {
         name: t("settings.threadField"),
         desc: t("settings.threadField.desc"),
         control: { type: "text", key: "profile.threadField" },
@@ -614,6 +624,14 @@ export class MailstoneSettingTab extends PluginSettingTab {
       "profile.saveEml": {
         get: () => s.profile.saveEml,
         set: (value) => { s.profile.saveEml = Boolean(value); },
+      },
+      "profile.serverMarkers": {
+        get: () => s.profile.serverMarkers,
+        set: (value) => { s.profile.serverMarkers = Boolean(value); },
+      },
+      "profile.keywordNames": {
+        get: () => s.profile.keywordNames,
+        set: (value) => { s.profile.keywordNames = String(value); },
       },
       "profile.saveAttachments": {
         get: () => s.profile.saveAttachments,

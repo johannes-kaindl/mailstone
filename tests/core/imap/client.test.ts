@@ -742,3 +742,42 @@ describe("uidFetchThreadHeaders (A1)", () => {
     await expect(r.session.uidFetchThreadHeaders([5])).rejects.toThrow(/FETCH/);
   });
 });
+
+describe("listMailboxes (LIST, nur lesend)", () => {
+  it("fragt unter dem Vorsatz mit * und liest Name, Trennzeichen und Merkmale (quoted, Atom, Literal, modified UTF-7)", async () => {
+    const literal = new TextEncoder().encode('Vault/mit "Anfuehrung"');
+    const fake = new FakeSocketTransport(["* OK ready"], [
+      ...greetingAndAuth,
+      {
+        expect: /^a003 LIST "" "Vault\*"$/,
+        send: [
+          '* LIST (\\HasChildren) "/" "Vault"',
+          '* LIST (\\HasNoChildren \\Marked) "/" Vault/Alt',
+          '* LIST (\\Noselect) "/" "Vault/Entw&APw-rfe"',
+          `* LIST () "/" {${String(literal.byteLength)}}`, literal, "",
+          '* LIST () NIL "Vaultx"',
+          "a003 OK done",
+        ],
+      },
+    ]);
+    const r = await imapConnect(fake, base);
+    if (!r.ok) throw new Error("unreachable");
+    expect(await r.session.listMailboxes("Vault")).toEqual([
+      { name: "Vault", delimiter: "/", flags: ["\\HasChildren"] },
+      { name: "Vault/Alt", delimiter: "/", flags: ["\\HasNoChildren", "\\Marked"] },
+      { name: "Vault/Entwürfe", delimiter: "/", flags: ["\\Noselect"] },
+      { name: 'Vault/mit "Anfuehrung"', delimiter: "/", flags: [] },
+      { name: "Vaultx", delimiter: null, flags: [] },
+    ]);
+  });
+
+  it("kodiert den Vorsatz und liefert null, wenn der Server LIST ablehnt", async () => {
+    const fake = new FakeSocketTransport(["* OK ready"], [
+      ...greetingAndAuth,
+      { expect: /^a003 LIST "" "Entw&APw-rfe\*"$/, send: ["a003 NO nein"] },
+    ]);
+    const r = await imapConnect(fake, base);
+    if (!r.ok) throw new Error("unreachable");
+    expect(await r.session.listMailboxes("Entwürfe")).toBeNull();
+  });
+});

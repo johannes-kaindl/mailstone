@@ -110,8 +110,9 @@ describe("SyncService gegen scripts/fake-imap.mjs (echter Socket, echter Kindpro
     };
   }
 
-  function service(opts: { profile?: MailProfile; pseudonymize?: TransformPort; uidCache?: ReturnType<typeof createUidCache> } = {}): { lauf: () => Promise<unknown>; seen: NotePlan[] } {
+  function service(opts: { profile?: MailProfile; pseudonymize?: TransformPort; uidCache?: ReturnType<typeof createUidCache>; allowlist?: string } = {}): { lauf: () => Promise<unknown>; seen: NotePlan[] } {
     const account = newAccount("acc");
+    if (opts.allowlist) account.folders.allowlist = opts.allowlist;
     // Account["imap"]["tls"] ist bewusst auf "implicit"|"starttls" beschraenkt (die Settings-UI
     // bietet unverschluesselt nie an) — der Fake-Server spricht aber kein TLS. Cast im Testcode
     // statt Aufweichen des Settings-Typs, dieselbe Konstruktion wie smtp.tls==="none" in M2.
@@ -191,6 +192,37 @@ describe("SyncService gegen scripts/fake-imap.mjs (echter Socket, echter Kindpro
   // `SELECT` oder `BODY[` faellt hier auf, ohne dass jemand einen Test dafuer geschrieben haben
   // muss. Das ist der Unterschied zwischen "jede bekannte Zeile ist richtig" und "auf der
   // Leitung stand nichts Verbotenes".
+  it("spiegelt ein Postfach mit zwei Ebenen unter dem Allowlist-Ordner in gleichnamige Vault-Ordner, nur lesend", async () => {
+    await starteServer();
+    const { lauf, seen } = service({ allowlist: "Baum" });
+    expect(await lauf()).toMatchObject({ ok: true, counts: { created: 3, errors: 0 } });
+    expect(seen.map((p) => [p.mailId, p.path.replace(/\/[^/]+$/, "")]).sort()).toEqual([
+      ["ebene-eins@example.net", "Mail/Projekt A/2026"],
+      ["ebene-zwei@example.net", "Mail/Projekt A/Tief/2026"],
+      ["wurzel@example.net", "Mail/2026"],
+    ]);
+    await warteAufKommando(/^LOGOUT$/i);
+    const zeilen = kommandos();
+    expect(zeilen.filter((z) => /^LIST\b/i.test(z))).toEqual(['LIST "" "Baum*"']);
+    expect(zeilen.filter((z) => /^EXAMINE\b/i.test(z))).toHaveLength(3);
+    expect(zeilen.filter((z) => /\b(SELECT|STORE|COPY|MOVE|EXPUNGE)\b|BODY\[/i.test(z))).toEqual([]);
+  });
+
+  it("uebernimmt Stern und Schlagwoerter in neue Notizen, nur lesend", async () => {
+    await starteServer();
+    const { lauf, seen } = service({ allowlist: "Baum", profile: { ...defaultMailProfile(), serverMarkers: true } });
+    expect(await lauf()).toMatchObject({ ok: true, counts: { created: 3, errors: 0 } });
+    const inhalt = (id: string): string => { const p = seen.find((x) => x.mailId === id); return p && "content" in p ? p.content : ""; };
+    expect(inhalt("wurzel@example.net")).toMatch(/^mail_flagged: true$/m);
+    expect(inhalt("wurzel@example.net")).toContain("Projekt-X");
+    expect(inhalt("wurzel@example.net")).toContain("Important");
+    expect(inhalt("wurzel@example.net")).not.toContain("mail_answered");
+    expect(inhalt("ebene-eins@example.net")).not.toContain("mail_flagged");
+    await warteAufKommando(/^LOGOUT$/i);
+    expect(kommandos().filter((z) => /\bFETCH\b.*\(UID FLAGS\)/i.test(z))).toHaveLength(3);
+    expect(kommandos().filter((z) => /\b(SELECT|STORE)\b/i.test(z))).toEqual([]);
+  });
+
   it("faehrt den Sync nur lesend: EXAMINE und BODY.PEEK, kein SELECT, kein BODY[]", async () => {
     await starteServer();
     const { lauf } = service();

@@ -4,9 +4,17 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+- **Star, “replied” and keywords can be taken over into mail notes** (global setting *Take over star, replied and keywords*, off by default): `mail_flagged`, `mail_answered` and `mail_keywords` are written and updated on every sync, with Thunderbird’s names for `$label1` to `$label5` (editable under *Names for keywords*). Read only; flags on the server are never changed. With pseudonymisation on, keywords are left out.
+- **Folders below the allowlist folder are mirrored too** (account setting *Mirror subfolders*, on by default): their mails become notes in a folder of the same name below the target folder, and `mail_source` names the server folder. A mail moved between these folders takes its note and `.eml` along, unless you moved the note yourself. Inbox, sent and archive are left out, and nothing changes while pseudonymisation is on. *Follow threads* no longer copies a mail again that you moved into one of these folders.
+
 ### Changed
 - **Mailstone now needs Obsidian 1.15.1 or newer** (before: 1.13.0). The building blocks it vendors from the library are measured against that version.
 - Kit pins move to obsidian-kit 0.116.0 and code-kit 0.97.0 (before: 0.115.0 and 0.96.0).
+
+### Fixed
+- README and setting text said that headers always win over the subject token. That holds for a new note; *Recompute threads* joins two threads when a reply carries the token of the other one.
+- A server answer that ends right after a literal (a folder name sent that way in `LIST`) was read twice and swallowed the following lines.
 
 ## [0.16.0] — 2026-12-01
 

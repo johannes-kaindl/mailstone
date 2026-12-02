@@ -56,7 +56,8 @@
  * der Dialog gegen einen echten Socket ist ohnehin in `tests/integration/` abgedeckt.
  */
 
-import { createServer, type Server } from "node:net";
+import { spawn } from "node:child_process";
+import { connect, createServer, type Server } from "node:net";
 import { copyFileSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -117,6 +118,8 @@ const NAMEN = {
   V22: "V22 status() antwortet synchron und meldet not-configured ohne Identitaet",
   V23: "V23 send() ohne Identitaet liefert not-configured und oeffnet kein Modal",
   V24: "V24 Erstkontakt oeffnet das Modal, Abbrechen liefert declined",
+  V27: "V27 Unterordner: zwei Ebenen werden gespiegelt, eine verschobene Mail zieht Notiz und .eml nach",
+  V28: "V28 Markierungen: Stern und Schlagwort landen im Frontmatter, eine Änderung am Server zieht der nächste Lauf nach",
 } as const;
 type PunktId = keyof typeof NAMEN;
 const bilanz = createBilanz({ punkte: Object.values(NAMEN) });
@@ -1448,6 +1451,97 @@ async function versandApiPruefen(cdp: Cdp): Promise<void> {
   }
 }
 
+// ── Unterordner (Gegenstelle: scripts/fake-imap.mjs, Postfach `Baum` mit zwei Ebenen) ────
+
+/** Fester Abstand zum CDP-Port: parallele Laeufe anderer Ports kollidieren nicht. */
+const FAKE_IMAP_PORT = PORT + 2000;
+const BAUM_KONTO = SMOKE_ACCOUNT_ID + "-baum";
+const BAUM_ORDNER = "GuiSmokeBaum";
+
+/** Handelt am Fake wie ein Mailprogramm: eine eigene Verbindung, SELECT, dann ein UID-Kommando. */
+function handleImFake(ordnerName: string, kommando: string): Promise<void> {
+  const schritte = [`m1 SELECT "${ordnerName}"`, `m2 ${kommando}`];
+  return new Promise((fertig, scheitert) => {
+    const s = connect(FAKE_IMAP_PORT, "127.0.0.1");
+    let puffer = "";
+    let n = 0;
+    const frist = setTimeout(() => { s.destroy(); scheitert(new Error(`Fake-IMAP antwortet nicht: ${puffer}`)); }, 5000);
+    s.on("error", scheitert);
+    s.on("data", (d) => {
+      puffer += d.toString("utf8");
+      const erwartet = n === 0 ? /^\* OK/m : new RegExp(`^m${String(n)} OK`, "m");
+      if (!erwartet.test(puffer)) return;
+      puffer = "";
+      const naechster = schritte[n];
+      n += 1;
+      if (naechster === undefined) { clearTimeout(frist); s.end(); fertig(); } else s.write(`${naechster}\r\n`);
+    });
+  });
+}
+
+async function v27_unterordner(cdp: Cdp): Promise<void> {
+  const kind = spawn(process.execPath, [join(REPO_ROOT, "scripts/fake-imap.mjs")], { env: { ...process.env, PORT: String(FAKE_IMAP_PORT) }, stdio: ["ignore", "pipe", "pipe"] });
+  const ende = beimAbbruch(async () => { kind.kill(); }, "Fake-IMAP beenden");
+  const weg = `const f = app.vault.getFolderByPath(${JSON.stringify(BAUM_ORDNER)}); if (f) await app.vault.delete(f, true);`;
+  try {
+    await new Promise<void>((bereit, scheitert) => {
+      const frist = setTimeout(() => scheitert(new Error("Fake-IMAP startet nicht")), 5000);
+      kind.stdout.on("data", (d) => { if (String(d).includes("listening on")) { clearTimeout(frist); bereit(); } });
+    });
+    // Nur im Speicher (kein saveSettings): `tls: "none"` bietet die Oberflaeche nie an und `loadSettings` wuerde es reparieren.
+    await evaluieren(
+      cdp,
+      `${weg}
+       const p = app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}];
+       const id = ${JSON.stringify(BAUM_KONTO)};
+       p.settings.accounts = [{ id, label: "GUI-Smoke Baum", imap: { host: "127.0.0.1", port: ${String(FAKE_IMAP_PORT)}, tls: "none" },
+         smtp: { host: "127.0.0.1", port: ${String(FAKE_IMAP_PORT)}, tls: "none" }, username: "smoke@example.invalid", secretId: "mailstone-" + id,
+         identities: [], defaultIdentityId: "", folders: { inbox: "INBOX", allowlist: "Baum", archive: "Archive", sent: "Sent" },
+         sync: { enabled: false, intervalMin: 6000, followThreads: false, subfolders: true } }];
+       p.settings.profile = { ...p.settings.profile, folder: ${JSON.stringify(BAUM_ORDNER)}, yearSubfolder: true, saveEml: true, pseudonymize: "off", serverMarkers: true, keywordNames: "" };
+       app.secretStorage.setSecret("mailstone-" + id, "gui-smoke-kein-echtes-passwort");
+       return true;`,
+    );
+    const lauf = (): Promise<{ ok: boolean; counts?: Record<string, number>; code?: string; detail?: string }> =>
+      evaluieren(cdp, `return await app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}].syncService.syncAccount(${JSON.stringify(BAUM_KONTO)});`);
+    const stand = `return app.vault.getFiles().filter((f) => f.path.startsWith(${JSON.stringify(BAUM_ORDNER + "/")}))
+       .map((f) => ({ path: f.path, source: app.metadataCache.getFileCache(f)?.frontmatter?.mail_source ?? "", id: app.metadataCache.getFileCache(f)?.frontmatter?.mail_id ?? "" }));`;
+    type Datei = { path: string; source: string; id: string };
+    const erster = await lauf();
+    const nachErstem = await pollUntil<Datei[]>(cdp, `const s = await (async () => { ${stand} })(); return s.filter((d) => d.id !== "").length === 3 ? s : null;`, 10000, 200);
+    const ordner = (d: Datei[]): string[] => d.filter((x) => x.id !== "").map((x) => x.path.slice(0, x.path.lastIndexOf("/"))).sort();
+    const soll = [`${BAUM_ORDNER}/2026`, `${BAUM_ORDNER}/Projekt A/2026`, `${BAUM_ORDNER}/Projekt A/Tief/2026`].sort();
+    if (!erster.ok || nachErstem === null || JSON.stringify(ordner(nachErstem)) !== JSON.stringify(soll)) {
+      pruefe("V27", false, `erster Lauf ${JSON.stringify(erster)}, Ordner ${JSON.stringify(nachErstem && ordner(nachErstem))}`);
+      return;
+    }
+    await handleImFake("Baum/Projekt A", `UID MOVE 1 "Baum/Projekt A/Tief"`);
+    const zweiter = await lauf();
+    const neu = await pollUntil<Datei[]>(cdp, `const s = await (async () => { ${stand} })(); const n = s.find((d) => d.id === "ebene-eins@example.net"); return n && n.source.endsWith("/Tief") ? s : null;`, 10000, 200);
+    const notiz = neu?.find((d) => d.id === "ebene-eins@example.net");
+    const emlDort = neu?.some((d) => d.path.startsWith(`${BAUM_ORDNER}/Projekt A/Tief/2026/_eml/`) && notiz && d.path.endsWith(notiz.path.slice(notiz.path.lastIndexOf("/") + 1).replace(/\.md$/, ".eml")));
+    const altLeer = neu?.every((d) => d.path.slice(0, d.path.lastIndexOf("/")) !== `${BAUM_ORDNER}/Projekt A/2026`);
+    const ok = zweiter.ok && zweiter.counts?.["moved"] === 1 && zweiter.counts?.["detached"] === 0 && zweiter.counts?.["created"] === 0 &&
+      notiz?.path.startsWith(`${BAUM_ORDNER}/Projekt A/Tief/2026/`) === true && notiz.source === `${BAUM_KONTO}/Baum/Projekt A/Tief` && emlDort === true && altLeer === true;
+    pruefe("V27", ok, `Lauf 1: ${String(erster.counts?.["created"])} neu in ${soll.join(" | ")}; nach UID MOVE: ${JSON.stringify(zweiter.counts)}, Notiz ${notiz?.path ?? "?"} (${notiz?.source ?? "?"}), .eml mit=${String(emlDort)}, alter Ordner leer=${String(altLeer)}`);
+
+    // Markierungen: die Wurzel-Mail traegt im Fake Stern, `$label1` und `Projekt-X`.
+    const marken = `const f = app.vault.getMarkdownFiles().find((f) => f.path.startsWith(${JSON.stringify(BAUM_ORDNER + "/")}) && app.metadataCache.getFileCache(f)?.frontmatter?.mail_id === "wurzel@example.net");
+       const fm = f && app.metadataCache.getFileCache(f)?.frontmatter; return fm ? { stern: fm.mail_flagged ?? null, worte: fm.mail_keywords ?? null, beantwortet: fm.mail_answered ?? null } : null;`;
+    type Marken = { stern: unknown; worte: unknown; beantwortet: unknown };
+    const vorher = await evaluieren<Marken | null>(cdp, marken);
+    await handleImFake("Baum", "UID STORE 1 FLAGS (\\Answered Projekt-Y)");
+    const dritter = await lauf();
+    const nachher = await pollUntil<Marken>(cdp, `const m = await (async () => { ${marken} })(); return m && m.beantwortet === true ? m : null;`, 10000, 200);
+    const vorherOk = vorher?.stern === true && JSON.stringify(vorher.worte) === JSON.stringify(["Important", "Projekt-X"]) && vorher.beantwortet === null;
+    const nachherOk = nachher?.stern === false && JSON.stringify(nachher.worte) === JSON.stringify(["Projekt-Y"]) && dritter.counts?.["marked"] === 1;
+    pruefe("V28", vorherOk && nachherOk, `neu: ${JSON.stringify(vorher)}; nach UID STORE: ${JSON.stringify(nachher)}, Zähler ${JSON.stringify(dritter.counts)}`);
+  } finally {
+    await evaluieren(cdp, `${weg} ${SECRET_WEG(JSON.stringify("mailstone-" + BAUM_KONTO))} return true;`).catch(() => undefined);
+    await ende.schliesse();
+  }
+}
+
 async function main(): Promise<void> {
   if (PORT_ARG === undefined || !Number.isInteger(PORT)) {
     throw new Error("--port <n> fehlt. Dieser Treiber hat keinen Standardport; die Zweitinstanz-Anleitung steht im Dateikopf.");
@@ -1619,6 +1713,10 @@ async function main(): Promise<void> {
       }
       await taskNotesZustand.schliesse();
     }
+    console.log("");
+
+    console.log("── Unterordner (Gegenstelle: Fake-IMAP mit zwei Ebenen)");
+    await v27_unterordner(cdp);
     console.log("");
 
     console.log("── Versand-Plugin-API (kein echter Versand, s. Kommentar an der Funktion)");

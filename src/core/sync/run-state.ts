@@ -19,9 +19,9 @@ export interface RunInfo {
 
 export type RunState = Record<string, RunInfo>;
 
-const COUNT_KEYS = ["created", "reattached", "detached", "skipped", "detachSkipped", "waiting", "errors"] as const;
+const COUNT_KEYS = ["created", "reattached", "detached", "skipped", "detachSkipped", "waiting", "errors", "moved", "marked"] as const;
 /** Zaehler, die ein aelterer Lauf in `data.json` noch nicht kannte: fehlen sie, gelten sie als 0, der Eintrag faellt nicht weg. */
-const COUNT_KEYS_OPTIONAL: ReadonlySet<string> = new Set(["waiting"]);
+const COUNT_KEYS_OPTIONAL: ReadonlySet<string> = new Set(["waiting", "moved", "marked"]);
 
 /** Aus der Code-Liste gebaut, nicht danebengeschrieben — s. SYNC_ERROR_CODES. */
 const GUELTIGE_CODES: ReadonlySet<string> = new Set<string>(SYNC_ERROR_CODES);
@@ -55,7 +55,7 @@ export function recordRun(state: RunState, results: readonly SyncRunResult[], at
 }
 
 function emptyCounts(): SyncCounts {
-  return { created: 0, reattached: 0, detached: 0, skipped: 0, detachSkipped: 0, waiting: 0, errors: 0 };
+  return { created: 0, reattached: 0, detached: 0, skipped: 0, detachSkipped: 0, waiting: 0, errors: 0, moved: 0, marked: 0 };
 }
 
 /** Liest das Register aus `data.json`. Defensiv wie `parseState` in calendar-notes: ein

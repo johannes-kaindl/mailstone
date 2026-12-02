@@ -46,6 +46,15 @@ export function makeApp(seed?: { path: string; frontmatter: Record<string, FmVal
   app.vault.createFolder = async (path: string): Promise<void> => {
     folders.add(path);
   };
+  // Wie `fileManager.renameFile`: Datei zieht um, das TFile-Objekt traegt danach den neuen Pfad; ein belegtes Ziel wirft.
+  app.fileManager.renameFile = async (file: TFile, to: string): Promise<void> => {
+    const e = files.get(file.path);
+    if (!e) throw new Error(`memory-vault: nicht gefunden: ${file.path}`);
+    if (files.has(to)) throw new Error(`memory-vault: bereits vorhanden: ${to}`);
+    files.delete(file.path);
+    Object.assign(file, new TFile(to));
+    files.set(to, e);
+  };
   app.vault.modify = async (file: TFile, content: string): Promise<void> => {
     const e = files.get(file.path);
     if (!e) throw new Error(`memory-vault: nicht gefunden: ${file.path}`);

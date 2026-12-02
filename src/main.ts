@@ -6,6 +6,7 @@ import { MailstoneSettingTab } from "./obsidian/settings-tab";
 import { createAttachmentResolver } from "./obsidian/attachment-targets";
 import { importEmlFolder } from "./obsidian/import-eml";
 import { noticeNotifier, type Notifier } from "./obsidian/notifier";
+import { safeFileName } from "./vendor/kit-obsidian/safe-file-name";
 import { pickFolder } from "./vendor/kit-obsidian/pick-note";
 import { openPluginSettings } from "./vendor/kit-obsidian/plugin-settings";
 import { obsidianSecretStore } from "./vendor/kit-obsidian/secrets";
@@ -20,6 +21,7 @@ import { adoptMessage, archiveMessage, type InboxActionCode } from "./core/inbox
 import { createTaskFromInbox } from "./core/inbox/create-task-flow";
 import { pollUntil } from "./obsidian/poll";
 import { buildMailTransport, createCalendarNotesBridge, type CalendarNotesBridge } from "./obsidian/calendar-notes-bridge";
+import { DEFAULT_KEYWORD_NAMES } from "./core/mirror/markers";
 import { createSyncService, type SyncService, type SyncRunResult } from "./core/sync/service";
 import { dueAccounts, TICK_MS } from "./core/sync/schedule";
 import { createBusyGuard } from "./vendor/code-kit/busy-guard";
@@ -401,6 +403,13 @@ export default class MailstonePlugin extends Plugin {
       pseudonymize: this.pseudonymizePort(),
       // Anhaenge in den Anhangordner (A6): je Lauf ein Resolver, er merkt sich die in diesem Lauf vergebenen Pfade.
       attachmentResolver: () => createAttachmentResolver(this.app),
+      // Ordnernamen der Unterordner des Postfachs: die Richtlinie des Plugins filename-sanitizer, sonst die der Bibliothek.
+      folderName: (segment) => safeFileName(this.app, segment, { caller: "mailstone", kind: "folder" }).name,
+      keywordDefaults: () => ({
+        ...DEFAULT_KEYWORD_NAMES,
+        $label1: t("keyword.label1"), $label2: t("keyword.label2"), $label3: t("keyword.label3"), $label4: t("keyword.label4"), $label5: t("keyword.label5"),
+        $forwarded: t("keyword.forwarded"),
+      }),
       uidCache: this.uidCache,
       busy: this.busy,
       events: this.syncEvents,

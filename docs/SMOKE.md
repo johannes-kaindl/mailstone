@@ -395,3 +395,9 @@ Der Lauf lief gegen eine **zweite Obsidian-Instanz** (`--user-data-dir=/tmp/obs-
 - ⚠️ **`obsidian://open?path=…` und `?vault=…` blieben wirkungslos** (Obsidian 1.14.0, zwei Versuche, je 5 s Wartezeit) — der in der Dach-`AGENTS.md` beschriebene Weg, einen Vault als zusätzliches Fenster zu öffnen, griff hier nicht. Die Zweitinstanz war deshalb nicht die bequemere, sondern die einzige Option.
 - **Die Zweitinstanz startet mit der gebündelten 1.12.4**, mailstone verlangt aber `minAppVersion: 1.13.0`. Ohne ein `cp obsidian-1.14.0.asar` ins Testprofil lädt das Plugin gar nicht.
 - **Ein frisches Profil startet im Restricted Mode.** `enabledPlugins` listet die Plugins, `app.plugins.plugins` bleibt trotzdem leer. `await app.plugins.setEnable(true)` schaltet sie ein. Ohne diesen Schritt meldet der Treiber „registerView lief nicht" — was wie ein Produktfehler aussieht und keiner ist.
+
+## Unterordner gegen ein Postfach mit zwei Ebenen (2026-12-02)
+
+V27 startet `scripts/fake-imap.mjs` auf dem Port „CDP-Port plus 2000“, legt nur im Speicher ein Konto mit Allowlist `Baum` an (darunter `Projekt A` und `Projekt A/Tief`), fährt zwei Läufe und räumt Zielordner `GuiSmokeBaum` und Schlüssel wieder ab. Zwischen den Läufen verschiebt der Treiber eine Mail über eine eigene Verbindung (`SELECT`, `UID MOVE`), wie ein Mailprogramm. Geprüft werden die drei gleichnamigen Vault-Ordner, der Umzug von Notiz und `.eml` und die Zähler (`moved` 1, `detached` 0, `created` 0).
+
+V28 fährt im selben Aufbau mit eingeschaltetem *Stern, beantwortet und Schlagwörter übernehmen*: erst müssen Stern und Schlagwörter der Wurzel-Mail im Frontmatter stehen, dann setzt der Treiber am Fake `UID STORE`, und der nächste Lauf muss die Notiz nachziehen (`marked` 1). Gegen ein echtes Postfach mit Thunderbird ist das nicht gemessen.

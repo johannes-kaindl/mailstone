@@ -36,6 +36,34 @@ describe("vaultPlanExecutor", () => {
     expect(c).toContain("zustand: detached");
     expect(c).toContain('up: "[[P]]"');
   });
+  const relocate = { kind: "relocate" as const, path: "Mail/2026/a.md", to: "Mail/Projekt/2026/a.md", eml: { from: "Mail/2026/_eml/a.eml", to: "Mail/Projekt/2026/_eml/a.eml" }, mailId: "a@x", source: "acc/Vault/Projekt", sourceField: "mail_source", stateField: "mail_state" };
+  it("relocate zieht Notiz und .eml um und schreibt Herkunft und Zustand, der Rest bleibt Byte fuer Byte", async () => {
+    const app = makeApp();
+    await app.vault.create("Mail/2026/a.md", "---\nmail_id: a@x\nmail_source: acc/Vault\nmail_state: detached\n# Kommentar\n---\ntext");
+    await app.vault.createBinary("Mail/2026/_eml/a.eml", new Uint8Array([1]).buffer);
+    const r = await vaultPlanExecutor(app, { get: () => null, set: () => {} }).execute([relocate]);
+    expect(r.errors).toEqual([]);
+    expect(r.stateChanged).toBe(1);
+    expect(await app.vault.adapter.exists("Mail/2026/a.md")).toBe(false);
+    expect(await app.vault.adapter.read("Mail/Projekt/2026/a.md")).toBe("---\nmail_id: a@x\nmail_source: acc/Vault/Projekt\nmail_state: live\n# Kommentar\n---\ntext");
+    expect(await app.vault.adapter.exists("Mail/Projekt/2026/_eml/a.eml")).toBe(true);
+  });
+  it("relocate mit gleichem Ziel schreibt nur die Felder", async () => {
+    const app = makeApp();
+    await app.vault.create("Projekte/a.md", "---\nmail_id: a@x\nmail_source: acc/Vault\nmail_state: live\n---\ntext");
+    const r = await vaultPlanExecutor(app, { get: () => null, set: () => {} }).execute([{ ...relocate, path: "Projekte/a.md", to: "Projekte/a.md", eml: null }]);
+    expect(r.errors).toEqual([]);
+    expect(await app.vault.adapter.read("Projekte/a.md")).toContain("mail_source: acc/Vault/Projekt");
+  });
+  it("relocate laesst die Notiz samt altem Stand liegen, wenn das Ziel inzwischen belegt ist (Fehler dieser Notiz)", async () => {
+    const app = makeApp();
+    await app.vault.create("Mail/2026/a.md", "---\nmail_id: a@x\nmail_source: acc/Vault\nmail_state: live\n---\ntext");
+    await app.vault.create("Mail/Projekt/2026/a.md", "fremd");
+    const r = await vaultPlanExecutor(app, { get: () => null, set: () => {} }).execute([relocate]);
+    expect(r.errors).toHaveLength(1);
+    expect(await app.vault.adapter.read("Mail/2026/a.md")).toContain("mail_source: acc/Vault\n");
+    expect(await app.vault.adapter.read("Mail/Projekt/2026/a.md")).toBe("fremd");
+  });
   // Ein Zustandsfeld, das der Zeilenleser nicht als Schluessel erkennt (Nicht-ASCII-Zeichen), faellt
   // auf `processFrontMatter` zurueck, statt bei jedem Lauf eine weitere Zeile anzuhaengen.
   it("setState faellt bei einem Zustandsfeld mit Nicht-ASCII-Zeichen auf die API zurueck", async () => {
@@ -198,6 +226,20 @@ describe("vaultPlanExecutor", () => {
     const index = mailIndex(app, defaultMailProfile());
     expect(index.get("a@x")).toEqual({ path: "Mail/2026/a.md", state: "live", source: "acc/Vault" });
     expect(index.size).toBe(1);
+  });
+
+  it("liest die Markierungen nur mit dem Schalter, und setMarkers schreibt sie in die Notiz", async () => {
+    const app = makeApp();
+    await app.vault.create("Mail/2026/a.md", "---\nmail_id: a@x\nfremd: 1 # Kommentar\n---\ntext\n");
+    const r = await vaultPlanExecutor(app, { get: () => null, set: () => {} }).execute([{ kind: "setMarkers", path: "Mail/2026/a.md", mailId: "a@x", values: { mail_flagged: true, mail_keywords: ["A"] } }]);
+    expect(r.skipped).toEqual([]);
+    const text = await app.vault.read(app.vault.getFileByPath("Mail/2026/a.md")!);
+    expect(text).toContain("fremd: 1 # Kommentar\n");
+    expect(text).toMatch(/^mail_flagged: true$/m);
+    expect(text).toContain("mail_keywords");
+    const mit = makeApp([{ path: "Mail/2026/b.md", frontmatter: { mail_id: "b@x", mail_flagged: true } }]);
+    expect(mailIndex(mit, { ...defaultMailProfile(), serverMarkers: true }).get("b@x")?.markers).toEqual({ flagged: "true", answered: undefined, keywords: undefined }); // der Test-Vault liest Wahrheitswerte als Text, Obsidian als boolean (V28)
+    expect(mailIndex(mit, defaultMailProfile()).get("b@x")).not.toHaveProperty("markers");
   });
 });
 

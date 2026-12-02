@@ -16,15 +16,19 @@ const LITERAL_AT_END = /\{(\d+)\+?\}$/;
 export async function readRawLine(t: SocketTransport): Promise<RawLine> {
   const literals: Uint8Array[] = [];
   let text = await t.readLine();
+  // Geprueft wird nur das zuletzt gelesene Stueck: endet die Zeile direkt nach einem Literal (`LIST` mit Namen als Literal),
+  // ist der Rest leer, und `text` endete weiter auf `{n}` — dasselbe Literal wuerde ein zweites Mal gelesen.
+  let segment = text;
   for (;;) {
-    const m = LITERAL_AT_END.exec(text);
+    const m = LITERAL_AT_END.exec(segment);
     if (!m) return { text, literals };
     const n = Number(m[1]);
     if (!Number.isSafeInteger(n) || n < 0 || n > MAX_LITERAL_BYTES) {
       throw new NetError("protocol", `unplausible Literal-Groesse: ${String(m[1])}`);
     }
     literals.push(await t.readBytes(n));
-    text += await t.readLine();
+    segment = await t.readLine();
+    text += segment;
   }
 }
 

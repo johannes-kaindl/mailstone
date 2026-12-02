@@ -12,11 +12,18 @@ import { isSearchableValue } from "../imap/commands";
 import { NetError, type SocketTransport } from "../net/types";
 import { findFollowUps, type FollowUp } from "./follow";
 import type { FollowContext } from "./follow-run";
+import { mirrorTree } from "../sync/mirror-folders";
+import type { Account } from "../settings";
 
 /** Hoechstens so viele Kopien je Lauf und Konto. Was darueber liegt, holt der naechste Lauf (aelteste zuerst). */
 export const MAX_FOLLOW_COPIES_PER_RUN = 50;
 
-export interface FollowCopyFolders { inbox: string; sent: string; allowlist: string }
+export interface FollowCopyFolders {
+  inbox: string; sent: string; allowlist: string;
+  /** Gesetzt, wenn Unterordner mitgespiegelt werden (die Ordner des Kontos): dann zaehlt als „schon da“ auch, was in einem
+   *  Unterordner des Allowlist-Ordners liegt. Ohne das kopierte jeder Lauf eine dorthin verschobene Mail neu in die Wurzel. */
+  mirror?: Account["folders"];
+}
 
 export interface FollowCopyDeps {
   /** Lesende Verbindung (`imapConnect`): Kandidaten finden und gegen den Allowlist-Ordner abgleichen. */
@@ -81,14 +88,32 @@ export async function copyFollowUps(deps: FollowCopyDeps, folders: FollowCopyFol
     });
 
     if (candidates.length > 0) {
-      const opened = await read.session.examine(folders.allowlist);
-      if (!opened.ok) {
-        // Der Allowlist-Ordner fehlt: kopiert wird nichts; der Lauf danach meldet den fehlenden Ordner selbst.
-        errors += 1;
-      } else {
-        for (const c of candidates) {
-          if (toCopy.length >= MAX_FOLLOW_COPIES_PER_RUN) break;
-          if (!(await onAllowlist(read.session, c.mailId))) toCopy.push(c);
+      // Erst die Unterordner (was dort liegt, faellt heraus), zuletzt die Wurzel. Laesst sich einer nicht pruefen, wird nichts
+      // kopiert: ohne Abgleich gaebe es Doppel auf dem Server.
+      let open = candidates;
+      let checkable = true;
+      if (folders.mirror) {
+        const listed = await read.session.listMailboxes(folders.allowlist);
+        if (listed === null) checkable = false;
+        else for (const sub of mirrorTree(listed, folders.mirror).folders.slice(1)) {
+          if (open.length === 0) break;
+          if (!(await read.session.examine(sub)).ok) { checkable = false; break; }
+          const missing: FollowUp[] = [];
+          for (const c of open) if (!(await onAllowlist(read.session, c.mailId))) missing.push(c);
+          open = missing;
+        }
+      }
+      if (!checkable) errors += 1;
+      else if (open.length > 0) {
+        const opened = await read.session.examine(folders.allowlist);
+        if (!opened.ok) {
+          // Der Allowlist-Ordner fehlt: kopiert wird nichts; der Lauf danach meldet den fehlenden Ordner selbst.
+          errors += 1;
+        } else {
+          for (const c of open) {
+            if (toCopy.length >= MAX_FOLLOW_COPIES_PER_RUN) break;
+            if (!(await onAllowlist(read.session, c.mailId))) toCopy.push(c);
+          }
         }
       }
     }

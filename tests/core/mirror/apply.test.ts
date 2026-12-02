@@ -403,3 +403,82 @@ describe("planSync — geerbte Felder beim Anlegen", () => {
     expect(gebaut).toBe(1);
   });
 });
+
+describe("planSync mit Unterordnern", () => {
+  const ROOT = { source: "acc/Vault", folder: "Mail" };
+  const SUB = { source: "acc/Vault/Projekt", folder: "Mail/Projekt" };
+  const owns = (s: string): boolean => s === "acc/Vault" || s.startsWith("acc/Vault/");
+  const baseFolderOf = (s: string): string => (s === "acc/Vault" ? "Mail" : `Mail/${s.slice("acc/Vault/".length)}`);
+  const run = (index: MailIndex, locations: [string, typeof ROOT[]][], takenPaths: string[] = []) =>
+    planSync({ profile, source: ROOT.source, syncedAt, index, takenPaths: new Set(takenPaths), fetched: [], onServer: new Set(locations.map(([id]) => id)), owns, baseFolderOf, locations: new Map(locations) });
+  const moved = { kind: "relocate", mailId: "m@x", sourceField: "mail_source", stateField: "mail_state" };
+
+  it("legt eine neue Mail aus einem Unterordner im gleichnamigen Vault-Unterordner an, mit ihrem Serverordner als Herkunft", () => {
+    const plans = planSync({ profile, source: ROOT.source, syncedAt, index: new Map(), takenPaths: new Set(), fetched: [{ mail: mail("neu@x"), eml }], onServer: new Set(["neu@x"]), placement: new Map([["neu@x", SUB]]) });
+    expect(plans[0]).toMatchObject({ kind: "create", path: `${mailFolder({ ...profile, folder: "Mail/Projekt" }, mail("neu@x"))}/${mailFilename(profile, mail("neu@x"))}.md` });
+    const p = plans[0];
+    if (p?.kind !== "create") throw new Error("create erwartet");
+    expect(p.path.startsWith("Mail/Projekt/2026/")).toBe(true);
+    expect(p.emlPath?.startsWith("Mail/Projekt/2026/_eml/")).toBe(true);
+    expect(p.content).toContain("acc/Vault/Projekt");
+  });
+
+  it("zieht Notiz und .eml mit, wenn die Mail den Ordner gewechselt hat und die Notiz noch am Ablageort liegt", () => {
+    const index: MailIndex = new Map([["m@x", { path: "Mail/2026/a.md", state: "live", source: ROOT.source }]]);
+    expect(run(index, [["m@x", [SUB]]], ["Mail/2026/a.md", "Mail/2026/_eml/a.eml"])).toEqual([
+      { ...moved, path: "Mail/2026/a.md", to: "Mail/Projekt/2026/a.md", source: SUB.source, eml: { from: "Mail/2026/_eml/a.eml", to: "Mail/Projekt/2026/_eml/a.eml" } },
+    ]);
+  });
+
+  it("zieht auch zurueck in die Wurzel, ohne .eml, und weicht einem belegten Ziel aus", () => {
+    const index: MailIndex = new Map([["m@x", { path: "Mail/Projekt/2026/a.md", state: "detached", source: SUB.source }]]);
+    expect(run(index, [["m@x", [ROOT]]], ["Mail/2026/a.md"])).toEqual([{ ...moved, path: "Mail/Projekt/2026/a.md", to: "Mail/2026/a-2.md", source: ROOT.source, eml: null }]);
+  });
+
+  it("laesst eine Notiz, die der Nutzer selbst verschoben hat, liegen und schreibt nur Herkunft und Zustand fort", () => {
+    const index: MailIndex = new Map([["m@x", { path: "Projekte/Alpha/a.md", state: "live", source: ROOT.source }]]);
+    expect(run(index, [["m@x", [SUB]]])).toEqual([{ ...moved, path: "Projekte/Alpha/a.md", to: "Projekte/Alpha/a.md", source: SUB.source, eml: null }]);
+  });
+
+  it("bewegt nichts, solange die Mail auch noch am alten Ort liegt (Kopie)", () => {
+    const index: MailIndex = new Map([["m@x", { path: "Mail/2026/a.md", state: "live", source: ROOT.source }]]);
+    expect(run(index, [["m@x", [ROOT, SUB]]])).toEqual([]);
+  });
+
+  it("loest Notizen eines verschwundenen Unterordners ab und fasst fremde Quellen nicht an", () => {
+    const index: MailIndex = new Map([
+      ["weg@x", { path: "Mail/Alt/2026/w.md", state: "live", source: "acc/Vault/Alt" }],
+      ["fremd@x", { path: "Mail/2026/f.md", state: "live", source: "acc2/Vault" }],
+    ]);
+    expect(run(index, [])).toEqual([{ kind: "setState", path: "Mail/Alt/2026/w.md", mailId: "weg@x", state: "detached", stateField: "mail_state" }]);
+  });
+
+  it("verbindet ohne Fundorte (unvollstaendiger Lauf) nur den Zustand, bewegt aber nichts", () => {
+    const index: MailIndex = new Map([["m@x", { path: "Mail/2026/a.md", state: "detached", source: ROOT.source }]]);
+    expect(planSync({ profile, source: ROOT.source, syncedAt, index, takenPaths: new Set(), fetched: [], onServer: new Set(["m@x"]), owns, baseFolderOf })).toEqual([
+      { kind: "setState", path: "Mail/2026/a.md", mailId: "m@x", state: "live", stateField: "mail_state" },
+    ]);
+  });
+});
+
+describe("planSync mit Markierungen", () => {
+  const stern = new Map([["m@x", { flagged: true, answered: false, keywords: ["A"] }]]);
+  const note = (markers: { flagged: unknown; answered: unknown; keywords: unknown }): MailIndex => new Map([["m@x", { path: "Mail/2026/a.md", state: "live", source: "acc/Vault", markers }]]);
+  const leer = { flagged: undefined, answered: undefined, keywords: undefined };
+  const run = (index: MailIndex, extra: Partial<Parameters<typeof planSync>[0]> = {}) =>
+    planSync({ profile, source: "acc/Vault", syncedAt, index, takenPaths: new Set(["Mail/2026/a.md"]), fetched: [], onServer: new Set(["m@x"]), markers: stern, updateMarkers: true, ...extra });
+
+  it("zieht eine bestehende Notiz nach und schweigt, wenn sie schon stimmt", () => {
+    expect(run(note(leer))).toEqual([{ kind: "setMarkers", path: "Mail/2026/a.md", mailId: "m@x", values: { mail_flagged: true, mail_keywords: ["A"] } }]);
+    expect(run(note({ flagged: true, answered: undefined, keywords: ["A"] }))).toEqual([]);
+  });
+
+  it("ruehrt bestehende Notizen bei unvollstaendigem Lauf nicht an", () => {
+    expect(run(note(leer), { updateMarkers: false })).toEqual([]);
+  });
+
+  it("schreibt nach einem Umzug an den neuen Pfad", () => {
+    const plans = run(note(leer), { owns: () => true, baseFolderOf: () => "Mail", locations: new Map([["m@x", [{ source: "acc/Vault/P", folder: "Mail/P" }]]]) });
+    expect(plans.map((p) => [p.kind, p.path])).toEqual([["relocate", "Mail/2026/a.md"], ["setMarkers", "Mail/P/2026/a.md"]]);
+  });
+});

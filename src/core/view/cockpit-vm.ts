@@ -44,6 +44,8 @@ export interface CockpitInput {
 const COUNT_KEYS: ReadonlyArray<readonly [keyof SyncCounts, string]> = [
   ["created", "cockpit.counts.created"],
   ["reattached", "cockpit.counts.reattached"],
+  ["moved", "cockpit.counts.moved"],
+  ["marked", "cockpit.counts.marked"],
   ["detached", "cockpit.counts.detached"],
   ["skipped", "cockpit.counts.skipped"],
   ["detachSkipped", "cockpit.counts.detachSkipped"],

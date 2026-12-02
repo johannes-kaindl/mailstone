@@ -6,7 +6,7 @@ import type { SocketTransport, TlsMode } from "../net/types";
 import { NetError } from "../net/types";
 import { withTimeout, type TimeoutTimers } from "../../vendor/code-kit/timeout";
 import { normalizeMessageId } from "../mime/headers";
-import { assertNoCrlf, buildUidSet, chunk, encodeMailbox, isSearchableValue, quoteArg } from "./commands";
+import { assertNoCrlf, buildUidSet, chunk, decodeMailbox, encodeMailbox, isSearchableValue, quoteArg } from "./commands";
 import { findAtomValue, firstLiteral, parseResponse, readRawLine } from "./parser";
 import type { ImapErrorCode, ImapItem, ImapResponse } from "./types";
 import { MAX_UNTAGGED_PER_COMMAND } from "./types";
@@ -36,6 +36,10 @@ export interface ImapReadSession {
   readonly capabilities: string[];
   examine(mailbox: string): Promise<{ ok: true; uidValidity: number; exists: number } | { ok: false; code: ImapErrorCode; detail: string }>;
   uidSearchAll(): Promise<number[]>;
+  /** `LIST "" "<vorsatz>*"` (RFC 3501 § 6.3.8): der Ordner und alles, dessen Name so beginnt — also auch fremde Nachbarn
+   *  (`VaultAlt` bei `Vault`), die der Aufrufer am Trennzeichen aussortiert (`mirrorTree`). `*`/`%` im Vorsatz wirken beim
+   *  Server als Platzhalter; auch das faengt der Vergleich des Aufrufers. `null` = der Server lehnt LIST ab. Liest nur. */
+  listMailboxes(prefix: string): Promise<ImapMailbox[] | null>;
   /** `UID SEARCH HEADER <feld> "<wert>"` (RFC 3501 § 6.4.4: Teilstring-Treffer, ohne Beachtung
    *  der Gross-/Kleinschreibung). Liest nur und setzt keine Flags. Ein Wert mit CR, LF,
    *  Nicht-ASCII oder Leerzeichen und ein Feldname mit Sonderzeichen ergeben `[]` OHNE Kommando
@@ -50,6 +54,8 @@ export interface ImapReadSession {
    *  Die Bytes gehen durch denselben parseEml wie eine vollstaendige .eml (Task 6), damit
    *  Betreff/Absender/Message-ID hier dieselbe Auslegung tragen wie im Sync-Pfad. */
   uidFetchHeaders(uids: readonly number[]): Promise<Map<number, ImapHeaderRow>>;
+  /** Nur die FLAGS (System-Flags und Keywords) je UID; eine Mail ohne Flags kommt mit leerer Liste. */
+  uidFetchFlags(uids: readonly number[]): Promise<Map<number, string[]>>;
   /** Der Kopf-Block je UID mit `FROM SUBJECT DATE MESSAGE-ID IN-REPLY-TO REFERENCES` (A1, Vorgang folgen), nur per
    *  BODY.PEEK, ohne FLAGS. Eigene Methode statt eine Erweiterung von `uidFetchHeaders`: der Posteingang und
    *  sein Kommandotext bleiben unveraendert. Die Bytes gehen durch `parseEml` wie die der Posteingangs-Liste. */
@@ -62,6 +68,9 @@ export interface ImapReadSession {
   append(mailbox: string, bytes: Uint8Array, flags?: readonly string[]): Promise<{ ok: true } | { ok: false; code: ImapErrorCode; detail: string }>;
   logout(): Promise<void>;
 }
+
+/** Eine Zeile der LIST-Antwort: Name (aus modified UTF-7 gelesen), Trennzeichen der Hierarchie (`null` = flach), Merkmale. */
+export interface ImapMailbox { name: string; delimiter: string | null; flags: string[] }
 
 /** Schreibfaehige Erweiterung von ImapReadSession — nur ueber imapConnectWritable erreichbar.
  *  select() ersetzt EXAMINE bewusst nicht: der Sync-Pfad bekommt gar keinen Zugriff auf diese
@@ -257,6 +266,22 @@ function flagsFrom(items: ImapItem[]): string[] {
   return [];
 }
 
+const textOf = (it: ImapItem | undefined): string | null =>
+  it === undefined ? null : it.kind === "atom" || it.kind === "string" ? it.value : it.kind === "literal" ? new TextDecoder().decode(it.bytes) : null;
+
+/** Die `* LIST (merkmale) "trenner" name`-Zeilen. */
+function mailboxesFrom(untagged: ImapResponse[]): ImapMailbox[] {
+  const out: ImapMailbox[] = [];
+  for (const r of untagged) {
+    const [, kind, flags, delimiter, name] = r.items;
+    if (kind?.kind !== "atom" || kind.value.toUpperCase() !== "LIST" || flags?.kind !== "list") continue;
+    const wire = textOf(name);
+    if (wire === null || wire === "") continue;
+    out.push({ name: decodeMailbox(wire), delimiter: textOf(delimiter), flags: flags.items.map(textOf).filter((f): f is string => f !== null) });
+  }
+  return out;
+}
+
 /** Die UIDs aus den `* SEARCH …`-Zeilen einer Antwort. */
 function uidsFromSearch(untagged: ImapResponse[]): number[] {
   const uids: number[] = [];
@@ -388,6 +413,12 @@ function makeReadSession(conn: Connection, capabilities: string[]): ImapReadSess
       return uidsFromSearch(r.untagged);
     },
 
+    async listMailboxes(prefix) {
+      const tag = conn.nextTag();
+      const r = await conn.command(tag, `LIST "" ${quoteArg(`${encodeMailbox(prefix)}*`)}`);
+      return r.status === "OK" ? mailboxesFrom(r.untagged) : null;
+    },
+
     async uidSearchSince(date) {
       const day = `${String(date.getUTCDate()).padStart(2, "0")}-${MONTHS[date.getUTCMonth()]}-${String(date.getUTCFullYear())}`;
       const tag = conn.nextTag();
@@ -418,6 +449,25 @@ function makeReadSession(conn: Connection, capabilities: string[]): ImapReadSess
           const bytes = firstLiteral(list.items);
           if (!uidText || !bytes) continue;
           out.set(Number(uidText), messageIdFromHeader(bytes));
+        }
+      }
+      return out;
+    },
+
+    async uidFetchFlags(uids) {
+      const out = new Map<number, string[]>();
+      if (uids.length === 0) return out;
+      for (const batch of chunk(uids, HEADER_BATCH)) {
+        const tag = conn.nextTag();
+        const r = await conn.command(tag, `UID FETCH ${buildUidSet(batch)} (UID FLAGS)`);
+        if (r.status !== "OK") throw new NetError("protocol", `UID FETCH (Flags) abgelehnt: ${r.text}`);
+        for (const resp of r.untagged) {
+          const list = resp.items.find((i) => i.kind === "list");
+          if (list?.kind !== "list") continue;
+          const uid = Number(findAtomValue(list.items, "UID"));
+          // Eine unaufgeforderte FETCH-Meldung ohne FLAGS sagt nichts ueber die Flags.
+          if (!Number.isSafeInteger(uid) || uid <= 0 || !list.items.some((i) => i.kind === "atom" && i.value.toUpperCase() === "FLAGS")) continue;
+          out.set(uid, flagsFrom(list.items));
         }
       }
       return out;

@@ -10,6 +10,10 @@ paths:
 
 # IMAP-Vertrag — lesen ohne `\Seen`
 
+**Markierungen (2026-12-02):** mit `profile.serverMarkers` liest der Sync je Ordner zusätzlich `UID FETCH <uids> (UID FLAGS)` unter `EXAMINE`; `STORE` sendet das Plugin nie (nur der Fake-Server kennt es, für den GUI-Smoke). Bestehende Notizen werden nur nach vollständigem Lauf nachgezogen. Wahrheitswerte schreibt der Executor als YAML-Literal.
+
+**Unterordner (2026-12-02):** mit `account.sync.subfolders` liest der Sync zusätzlich `LIST "" "<Allowlist>*"` (`listMailboxes`, nur lesend) und fährt je Ordner dasselbe `EXAMINE` / `UID SEARCH ALL` / `BODY.PEEK`. `mail_source` trägt den echten Serverordner. Eine Notiz zieht nur um, wenn der Lauf vollständig war (`undetermined === 0`); sonst wird weder abgelöst noch bewegt. Der Folgen-Schritt gleicht gegen alle gespiegelten Ordner ab, bevor er kopiert.
+
 Gotchas zur Zusage, dass ein Sync-Lauf nie `\Seen` setzt. Der Vertrag selbst steht im Kern (`AGENTS.md` § Gotchas).
 
 Das gilt auf **Konsumenten**-Ebene — der einzige Ort, der die schreibende Session als Typ entgegennimmt. **Verdrahtet** (also `imapConnectWritable(...)` aufgerufen) wird sie an drei Stellen in `src/main.ts` (Übernehmen, Archivieren, Aufgabe anlegen im Posteingangs-Panel), die alle an `actions.ts` durchreichen, und seit A1 (Übernahme, 2026-11-18) an einer vierten, die **kein Klick** auslöst: `followCopyConnections` in `src/core/thread/follow-copy.ts` (Abschnitt unten). **Gefunden werden sie mit `grep -n "imapConnectWritable("`, nicht über Zeilennummern** — die hier notierten wanderten seit M5 zweimal (zuletzt +27 Zeilen durch die Versand-API), und eine veraltete Nummer schickt den nächsten Leser an die falsche Stelle, ohne dass etwas fehlschlägt.

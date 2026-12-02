@@ -252,3 +252,31 @@ describe("copyFollowUps — wann nichts passiert", () => {
     expect(s.writeConnects).toBe(0);
   });
 });
+
+describe("copyFollowUps mit Unterordnern", () => {
+  const mirror = { inbox: "INBOX", allowlist: ALLOW, archive: "Archive", sent: "Sent" };
+  class Tree extends Server {
+    listing: string[] | null = [ALLOW, `${ALLOW}/Projekt`];
+    override read(): Promise<ImapConnectResult> {
+      return super.read().then((r) => {
+        if (r.ok) Object.assign(r.session, { listMailboxes: () => Promise.resolve(this.listing?.map((name) => ({ name, delimiter: "/", flags: [] })) ?? null) });
+        return r;
+      });
+    }
+  }
+
+  it("kopiert nichts erneut, was der Nutzer in einen Unterordner des Allowlist-Ordners verschoben hat", async () => {
+    const s = new Tree({ INBOX: [reply(5, "a@example.org"), reply(6, "b@example.org")], Sent: [], [ALLOW]: [], [`${ALLOW}/Projekt`]: [reply(1, "a@example.org")] });
+    expect(await copyFollowUps(deps(s), { ...FOLDERS, mirror })).toEqual({ copied: 1, errors: 0 });
+    expect(s.copies()).toEqual(["COPY INBOX 6 -> Vault"]);
+  });
+
+  it("kopiert nichts, solange sich nicht alle gespiegelten Ordner pruefen lassen", async () => {
+    const abgelehnt = new Tree({ INBOX: [reply(5, "a@example.org")], Sent: [], [ALLOW]: [] });
+    abgelehnt.listing = null;
+    expect(await copyFollowUps(deps(abgelehnt), { ...FOLDERS, mirror })).toEqual({ copied: 0, errors: 1 });
+    const verschwunden = new Tree({ INBOX: [reply(5, "a@example.org")], Sent: [], [ALLOW]: [] });
+    expect(await copyFollowUps(deps(verschwunden), { ...FOLDERS, mirror })).toEqual({ copied: 0, errors: 1 });
+    expect(verschwunden.copies()).toEqual([]);
+  });
+});

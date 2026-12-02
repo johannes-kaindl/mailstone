@@ -1,9 +1,10 @@
+import { MARKER_FIELDS } from "../core/mirror/markers";
 import { normalizePath, TFile, type App } from "obsidian";
 import type { NotePlan } from "../core/mirror/plan";
 import type { PlanExecutionResult, PlanExecutor, ZoneHashStore } from "../core/mirror/execute";
 import type { MailIndex } from "../core/mirror/apply";
 import type { MailProfile } from "../core/mirror/profile";
-import { setFrontmatterField } from "../core/merge/merge";
+import { setFrontmatterField, setFrontmatterFields } from "../core/merge/merge";
 import { normalizeMessageId } from "../core/mime/headers";
 import { ensureVaultFolder } from "../vendor/kit-obsidian/vault-folder";
 import { vaultDirname } from "../vendor/kit/vault-path";
@@ -92,6 +93,46 @@ export function vaultPlanExecutor(app: App, hashes: ZoneHashStore): PlanExecutor
             // Gezaehlt wird der ausgefuehrte Plan, nicht der Schreibvorgang: steht der Zustand
             // schon richtig, ist der Plan trotzdem erledigt.
             stateChanged++;
+          } else if (p.kind === "setMarkers") {
+            const f = app.vault.getFileByPath(normalizePath(p.path));
+            if (!f) { skipped.push(missingTarget(p)); continue; }
+            // Wahrheitswerte als YAML-Literal: als Text („"true"“) griffe kein Bases-Filter auf die Checkbox.
+            const flags = Object.entries(p.values).filter(([, v]) => typeof v === "boolean");
+            const gesetzt = setFrontmatterFields({
+              existing: await app.vault.read(f),
+              values: Object.fromEntries(Object.entries(p.values).filter(([, v]) => typeof v !== "boolean")),
+              literals: Object.fromEntries(flags.map(([k, v]) => [k, String(v)])),
+            });
+            if (gesetzt.ok) {
+              if (gesetzt.changed) await app.vault.modify(f, gesetzt.content);
+            } else {
+              await app.fileManager.processFrontMatter(f, (fm: Record<string, unknown>) => { Object.assign(fm, p.values); });
+            }
+            stateChanged++;
+          } else if (p.kind === "relocate") {
+            const f = app.vault.getFileByPath(normalizePath(p.path));
+            if (!f) { skipped.push(missingTarget(p)); continue; }
+            const values = { [p.sourceField]: p.source, [p.stateField]: "live" };
+            // Erst umziehen, dann schreiben: scheitert der Umzug, bleibt die alte Herkunft stehen und der naechste Lauf
+            // versucht es wieder; scheitert das Schreiben danach, setzt er nur noch die Felder nach.
+            if (p.to !== p.path) {
+              const target = normalizePath(p.to);
+              await ensureFolder(app, dirOf(target));
+              await app.fileManager.renameFile(f, target);
+              const eml = p.eml ? app.vault.getFileByPath(normalizePath(p.eml.from)) : null;
+              if (p.eml && eml) {
+                const emlTarget = normalizePath(p.eml.to);
+                await ensureFolder(app, dirOf(emlTarget));
+                await app.fileManager.renameFile(eml, emlTarget);
+              }
+            }
+            const gesetzt = setFrontmatterFields({ existing: await app.vault.read(f), values });
+            if (gesetzt.ok) {
+              if (gesetzt.changed) await app.vault.modify(f, gesetzt.content);
+            } else {
+              await app.fileManager.processFrontMatter(f, (fm: Record<string, unknown>) => { Object.assign(fm, values); });
+            }
+            stateChanged++;
           } else {
             skipped.push(p);
           }
@@ -147,7 +188,10 @@ export function mailIndex(app: App, profile: MailProfile): MailIndex {
     if (typeof id !== "string" || !id) continue;
     const state: unknown = fm?.[profile.stateField];
     const source: unknown = fm?.[profile.sourceField];
-    out.set(id, { path: f.path, state: typeof state === "string" ? state : null, source: typeof source === "string" ? source : null });
+    out.set(id, {
+      path: f.path, state: typeof state === "string" ? state : null, source: typeof source === "string" ? source : null,
+      ...(profile.serverMarkers ? { markers: { flagged: fm?.[MARKER_FIELDS.flagged], answered: fm?.[MARKER_FIELDS.answered], keywords: fm?.[MARKER_FIELDS.keywords] } } : {}),
+    });
   }
   return out;
 }

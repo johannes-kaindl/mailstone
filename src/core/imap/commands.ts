@@ -2,6 +2,7 @@
 // Quoting und der CR/LF-Riegel. Alles, was aus den Settings kommt, laeuft hier durch — eine
 // Kommandozeile darf nie durch einen Ordnernamen zu zwei Zeilen werden (vgl. STARTTLS-
 // Injektionsschutz aus dem M2-Final-Review).
+import { bytesToBase64 } from "../../vendor/code-kit/data-url";
 import { NetError } from "../net/types";
 
 export function assertNoCrlf(value: string, what: string): void {
@@ -22,9 +23,7 @@ function b64Utf16(s: string): string {
       bytes.push(cp >> 8, cp & 0xff);
     }
   }
-  let bin = "";
-  for (const b of bytes) bin += String.fromCharCode(b);
-  return btoa(bin).replace(/=+$/, "").replace(/\//g, ",");
+  return bytesToBase64(new Uint8Array(bytes)).replace(/=+$/, "").replace(/\//g, ",");
 }
 
 export function encodeMailbox(name: string): string {
@@ -42,6 +41,20 @@ export function encodeMailbox(name: string): string {
   }
   flush();
   return out;
+}
+
+/** Die Rueckrichtung von {@link encodeMailbox}, fuer die Namen aus `LIST` (RFC 3501 § 5.1.3). Eine Folge, die kein gueltiges
+ *  modified UTF-7 ist (kein Base64, ungerade Bytezahl), bleibt stehen, wie der Server sie schrieb; geworfen wird nie. */
+export function decodeMailbox(wire: string): string {
+  return wire.replace(/&([^-]*)-/g, (whole: string, b64: string) => {
+    if (b64 === "") return "&";
+    if (!/^[A-Za-z0-9+,]+$/.test(b64) || b64.length % 4 === 1) return whole;
+    const bin = atob(b64.replace(/,/g, "/"));
+    if (bin.length % 2 !== 0) return whole;
+    let out = "";
+    for (let i = 0; i < bin.length; i += 2) out += String.fromCharCode((bin.charCodeAt(i) << 8) | bin.charCodeAt(i + 1));
+    return out;
+  });
 }
 
 export function quoteArg(value: string): string {

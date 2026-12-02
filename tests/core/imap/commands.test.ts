@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { encodeMailbox, quoteArg, assertNoCrlf, buildUidSet, chunk, isSearchableValue } from "../../../src/core/imap/commands";
+import { decodeMailbox, encodeMailbox, quoteArg, assertNoCrlf, buildUidSet, chunk, isSearchableValue } from "../../../src/core/imap/commands";
 
 describe("encodeMailbox (modified UTF-7)", () => {
   it("laesst reines ASCII unveraendert", () => {
@@ -12,6 +12,24 @@ describe("encodeMailbox (modified UTF-7)", () => {
   });
   it("kodiert das Und-Zeichen als &-", () => {
     expect(encodeMailbox("R&D")).toBe("R&-D");
+  });
+});
+
+describe("decodeMailbox (modified UTF-7, Rueckrichtung)", () => {
+  it("liest, was encodeMailbox schreibt (Umlaut, Leerzeichen, &, Zeichen ausserhalb der BMP, Trennzeichen)", () => {
+    for (const name of ["Vault", "Vault/Entwürfe", "Gelöschte Objekte", "R&D", "Post 😀", "A.B/Ärger & Ω"]) {
+      expect(decodeMailbox(encodeMailbox(name))).toBe(name);
+    }
+  });
+  it("kennt die Beispiele aus RFC 3501", () => {
+    expect(decodeMailbox("Entw&APw-rfe")).toBe("Entwürfe");
+    expect(decodeMailbox("~peter/mail/&U,BTFw-/&ZeVnLIqe-")).toBe("~peter/mail/台北/日本語");
+  });
+  it("laesst unlesbare Folgen unveraendert, statt zu werfen", () => {
+    expect(decodeMailbox("a&!!-b")).toBe("a&!!-b");
+    expect(decodeMailbox("offen &APw")).toBe("offen &APw");
+    expect(decodeMailbox("&AA-")).toBe("&AA-");
+    expect(decodeMailbox("&AEEA-")).toBe("&AEEA-"); // drei Bytes: keine ganze Zahl von UTF-16-Einheiten
   });
 });
 

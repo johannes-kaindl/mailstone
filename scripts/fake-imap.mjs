@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Fake-IMAP-Server fuer tests/integration — spricht nur das Subset, das core/imap/client.ts
-// benutzt: CAPABILITY, AUTHENTICATE PLAIN, EXAMINE, SELECT, UID SEARCH ALL, UID SEARCH HEADER MESSAGE-ID, UID FETCH
+// benutzt: CAPABILITY, AUTHENTICATE PLAIN, LIST, EXAMINE, SELECT, UID STORE (nur Messung), UID SEARCH ALL, UID SEARCH HEADER MESSAGE-ID, UID FETCH
 // (Header/Body), UID MOVE, UID COPY, LOGOUT. Kein TLS, bindet ausschliesslich an 127.0.0.1. Nie fuer
 // echte Postfaecher gedacht.
 //
@@ -84,8 +84,25 @@ const ZIEL_MAILS = [
 ];
 const LEER_MAILS = [];
 
+// Der Ordner `Baum` (Unterordner): ein Allowlist-Ordner mit zwei Ebenen darunter, je mit eigener Liste. Nur hier fuehrt `LIST`
+// Unterordner, und nur zwischen diesen Ordnern legt `UID MOVE` die Mail im Ziel ab (so verschiebt der Smoke wie ein Mailprogramm).
+const baumMail = (uid, kurz, betreff) => ({
+  uid,
+  seen: true,
+  id: `<${kurz}@example.net>`,
+  raw: `From: a@example.net\r\nTo: b@example.net\r\nSubject: ${betreff}\r\nMessage-ID: <${kurz}@example.net>\r\nDate: Sat, 29 Aug 2026 11:00:00 +0000\r\n\r\nHallo ${kurz}\r\n`,
+});
+const BAUM_NAMEN = ["Baum", "Baum/Projekt A", "Baum/Projekt A/Tief"];
+const BAUM = new Map([
+  ["baum", [{ ...baumMail(1, "wurzel", "Mail in der Wurzel"), flags: ["\\Flagged", "$label1", "Projekt-X"] }]],
+  ["baum/projekt a", [baumMail(1, "ebene-eins", "Mail auf Ebene eins")]],
+  ["baum/projekt a/tief", [baumMail(1, "ebene-zwei", "Mail auf Ebene zwei")]],
+]);
+
 /** Die Mail-Liste eines Ordnernamens (`EXAMINE "Sent"` -> SENT_MAILS). Unbekannte Namen: MAILS. */
 function listeFuer(name) {
+  const baum = BAUM.get(name.toLowerCase());
+  if (baum) return baum;
   if (name.toLowerCase() === "sent") return SENT_MAILS;
   if (name.toLowerCase() === "leer") return LEER_MAILS;
   if (name.toLowerCase() === "ziel") return ZIEL_MAILS;
@@ -159,6 +176,15 @@ function handleLine(socket, line, sitzung) {
     sitzung.offen = true;
     sitzung.mails = mailsOf(rest);
     socket.write(`* ${String(sitzung.mails.length)} EXISTS\r\n* OK [UIDVALIDITY 4242] UIDs valid\r\n${tag} OK [READ-ONLY] done\r\n`);
+  } else if (cmd.startsWith("LIST ")) {
+    // `LIST "" "<vorsatz>*"` (RFC 3501 § 6.3.8). Unterordner gibt es nur unter `Baum`; jeder andere Vorsatz ist ein Ordner ohne Kinder.
+    const t = /^LIST "" "((?:[^"\\]|\\.)*)\*"$/i.exec(rest.join(" "));
+    if (!t) socket.write(`${tag} BAD Argumente nicht lesbar\r\n`);
+    else {
+      const vorsatz = t[1].replace(/\\(.)/g, "$1");
+      for (const name of vorsatz.toLowerCase() === "baum" ? BAUM_NAMEN : [vorsatz]) socket.write(`* LIST () "/" "${name}"\r\n`);
+      socket.write(`${tag} OK done\r\n`);
+    }
   } else if (cmd.startsWith("SELECT")) {
     // Wie EXAMINE, aber [READ-WRITE] — das ist die einzige Antwort, die den Ordner fuer
     // client.ts als schreibbar ausweist (imapConnectWritable liest genau dieses Flag).
@@ -173,11 +199,13 @@ function handleLine(socket, line, sitzung) {
     // Wortlaut der Antwort und nie die Wirkung.
     const teile = rest.join(" ").split(/\s+/);
     const uid = Number(teile[2]);
+    const baumZiel = BAUM.get((/"((?:[^"\\]|\\.)*)"$/.exec(rest.join(" "))?.[1] ?? "").toLowerCase());
     const index = sitzung.mails.findIndex((m) => m.uid === uid);
     if (index === -1) {
       socket.write(`${tag} NO [NONEXISTENT] Mail nicht gefunden\r\n`);
     } else {
-      sitzung.mails.splice(index, 1);
+      const [mail] = sitzung.mails.splice(index, 1);
+      if (baumZiel && [...BAUM.values()].includes(sitzung.mails)) baumZiel.push({ ...mail, uid: baumZiel.reduce((h, m) => Math.max(h, m.uid), 0) + 100 });
       socket.write(`${tag} OK [COPYUID 1 ${String(uid)} 1] Move completed\r\n`);
     }
   } else if (cmd.startsWith("UID COPY ")) {
@@ -231,6 +259,15 @@ function handleLine(socket, line, sitzung) {
     }
   } else if (cmd === "UID SEARCH ALL") {
     socket.write(`* SEARCH ${sitzung.mails.map((m) => String(m.uid)).join(" ")}\r\n${tag} OK done\r\n`);
+  } else if (cmd.startsWith("UID STORE")) {
+    // Nur fuer die Messung (der Smoke setzt Markierungen wie ein Mailprogramm): `UID STORE <uid> FLAGS (…)`, nur nach SELECT.
+    const t = /^UID STORE (\d+) FLAGS \(([^)]*)\)$/i.exec(rest.join(" "));
+    const mail = t && sitzung.mails.find((m) => String(m.uid) === t[1]);
+    if (!mail || !sitzung.schreibbar) socket.write(`${tag} NO nicht schreibbar oder unbekannt\r\n`);
+    else {
+      mail.flags = t[2].split(" ").filter((f) => f !== "");
+      socket.write(`${tag} OK done\r\n`);
+    }
   } else if (cmd.startsWith("UID FETCH")) {
     // ".PEEK" fehlt = der Server darf \Seen setzen — aber nur in einem SCHREIBBAR geoeffneten
     // Ordner: EXAMINE ist nach RFC 3501 § 6.3.2 read-only ("no changes to the permanent state
@@ -245,6 +282,11 @@ function handleLine(socket, line, sitzung) {
     const mitBezug = cmd.includes("IN-REPLY-TO REFERENCES");
     for (const m of sitzung.mails) {
       if (!new RegExp(`\\b${String(m.uid)}\\b`).test(rest.join(" "))) continue;
+      const flags = `FLAGS (${[...(m.seen ? ["\\Seen"] : []), ...(m.flags ?? [])].join(" ")})`;
+      if (!cmd.includes("BODY")) {
+        socket.write(`* ${String(m.uid)} FETCH (UID ${String(m.uid)} ${flags})\r\n`);
+        continue;
+      }
       if (!peek && sitzung.schreibbar) m.seen = true;
       const kopf = volleHeader ? `${m.raw.split("\r\n\r\n")[0]}\r\n\r\n` : `Message-ID: ${m.id}\r\n\r\n`;
       const payload = wantsBody ? m.raw : kopf;
@@ -253,7 +295,7 @@ function handleLine(socket, line, sitzung) {
       // Die Antwort traegt immer "BODY[…]" ohne .PEEK — so schreibt es RFC 3501 § 7.4.2 vor,
       // .PEEK ist nur eine Eigenschaft der Anfrage.
       const label = wantsBody ? "BODY[]" : `BODY[HEADER.FIELDS (${felder})]`;
-      const flagsTeil = wantsFlags ? `FLAGS (${m.seen ? "\\Seen" : ""}) ` : "";
+      const flagsTeil = wantsFlags ? `FLAGS (${[...(m.seen ? ["\\Seen"] : []), ...(m.flags ?? [])].join(" ")}) ` : "";
       socket.write(`* ${String(m.uid)} FETCH (UID ${String(m.uid)} ${flagsTeil}${label} {${String(bytes.length)}}\r\n`);
       socket.write(bytes);
       socket.write(")\r\n");

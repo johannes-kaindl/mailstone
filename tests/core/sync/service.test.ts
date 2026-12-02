@@ -22,6 +22,8 @@ function account(): Account {
   a.imap = { host: "imap.example.net", port: 993, tls: "implicit" };
   a.username = "u@example.net";
   a.folders.allowlist = "Vault";
+  // Die Dialoge dieses Abschnitts fahren die Wurzel allein; Unterordner haben unten ihren eigenen.
+  a.sync.subfolders = false;
   return a;
 }
 
@@ -866,5 +868,86 @@ describe("createSyncService — Vorgang-Folgen (A1)", () => {
       // Die wartenden kommen NACH den neuen und nur mit einem kleinen Anteil wieder dran, nicht alle 200 in jedem Lauf.
       expect(imaps[1]!.bodyFetches.length).toBeLessThan(MAX_FETCH_PER_RUN / 2);
     });
+  });
+});
+
+describe("createSyncService mit Unterordnern", () => {
+  const bytes = (s: string): Uint8Array => new TextEncoder().encode(s);
+  const withSubfolders = (): Account => { const a = account(); a.sync.subfolders = true; return a; };
+  const idHeader = (id: string): Uint8Array => bytes(`Message-ID: <${id}>\r\n\r\n`);
+  const examine = (tag: string, name: string, exists: number): DialogStep => ({ expect: `${tag} EXAMINE "${name}"`, send: [`* ${String(exists)} EXISTS`, "* OK [UIDVALIDITY 42] ok", `${tag} OK done`] });
+  const search = (tag: string, uids: string): DialogStep => ({ expect: `${tag} UID SEARCH ALL`, send: [`* SEARCH ${uids}`.trimEnd(), `${tag} OK done`] });
+  const header = (tag: string, uid: number, id: string): DialogStep => ({ expect: new RegExp(`^${tag} UID FETCH ${String(uid)} \\(BODY\\.PEEK\\[HEADER`), send: [`* 1 FETCH (UID ${String(uid)} BODY[HEADER.FIELDS (MESSAGE-ID)] {${String(idHeader(id).byteLength)}}`, idHeader(id), ")", `${tag} OK done`] });
+  const listing = (tag: string, ...names: string[]): DialogStep => ({ expect: `${tag} LIST "" "Vault*"`, send: [...names.map((n) => `* LIST (\\HasNoChildren) "/" "${n}"`), `${tag} OK done`] });
+  const auth: DialogStep[] = [
+    { expect: /^a001 CAPABILITY$/, send: ["* CAPABILITY IMAP4rev1 AUTH=PLAIN SASL-IR", "a001 OK done"] },
+    { expect: /^a002 AUTHENTICATE PLAIN /, send: ["a002 OK authenticated"] },
+  ];
+
+  it("liest jeden Ordner unter dem Allowlist-Ordner und legt neue Mails im gleichnamigen Vault-Ordner an; eine verschobene zieht ihre Notiz nach", async () => {
+    const body = bytes(EML);
+    const index: MailIndex = new Map([["alt@example.net", { path: "Mail/2026/alt.md", state: "live", source: "acc/Vault" }]]);
+    const { svc, exec, fake } = service([
+      ...auth,
+      examine("a003", "Vault", 0),
+      listing("a004", "Vault", "Vault/Projekt A"),
+      search("a005", ""),
+      examine("a006", "Vault/Projekt A", 2),
+      search("a007", "3 4"),
+      { expect: /^a008 UID FETCH 3:4 /, send: [
+        `* 1 FETCH (UID 3 BODY[HEADER.FIELDS (MESSAGE-ID)] {${String(idHeader("neu@example.net").byteLength)}}`, idHeader("neu@example.net"), ")",
+        `* 2 FETCH (UID 4 BODY[HEADER.FIELDS (MESSAGE-ID)] {${String(idHeader("alt@example.net").byteLength)}}`, idHeader("alt@example.net"), ")",
+        "a008 OK done",
+      ] },
+      { expect: /^a009 UID FETCH 3 \(BODY\.PEEK\[\]\)$/, send: [`* 1 FETCH (UID 3 BODY[] {${String(body.byteLength)}}`, body, ")", "a009 OK done"] },
+      { expect: /^a010 LOGOUT$/, send: ["* BYE", "a010 OK done"] },
+    ], index, recordingExecutor(), createUidCache(undefined), withSubfolders());
+    const r = await svc.syncAccount("acc");
+    expect(r).toMatchObject({ ok: true, counts: { created: 1, moved: 1, detached: 0, errors: 0 } });
+    expect(exec.seen.map((p) => [p.kind, p.kind === "relocate" ? p.to : p.path])).toEqual([
+      ["create", expect.stringMatching(/^Mail\/Projekt A\/2026\//)],
+      ["relocate", "Mail/Projekt A/2026/alt.md"],
+    ]);
+    const create = exec.seen[0];
+    expect(create?.kind === "create" && create.content.includes("acc/Vault/Projekt A")).toBe(true);
+    expect(fake.written.some((l) => /\b(SELECT|STORE|MOVE|COPY|EXPUNGE)\b|BODY\[/.test(l))).toBe(false);
+  });
+
+  it("loest nichts ab und bewegt nichts, wenn sich ein Unterordner nicht oeffnen laesst", async () => {
+    const index: MailIndex = new Map([["alt@example.net", { path: "Mail/Weg/2026/alt.md", state: "live", source: "acc/Vault/Weg" }]]);
+    const { svc, exec } = service([
+      ...auth,
+      examine("a003", "Vault", 0),
+      listing("a004", "Vault", "Vault/Weg"),
+      search("a005", ""),
+      { expect: /^a006 EXAMINE /, send: ["a006 NO nein"] },
+      { expect: /^a007 LOGOUT$/, send: ["* BYE", "a007 OK done"] },
+    ], index, recordingExecutor(), createUidCache(undefined), withSubfolders());
+    expect(await svc.syncAccount("acc")).toMatchObject({ ok: true, counts: { detached: 0, detachSkipped: 1, errors: 1 } });
+    expect(exec.seen).toEqual([]);
+  });
+
+  it("loest die Notizen eines Unterordners ab, den der Server nicht mehr fuehrt", async () => {
+    const index: MailIndex = new Map([["alt@example.net", { path: "Mail/Weg/2026/alt.md", state: "live", source: "acc/Vault/Weg" }]]);
+    const { svc, exec } = service([
+      ...auth,
+      examine("a003", "Vault", 0),
+      listing("a004", "Vault"),
+      search("a005", ""),
+      { expect: /^a006 LOGOUT$/, send: ["* BYE", "a006 OK done"] },
+    ], index, recordingExecutor(), createUidCache(undefined), withSubfolders());
+    expect(await svc.syncAccount("acc")).toMatchObject({ ok: true, counts: { detached: 1, errors: 0 } });
+    expect(exec.seen).toMatchObject([{ kind: "setState", state: "detached" }]);
+  });
+
+  it("fragt bei eingeschalteter Pseudonymisierung nie nach Unterordnern (ein Ordnername ist Klartext)", async () => {
+    const { svc, fake } = service([
+      ...auth,
+      examine("a003", "Vault", 0),
+      search("a004", ""),
+      { expect: /^a005 LOGOUT$/, send: ["* BYE", "a005 OK done"] },
+    ], new Map(), recordingExecutor(), createUidCache(undefined), withSubfolders(), { ...defaultMailProfile(), pseudonymize: "required" });
+    expect(await svc.syncAccount("acc")).toMatchObject({ ok: true });
+    expect(fake.written.some((l) => / LIST /.test(l))).toBe(false);
   });
 });

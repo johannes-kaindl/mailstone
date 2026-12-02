@@ -21,6 +21,7 @@ function account(): Account {
   a.imap = { host: "imap.example.net", port: 993, tls: "implicit" };
   a.username = "u@example.net";
   a.folders.allowlist = "Vault";
+  a.sync.subfolders = false; // die Dialoge fahren die Wurzel allein (Unterordner: service.test.ts)
   return a;
 }
 function recordingExecutor(): { executor: PlanExecutor; seen: NotePlan[] } {

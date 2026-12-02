@@ -1,6 +1,7 @@
 // Ein Sync-Lauf pro Konto: eine Verbindung, EXAMINE auf den Allowlist-Ordner, UID-Abgleich
 // gegen den Vault-Index, Plaene ueber den PlanExecutor. Der Service kennt weder Vault noch
 // Obsidian (siehe scripts/check-pure.mjs) — Index, Pfade und Executor kommen als Deps.
+import { keywordNamesOf, markersFrom, type KeywordNames, type Markers } from "../mirror/markers";
 import type { Account } from "../settings";
 import { effectiveSaveAttachments, type MailProfile } from "../mirror/profile";
 import type { SocketTransport } from "../net/types";
@@ -8,7 +9,7 @@ import { NetError } from "../net/types";
 import type { PlanExecutionResult, PlanExecutor } from "../mirror/execute";
 import { notePathFor, type AttachmentResolver, type AttachmentTargets } from "../mirror/attachments";
 import type { NotePlan } from "../mirror/plan";
-import { planSync, type MailIndex } from "../mirror/apply";
+import { planSync, type MailIndex, type Placement } from "../mirror/apply";
 import type { KnownThreadNote } from "../thread/create-links";
 import { planRunRelinks, type RelinkRunDeps } from "../mirror/relink-run";
 import { parseEml } from "../mime/parse";
@@ -21,6 +22,8 @@ import type { FollowContext } from "../thread/follow-run";
 import { effectiveFollowField } from "../thread/field";
 import { isLoopback } from "../send/service";
 import type { UidCacheStore } from "./uid-cache";
+import { mirrorsSubfolders, mirrorTree, ownsSource, rootOnly, vaultFolderOf, type MirrorTree } from "./mirror-folders";
+import { applyPolicy, DEFAULT_FILENAME_POLICY } from "../../vendor/code-kit/filename-policy";
 import type { BusyGuard } from "../../vendor/code-kit/busy-guard";
 import type { SyncCounts, SyncEmitter } from "./events";
 import type { SyncErrorCode } from "./errors";
@@ -64,6 +67,11 @@ export interface SyncDeps {
    *  `effectiveSaveAttachments` und neuen Mails; fehlt die Dep, bleibt die Einstellung wirkungslos. Scheitert er fuer eine Mail, entsteht
    *  ihre Notiz ohne Anhangdateien und der Lauf zaehlt einen Fehler. */
   attachmentResolver?: () => AttachmentResolver;
+  /** Ordnername im Vault zu einem Ordnernamen des Servers (die obsidian-Schicht fragt das Plugin filename-sanitizer, sonst die
+   *  Kit-Richtlinie). Fehlt die Dep, gilt die Kit-Richtlinie. */
+  folderName?: (segment: string) => string;
+  /** Voreingestellte Namen der Schlagwoerter in der Oberflaechensprache; fehlt es, gilt die englische Liste. */
+  keywordDefaults?: () => KeywordNames;
 }
 
 /** Optionen eines Laufs. */
@@ -104,6 +112,9 @@ export const MAX_HEADER_FETCH_PER_RUN = 2000;
  *  seltensten versuchten zuerst (sie rotieren), und mehr als diese Zahl je Lauf nie. Eine wartende Mail, die der Pseudonymizer
  *  inzwischen annimmt, schreibt ihre Notiz also spaetestens nach einigen Laeufen. */
 export const MAX_WAITING_RETRIES_PER_RUN = 20;
+
+const markersOf = (flags: ReadonlyMap<string, ReadonlySet<string>>, names: KeywordNames): Map<string, Markers> =>
+  new Map([...flags].map(([id, set]) => [id, markersFrom(set, names)]));
 
 export function createSyncService(deps: SyncDeps): SyncService {
   /** Je Quelle (`<Konto>/<Ordner>`): Mail-ID -> wie oft sie in diesem Plugin-Lauf schon gewartet hat oder gescheitert ist. Nur im Speicher: nach
@@ -149,7 +160,7 @@ export function createSyncService(deps: SyncDeps): SyncService {
             ...followCopyConnections(() => deps.transport(), connectOptions(account, password)),
             context: follow.context, now: deps.now, ...(deps.log ? { log: deps.log } : {}),
           },
-          { inbox: account.folders.inbox, sent: account.folders.sent ?? "", allowlist: folder },
+          { inbox: account.folders.inbox, sent: account.folders.sent ?? "", allowlist: folder, ...(mirrorsSubfolders(account, profile) ? { mirror: account.folders } : {}) },
         );
         followErrors = r.errors;
       } catch (e) {
@@ -167,106 +178,153 @@ export function createSyncService(deps: SyncDeps): SyncService {
     // Was die lesende Verbindung ergibt; die Verbindung ist danach beendet, Transformation und Planung laufen ohne sie (E17).
     let index: MailIndex = new Map();
     const onServer = new Set<string>();
-    const fetched: { mail: ParsedMail; eml: Uint8Array }[] = [];
+    const fetched: { mail: ParsedMail; eml: Uint8Array; folder: string }[] = [];
+    const subfolders = mirrorsSubfolders(account, profile);
+    let tree: MirrorTree = rootOnly(folder);
+    /** Mail-ID -> Serverordner, in denen dieser Lauf sie gesehen hat (Wurzel zuerst). */
+    const seenIn = new Map<string, string[]>();
+    const flagsOf = new Map<string, Set<string>>();
+    const locate = (mailId: string, at: string): void => {
+      onServer.add(mailId);
+      const list = seenIn.get(mailId);
+      if (!list) seenIn.set(mailId, [at]);
+      else if (!list.includes(at)) list.push(at);
+    };
     let errors = 0;
     let undetermined = 0;
 
     try {
-      const examined = await session.examine(folder);
-      if (!examined.ok) return { ok: false, accountId: account.id, code: examined.code, detail: examined.detail };
+      const rootExamined = await session.examine(folder);
+      if (!rootExamined.ok) return { ok: false, accountId: account.id, code: rootExamined.code, detail: rootExamined.detail };
 
-      const uids = await session.uidSearchAll();
-      // Einziger verfuegbarer Quercheck gegen das teuerste Fehlerbild dieses Moduls: meldet
-      // EXAMINE Nachrichten im Ordner, waehrend UID SEARCH ALL nichts liefert, stimmt etwas
-      // nicht — und der Lauf wuerde JEDE Notiz dieses Kontos auf detached setzen. Nur der
-      // Null-Fall ist sicher pruefbar; eine strikte Gleichheit (uids.length === exists) waere
-      // falsch, weil zwischen EXAMINE und SEARCH eine Mail eintreffen kann.
-      if (examined.exists > 0 && uids.length === 0) {
-        return {
-          ok: false, accountId: account.id, code: "protocol",
-          detail: `EXAMINE meldet ${String(examined.exists)} Nachrichten, UID SEARCH ALL liefert keine`,
-        };
-      }
-
-      const known = deps.uidCache.known(account.id, folder, examined.uidValidity);
-      const unknownAll = uids.filter((u) => !known.has(u));
-      const unknownUids = unknownAll.slice(0, MAX_HEADER_FETCH_PER_RUN);
-      // Was der Header-Deckel abschneidet, wird unten AUSDRUECKLICH uebersprungen und als
-      // `undetermined` gezaehlt. Das ist kein Schoenheitsfehler, sondern der Grund, warum der
-      // Deckel den Body-Deckel nicht aushebelt: `fetched` waechst nur fuer Mails ohne Notiz, eine
-      // laengst gespiegelte Mail ohne gecachte ID fiele also bis zum Body-Fetch durch, ohne den
-      // 200er-Zaehler zu bewegen — ein Lauf holte auf diesem Weg JEDEN restlichen Body.
-      const deferredUids = new Set(unknownAll.slice(MAX_HEADER_FETCH_PER_RUN));
-      if (unknownUids.length > 0) {
-        for (const [uid, mailId] of await session.uidFetchMessageIds(unknownUids)) {
-          if (mailId === null) continue; // ohne Message-ID-Header: ID entsteht erst beim Parsen
-          known.set(uid, mailId);
-          deps.uidCache.remember(account.id, folder, examined.uidValidity, uid, mailId);
-        }
+      if (subfolders) {
+        const listed = await session.listMailboxes(folder);
+        if (listed === null) {
+          // Ohne die Ordnerliste weiss der Lauf nicht, wohin eine fehlende Mail gegangen ist: er loest nichts ab.
+          errors += 1;
+          undetermined += 1;
+          deps.log?.(`folders: LIST refused for ${account.id}: only the allowlist folder is read`);
+        } else tree = mirrorTree(listed, account.folders);
       }
 
       index = deps.index();
-      // Mail-IDs, fuer die dieser Lauf schon einen Fetch-Eintrag hat. Zwei UIDs koennen dieselbe
-      // normalisierte Message-ID tragen (zurueckkopierte Mail, Sieve-Kopie, an sich selbst
-      // weitergeleitete Nachricht) oder ueber fallbackId auf denselben Wert fallen; ohne diesen
-      // Riegel bekaeme jede von beiden einen eigenen create-Plan und damit einen eigenen Pfad —
-      // zwei Notizen mit identischem mail_id, von denen der mailIndex nur eine wiederfindet.
+      // Mail-IDs, fuer die dieser Lauf schon einen Fetch-Eintrag hat. Zwei UIDs (auch in zwei Ordnern) koennen dieselbe
+      // normalisierte Message-ID tragen (zurueckkopierte Mail, Sieve-Kopie, an sich selbst weitergeleitete Nachricht) oder
+      // ueber fallbackId auf denselben Wert fallen; ohne diesen Riegel bekaeme jede von beiden einen eigenen create-Plan und
+      // damit einen eigenen Pfad — zwei Notizen mit identischem mail_id, von denen der mailIndex nur eine wiederfindet.
       const fetchedIds = new Set<string>();
-      // Zaehlt UIDs, deren Mail-ID dieser Lauf NICHT bestimmen konnte (Body zwischenzeitlich
-      // verschwunden, unparsbar oder wegen MAX_FETCH_PER_RUN gar nicht geholt) — onServer bleibt
-      // fuer genau diese UIDs leer, siehe unten. Bewusst NICHT hochgezaehlt, wenn die ID schon
-      // aus dem Cache bekannt war: eine MIME-kaputte Mail, deren Header laengst im Cache steht,
-      // macht onServer nicht unvollstaendig und darf den Detach-Zweig nicht stilllegen — sonst
-      // legte eine einzige dauerhaft unparsbare Mail ihn fuer immer stumm.
-
-      // Neue Mails zuerst, schon wartende danach (die am seltensten versuchten zuerst), s. MAX_WAITING_RETRIES_PER_RUN.
-      const waitingUid = (u: number): boolean => { const id = known.get(u); return id !== undefined && waitingTries.has(id); };
-      const triesOf = (u: number): number => waitingTries.get(known.get(u)!) ?? 0;
-      const ordered = [...uids.filter((u) => !waitingUid(u)), ...uids.filter(waitingUid).sort((a, b) => triesOf(a) - triesOf(b))];
       let waitingRetries = 0;
-      for (const uid of ordered) {
-        const cachedId = known.get(uid);
-        if (cachedId !== undefined) {
-          onServer.add(cachedId);
-          if (index.has(cachedId) || fetchedIds.has(cachedId)) continue; // Notiz existiert/ist geplant — kein Body noetig
-          // Eine schon wartende Mail wird je Lauf nur begrenzt oft neu geholt; ihre ID ist bekannt, `onServer` bleibt vollstaendig.
-          if (waitingTries.has(cachedId)) {
-            if (waitingRetries >= MAX_WAITING_RETRIES_PER_RUN) continue;
-            waitingRetries += 1;
-          }
-        }
-        if (cachedId === undefined && deferredUids.has(uid)) {
-          // Header dieses Laufs nicht mehr geholt (s. MAX_HEADER_FETCH_PER_RUN): ID unbestimmt,
-          // kein Body. Der naechste Lauf nimmt sie sich vor.
-          undetermined += 1;
-          continue;
-        }
-        if (fetched.length >= MAX_FETCH_PER_RUN) {
-          // Obergrenze erreicht (s. MAX_FETCH_PER_RUN): keine Bodies mehr, die Schleife laeuft
-          // aber weiter, damit onServer aus dem Cache vollstaendig bleibt. Nur fuer eine UID
-          // ohne bekannte ID bleibt sie unbestimmt — dann setzt der Lauf Detaches aus.
-          if (cachedId === undefined) undetermined += 1;
-          continue;
-        }
-        const eml = await session.uidFetchBody(uid);
-        // UID zwischenzeitlich verschwunden: ID nur dann unbekannt, wenn der Cache sie nicht kennt.
-        if (!eml) { errors += 1; if (cachedId === undefined) undetermined += 1; continue; }
-        try {
-          const mail = await parseEml(eml);
-          onServer.add(mail.id);
-          deps.uidCache.remember(account.id, folder, examined.uidValidity, uid, mail.id);
-          if (!index.has(mail.id) && !fetchedIds.has(mail.id)) {
-            fetchedIds.add(mail.id);
-            fetched.push({ mail, eml });
-          }
-        } catch {
-          // Unparsbare Mail ueberspringt der Lauf; ihre ID ist nur unbestimmt, wenn sie auch
-          // nicht im Cache stand (bei MIME-Schaden parst der Header in aller Regel noch).
+      let headerBudget = MAX_HEADER_FETCH_PER_RUN;
+
+      for (const current of tree.folders) {
+        const isRoot = current === folder;
+        const examined = isRoot ? rootExamined : await session.examine(current);
+        if (!examined.ok) {
+          // Ein Unterordner, der zwischen LIST und EXAMINE verschwand oder sich nicht oeffnen laesst: sein Inhalt ist unbekannt.
           errors += 1;
-          if (cachedId === undefined) undetermined += 1;
+          undetermined += 1;
+          deps.log?.(`folders: cannot open ${current} for ${account.id}: ${examined.code}: ${examined.detail}`);
+          continue;
+        }
+
+        const uids = await session.uidSearchAll();
+        // Einziger verfuegbarer Quercheck gegen das teuerste Fehlerbild dieses Moduls: meldet
+        // EXAMINE Nachrichten im Ordner, waehrend UID SEARCH ALL nichts liefert, stimmt etwas
+        // nicht — und der Lauf wuerde JEDE Notiz dieses Ordners auf detached setzen. Nur der
+        // Null-Fall ist sicher pruefbar; eine strikte Gleichheit (uids.length === exists) waere
+        // falsch, weil zwischen EXAMINE und SEARCH eine Mail eintreffen kann.
+        if (examined.exists > 0 && uids.length === 0) {
+          const detail = `EXAMINE meldet ${String(examined.exists)} Nachrichten, UID SEARCH ALL liefert keine`;
+          if (isRoot) return { ok: false, accountId: account.id, code: "protocol", detail };
+          errors += 1;
+          undetermined += 1;
+          deps.log?.(`folders: ${current} for ${account.id}: ${detail}`);
+          continue;
+        }
+
+        const known = deps.uidCache.known(account.id, current, examined.uidValidity);
+        const unknownAll = uids.filter((u) => !known.has(u));
+        const unknownUids = unknownAll.slice(0, headerBudget);
+        // Was der Header-Deckel (je Lauf, ueber alle Ordner) abschneidet, wird unten AUSDRUECKLICH uebersprungen und als
+        // `undetermined` gezaehlt. Das ist kein Schoenheitsfehler, sondern der Grund, warum der
+        // Deckel den Body-Deckel nicht aushebelt: `fetched` waechst nur fuer Mails ohne Notiz, eine
+        // laengst gespiegelte Mail ohne gecachte ID fiele also bis zum Body-Fetch durch, ohne den
+        // 200er-Zaehler zu bewegen — ein Lauf holte auf diesem Weg JEDEN restlichen Body.
+        const deferredUids = new Set(unknownAll.slice(headerBudget));
+        headerBudget -= unknownUids.length;
+        if (unknownUids.length > 0) {
+          for (const [uid, mailId] of await session.uidFetchMessageIds(unknownUids)) {
+            if (mailId === null) continue; // ohne Message-ID-Header: ID entsteht erst beim Parsen
+            known.set(uid, mailId);
+            deps.uidCache.remember(account.id, current, examined.uidValidity, uid, mailId);
+          }
+        }
+
+        // `undetermined` zaehlt UIDs, deren Mail-ID dieser Lauf NICHT bestimmen konnte (Body zwischenzeitlich
+        // verschwunden, unparsbar oder wegen MAX_FETCH_PER_RUN gar nicht geholt) — onServer bleibt
+        // fuer genau diese UIDs leer, siehe unten. Bewusst NICHT hochgezaehlt, wenn die ID schon
+        // aus dem Cache bekannt war: eine MIME-kaputte Mail, deren Header laengst im Cache steht,
+        // macht onServer nicht unvollstaendig und darf den Detach-Zweig nicht stilllegen — sonst
+        // legte eine einzige dauerhaft unparsbare Mail ihn fuer immer stumm.
+
+        // Neue Mails zuerst, schon wartende danach (die am seltensten versuchten zuerst), s. MAX_WAITING_RETRIES_PER_RUN.
+        const waitingUid = (u: number): boolean => { const id = known.get(u); return id !== undefined && waitingTries.has(id); };
+        const triesOf = (u: number): number => waitingTries.get(known.get(u)!) ?? 0;
+        const ordered = [...uids.filter((u) => !waitingUid(u)), ...uids.filter(waitingUid).sort((a, b) => triesOf(a) - triesOf(b))];
+        for (const uid of ordered) {
+          const cachedId = known.get(uid);
+          if (cachedId !== undefined) {
+            locate(cachedId, current);
+            if (index.has(cachedId) || fetchedIds.has(cachedId)) continue; // Notiz existiert/ist geplant — kein Body noetig
+            // Eine schon wartende Mail wird je Lauf nur begrenzt oft neu geholt; ihre ID ist bekannt, `onServer` bleibt vollstaendig.
+            if (waitingTries.has(cachedId)) {
+              if (waitingRetries >= MAX_WAITING_RETRIES_PER_RUN) continue;
+              waitingRetries += 1;
+            }
+          }
+          if (cachedId === undefined && deferredUids.has(uid)) {
+            // Header dieses Laufs nicht mehr geholt (s. MAX_HEADER_FETCH_PER_RUN): ID unbestimmt,
+            // kein Body. Der naechste Lauf nimmt sie sich vor.
+            undetermined += 1;
+            continue;
+          }
+          if (fetched.length >= MAX_FETCH_PER_RUN) {
+            // Obergrenze erreicht (s. MAX_FETCH_PER_RUN): keine Bodies mehr, die Schleife laeuft
+            // aber weiter, damit onServer aus dem Cache vollstaendig bleibt. Nur fuer eine UID
+            // ohne bekannte ID bleibt sie unbestimmt — dann setzt der Lauf Detaches aus.
+            if (cachedId === undefined) undetermined += 1;
+            continue;
+          }
+          const eml = await session.uidFetchBody(uid);
+          // UID zwischenzeitlich verschwunden: ID nur dann unbekannt, wenn der Cache sie nicht kennt.
+          if (!eml) { errors += 1; if (cachedId === undefined) undetermined += 1; continue; }
+          try {
+            const mail = await parseEml(eml);
+            locate(mail.id, current);
+            deps.uidCache.remember(account.id, current, examined.uidValidity, uid, mail.id);
+            if (!index.has(mail.id) && !fetchedIds.has(mail.id)) {
+              fetchedIds.add(mail.id);
+              fetched.push({ mail, eml, folder: current });
+            }
+          } catch {
+            // Unparsbare Mail ueberspringt der Lauf; ihre ID ist nur unbestimmt, wenn sie auch
+            // nicht im Cache stand (bei MIME-Schaden parst der Header in aller Regel noch).
+            errors += 1;
+            if (cachedId === undefined) undetermined += 1;
+          }
+        }
+        deps.uidCache.retain(account.id, current, examined.uidValidity, uids);
+        if (profile.serverMarkers && uids.length > 0) {
+          // Flags aendern sich ohne neue UID: sie werden je Lauf fuer jede Mail mit bekannter ID gelesen.
+          const ids = deps.uidCache.known(account.id, current, examined.uidValidity);
+          for (const [uid, flags] of await session.uidFetchFlags(uids.filter((u) => ids.has(u)))) {
+            const id = ids.get(uid)!;
+            const set = flagsOf.get(id) ?? new Set<string>();
+            for (const f of flags) set.add(f);
+            flagsOf.set(id, set);
+          }
         }
       }
-      deps.uidCache.retain(account.id, folder, examined.uidValidity, uids);
     } finally {
       await session.logout();
     }
@@ -275,7 +333,10 @@ export function createSyncService(deps: SyncDeps): SyncService {
     // byte-gleich zu vorher. Sonst geht jede neue Mail durch den Port: eine Mail, die wartet oder scheitert, faellt aus `fetched` (es
     // entsteht keine Notiz, `onServer` ist schon gefuellt, `undetermined` waechst nicht; der naechste Lauf holt sie wieder, denn der
     // Index kennt sie nicht).
-    let toPlan = fetched;
+    let toPlan: { mail: ParsedMail; eml: Uint8Array }[] = fetched;
+    const safeName = deps.folderName ?? ((segment: string): string => applyPolicy(segment, DEFAULT_FILENAME_POLICY, "folder").name);
+    const placeOf = (serverFolder: string): Placement => ({ source: `${account.id}/${serverFolder}`, folder: vaultFolderOf(profile.folder, tree, serverFolder, safeName) });
+    const placement = new Map<string, Placement>(subfolders ? fetched.map((f) => [f.mail.id, placeOf(f.folder)]) : []);
     let facts: Map<string, OriginalFacts> | undefined;
     let waiting = 0;
     let transformErrors = 0;
@@ -325,7 +386,8 @@ export function createSyncService(deps: SyncDeps): SyncService {
       for (const item of toPlan) {
         if (!item.mail.attachments.some((a) => !a.inline)) continue;
         try {
-          attachmentTargets.set(item.mail.id, await resolve(item.mail, notePathFor(profile, item.mail)));
+          const at = placement.get(item.mail.id);
+          attachmentTargets.set(item.mail.id, await resolve(item.mail, notePathFor(at ? { ...profile, folder: at.folder } : profile, item.mail)));
         } catch (e) {
           attachmentErrors += 1;
           deps.log?.(`attachments: failed ${item.mail.id}: ${errorMessage(e)}`);
@@ -336,6 +398,16 @@ export function createSyncService(deps: SyncDeps): SyncService {
     const rawPlans = planSync({
       profile, source, syncedAt: deps.now(), index,
       takenPaths: deps.takenPaths(), fetched: toPlan, onServer,
+      ...(subfolders
+        ? {
+          placement,
+          owns: (s: string) => ownsSource(tree, account.id, s),
+          baseFolderOf: (s: string) => placeOf(s.slice(account.id.length + 1)).folder,
+          // Nur ein vollstaendiger Lauf darf aus „nicht mehr am alten Ort“ einen Umzug machen.
+          ...(undetermined === 0 ? { locations: new Map([...seenIn].map(([id, list]) => [id, list.map(placeOf)])) } : {}),
+        }
+        : {}),
+      ...(profile.serverMarkers ? { markers: markersOf(flagsOf, keywordNamesOf(profile.keywordNames, deps.keywordDefaults?.())), updateMarkers: undetermined === 0 } : {}),
       ...(facts ? { facts } : {}),
       ...(attachmentTargets ? { attachmentTargets } : {}),
       ...(deps.threadNotes ? { threadNotes: deps.threadNotes } : {}),
@@ -367,9 +439,11 @@ export function createSyncService(deps: SyncDeps): SyncService {
       detachSkipped,
       waiting,
       errors: errors + followErrors + transformErrors + attachmentErrors + result.errors.length + relinked.errors,
+      moved: executedPlans.filter((p) => p.kind === "relocate").length,
+      marked: executedPlans.filter((p) => p.kind === "setMarkers").length,
     };
     for (const p of [...executedPlans, ...relinked.executed]) {
-      deps.events.emit("changed", { path: p.path, kind: p.kind, mailId: p.mailId });
+      deps.events.emit("changed", { path: p.kind === "relocate" ? p.to : p.path, kind: p.kind, mailId: p.mailId });
     }
     deps.events.emit("synced", { accountId: account.id, counts });
     return { ok: true, accountId: account.id, counts };

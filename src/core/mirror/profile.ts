@@ -23,6 +23,11 @@ export interface MailProfile {
    *  verlinken (A6). Standard `false`: kein Vault bekommt ungefragt Dateien. Wirksam nur ohne Pseudonymisierung
    *  (`effectiveSaveAttachments`). Inline-Bilder bleiben der `.eml` vorbehalten und fehlen ohne sie. */
   saveAttachments: boolean;
+  /** Stern, „beantwortet“ und Schlagwoerter des Servers ins Frontmatter uebernehmen und bei jedem Lauf nachziehen (nur lesend,
+   *  s. markers.ts). Standard `false`: kein Vault bekommt ungefragt neue Felder. */
+  serverMarkers: boolean;
+  /** Eigene Namen fuer Schlagwoerter, je Zeile `keyword = Name`; leer = die Voreinstellung (`keywordNamesOf`). */
+  keywordNames: string;
   /** Neue Mails vor dem Schreiben pseudonymisieren (A5). Standard `"off"`: mailstone nutzt das Plugin pseudonymizer nicht.
    *  `"if-available"`: pseudonymisiert, solange das Plugin bereit ist, sonst Klartext. `"required"`: ohne bereites Plugin wird
    *  keine neue Mail geschrieben, sie wartet auf dem Server. Mit einer Stellung ungleich `"off"` entsteht keine `.eml`
@@ -99,6 +104,8 @@ export function defaultMailProfile(): MailProfile {
     emlSubfolder: "_eml",
     saveEml: true,
     saveAttachments: false,
+    serverMarkers: false,
+    keywordNames: "",
     pseudonymize: "off",
     threadField: "",
     threadTokenPattern: "\\[Ticket#\\d+\\]",
