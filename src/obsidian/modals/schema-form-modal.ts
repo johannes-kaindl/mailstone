@@ -1,20 +1,12 @@
 import { ButtonComponent, Modal, Setting, type App } from "obsidian";
 import { t } from "../../vendor/code-kit/i18n";
+import { scalarToString } from "../../vendor/code-kit/string-list";
 import { validateInput, type FieldSchema, type ObjectSchema } from "../../core/commands/schema";
 import { trFieldDescription } from "../command-i18n";
 
-/** `String(unknown)` faellt bei Objekten auf "[object Object]" zurueck (eslint
- *  no-base-to-string) — hier reichen die drei Formular-Wertarten.
- *
- *  Ueberlappt absichtlich mit der Skalar-Leiter von `show()` (`core/commands/diff.ts`): das
- *  dort ist ANZEIGE (Vorschau-Text fuer den Menschen), das hier ist der Rundlauf eines
- *  Formularwerts zurueck in die Schema-Typen. Verschiedene Vertraege, deshalb getrennt —
- *  vom M3b-Abschluss-Review geprueft und so bestaetigt. */
-function scalarToString(v: unknown): string {
-  if (typeof v === "string") return v;
-  if (typeof v === "number" || typeof v === "boolean") return String(v);
-  return "";
-}
+/** Die Skalar-Leiter aus code-kit, hier mit "" fuer alles Nicht-Skalare: der Rundlauf eines Formularwerts zurueck in die
+ *  Schema-Typen. Die Leiter von `show()` (`core/commands/diff.ts`) ist ANZEIGE und ein anderer Vertrag. */
+const formText = (v: unknown): string => scalarToString(v) ?? "";
 
 // uebernommen aus calendar-notes/src/obsidian/command-modal.ts, 2026-08-30
 /**
@@ -32,7 +24,7 @@ export function parseFormValues(schema: ObjectSchema, raw: Record<string, unknow
     if (v === undefined) continue;
     if (field.type === "boolean") { out[key] = Boolean(v); continue; }
     if (field.type === "number") {
-      const s = scalarToString(v).trim();
+      const s = formText(v).trim();
       if (s === "" && !required.has(key)) continue;
       out[key] = Number(s);
       continue;
@@ -43,7 +35,7 @@ export function parseFormValues(schema: ObjectSchema, raw: Record<string, unknow
       out[key] = items;
       continue;
     }
-    const s = scalarToString(v);
+    const s = formText(v);
     if (s === "" && !required.has(key)) continue;
     out[key] = s;
   }
