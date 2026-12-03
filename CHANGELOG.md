@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.17.1] — 2026-12-03
+
 ### Fixed
 
 - **Settings, “Pseudonymize”: on phones all three buttons of the switch are visible again.** Before, each button was stretched to the full width and the second and third one lay outside the switch, where they could not be seen or tapped. In a narrow settings column the buttons wrap into more rows.
