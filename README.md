@@ -129,6 +129,47 @@ Mailstone can hand every new mail to a separate plugin, `pseudonymizer`, before 
 
 **Limits.** Two places hold plain text on purpose: the content of attachments you extract (with their original names), and the copy of a sent message that Mailstone files in the *Sent* folder on the server, because that is what went out and a mailbox is not a vault. Identifiers stay as they are, because Mailstone needs them to recognise a mail: `mail_id`, `in_reply_to` and `references` (Message-IDs, which often contain a domain or an address; `in_reply_to` stays a raw ID as long as the mail it points to has no note), `mail_source` and the date. *Show follow-up mails* lists subject and sender as they are on the server. The ICS part of a calendar invitation sent through the calendar-notes transport and the text attachments of a message are not converted back: if one of them (or the name of an attachment) still contains a placeholder, Mailstone sends nothing and reports how many placeholders it found.
 
+## Command line
+
+Mailstone adds commands to Obsidian's command line interface (it has to be switched on in Obsidian's general settings). They run as `obsidian <command>`, work against the running desktop app and answer in English. None of them contacts a mail server, sends a mail or reads a password.
+
+A plugin command in a vault that is not the default vault is reached only with `vault=<Name>` as the **first** argument; without it the interface answers `Error: Command … not found`. The exit code of the interface is 0 even for errors; `obsidian-shell run` turns a failed call into exit code 20. Add `format=json` for scripts and read `ok` in the answer.
+
+| Command | Parameters | What it does |
+|---|---|---|
+| `mailstone:status` | | Lists the commands and counts and switches: accounts, mail notes, last successful sync, whether Mailstone could send, which plugins may send without asking. No host, user name, address or account label |
+| `mailstone:relink` | `all`; `limit=`; `dry-run` | Preview of *Relink mail threads* across all mail notes |
+| `mailstone:remove-eml` | `all`; `limit=`; `dry-run` | Preview of *Remove stored .eml files*; refused while originals are being kept |
+| `mailstone:stop-following` | exactly one of `path=`, `file=`; `limit=`; `dry-run` | Preview of *Stop following this thread* for the thread of one mail note |
+| `mailstone:revoke-sender` | `id=<plugin-id>`; `dry-run` | Takes back a plugin's permission to send without asking, like *Revoke* in the settings. Granting a permission is not possible here |
+
+**The three note commands only preview.** In the app each of them shows what it would change before it writes, so applying stays in the app: with `dry-run` the preview is an ordinary answer, without it the answer is the error `needs-review` with the same preview. Note paths and changed values name your mails, so both lists end at `limit=` (default 20, at most 1000; the list of changes is a sample of at most 30). `data.total` counts all.
+
+```text
+$ obsidian mailstone:relink all dry-run
+(dry run, nothing written) Preview for the whole vault, nothing written: Relink threads: 2 note(s) get new wikilinks
+change: Mail/2026/second.md
+change: Mail/2026/reply.md
+Mail/2026/second.md: root@example.invalid -> [[Mail/2026/root]]
+Mail/2026/reply.md: root@example.invalid -> [[Mail/2026/root]]
+```
+
+The mark of *Stop following this thread* goes on the first mail of the thread, which may be another note than the one you name (answers shortened to the fields that carry the result):
+
+```text
+$ obsidian mailstone:stop-following path=Mail/2026/reply.md dry-run format=json
+{"ok":true,"effect":"none","dry_run":true,"planned":{"effect":"changed","paths":["Mail/2026/root.md"]},"data":{"target":"Mail/2026/reply.md","total":1, …}, …}
+```
+
+`revoke-sender` writes the plugin's own settings only, no file of the vault; `trusted_plugin_ids` in the status names the plugins:
+
+```text
+$ obsidian mailstone:revoke-sender id=calendar-notes format=json
+{"ok":true,"effect":"changed","paths":[],"state_only":true,"data":{"id":"calendar-notes","trusted_plugins_left":1}, …}
+```
+
+Synchronising, the inbox tab, follow-up mails, importing, attachments, replying, tasks, accounts and sending are not available from the command line.
+
 ## Documentation
 
 - [Documentation index](https://github.com/johannes-kaindl/mailstone/blob/main/docs/README.md)

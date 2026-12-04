@@ -131,6 +131,47 @@ Mailstone kann jede neue Mail vor dem Schreiben der Notiz an ein eigenes Plugin,
 
 **Grenzen.** Zwei Stellen tragen bewusst Klartext: der Inhalt herausgezogener Anhänge (mit ihren Originalnamen) und die Kopie einer gesendeten Nachricht, die Mailstone im Ordner *Gesendet* auf dem Server ablegt, weil das ist, was hinausging, und ein Postfach kein Vault ist. Kennungen bleiben unverändert, weil Mailstone eine Mail an ihnen erkennt: `mail_id`, `in_reply_to` und `references` (Message-IDs, die oft eine Domain oder Adresse enthalten; `in_reply_to` bleibt eine rohe ID, solange die Mail, auf die es zeigt, keine Notiz hat), `mail_source` und das Datum. *Folge-Mails anzeigen* listet Betreff und Absender so, wie sie auf dem Server stehen. Der ICS-Teil einer Termineinladung über den calendar-notes-Transport und die Textanhänge einer Nachricht werden nicht zurückgewandelt: trägt einer von ihnen (oder der Name eines Anhangs) noch einen Platzhalter, sendet Mailstone nichts und meldet, wie viele Platzhalter es fand.
 
+## Befehlszeile
+
+Mailstone ergänzt Befehle im Kommandozeilen-Interface von Obsidian (es muss in den allgemeinen Einstellungen von Obsidian eingeschaltet sein). Sie laufen als `obsidian <befehl>`, arbeiten gegen die laufende Desktop-App und antworten auf Englisch. Keiner davon spricht mit einem Mailserver, versendet eine Mail oder liest ein Passwort.
+
+Ein Plugin-Befehl in einem Vault, der nicht der Standard-Vault ist, wird nur mit `vault=<Name>` an **erster** Stelle erreicht; ohne das antwortet das Interface `Error: Command … not found`. Der Exit-Code des Interface ist auch bei Fehlern 0; `obsidian-shell run` macht aus einem gescheiterten Aufruf den Exit-Code 20. Für Skripte `format=json` anhängen und `ok` in der Antwort lesen.
+
+| Befehl | Parameter | Wirkung |
+|---|---|---|
+| `mailstone:status` | | Nennt die Befehle sowie Zahlen und Schalter: Konten, Mail-Notizen, letzter erfolgreicher Lauf, ob Mailstone senden könnte, welche Plugins ohne Rückfrage senden dürfen. Kein Host, Benutzername, keine Adresse, keine Kontobezeichnung |
+| `mailstone:relink` | `all`; `limit=`; `dry-run` | Vorschau von *Mail-Threads neu verknüpfen* über alle Mail-Notizen |
+| `mailstone:remove-eml` | `all`; `limit=`; `dry-run` | Vorschau von *Gespeicherte .eml-Dateien entfernen*; abgelehnt, solange Originale behalten werden |
+| `mailstone:stop-following` | genau eines von `path=`, `file=`; `limit=`; `dry-run` | Vorschau von *Diesem Vorgang nicht mehr folgen* für den Vorgang einer Mail-Notiz |
+| `mailstone:revoke-sender` | `id=<plugin-id>`; `dry-run` | Nimmt einem Plugin die Erlaubnis, ohne Rückfrage zu senden, wie *Widerrufen* in den Einstellungen. Eine Erlaubnis lässt sich hier nicht erteilen |
+
+**Die drei Notiz-Befehle zeigen nur die Vorschau.** In der App zeigt jeder vor dem Schreiben, was er ändern würde, deshalb bleibt das Anwenden dort: mit `dry-run` ist die Vorschau eine normale Antwort, ohne ihn ist die Antwort der Fehler `needs-review` mit derselben Vorschau. Pfade und geänderte Werte nennen deine Mails, darum enden beide Listen bei `limit=` (Standard 20, höchstens 1000; die Liste der Änderungen ist eine Stichprobe von höchstens 30). `data.total` zählt alle.
+
+```text
+$ obsidian mailstone:relink all dry-run
+(dry run, nothing written) Preview for the whole vault, nothing written: Relink threads: 2 note(s) get new wikilinks
+change: Mail/2026/second.md
+change: Mail/2026/reply.md
+Mail/2026/second.md: root@example.invalid -> [[Mail/2026/root]]
+Mail/2026/reply.md: root@example.invalid -> [[Mail/2026/root]]
+```
+
+Die Markierung von *Diesem Vorgang nicht mehr folgen* kommt an die erste Mail des Vorgangs, das kann eine andere Notiz sein als die genannte (Antworten auf die tragenden Felder gekürzt):
+
+```text
+$ obsidian mailstone:stop-following path=Mail/2026/reply.md dry-run format=json
+{"ok":true,"effect":"none","dry_run":true,"planned":{"effect":"changed","paths":["Mail/2026/root.md"]},"data":{"target":"Mail/2026/reply.md","total":1, …}, …}
+```
+
+`revoke-sender` schreibt nur die Einstellungen des Plugins, keine Datei im Vault; `trusted_plugin_ids` im Status nennt die Plugins:
+
+```text
+$ obsidian mailstone:revoke-sender id=calendar-notes format=json
+{"ok":true,"effect":"changed","paths":[],"state_only":true,"data":{"id":"calendar-notes","trusted_plugins_left":1}, …}
+```
+
+Synchronisieren, Posteingang, Folge-Mails, Import, Anhänge, Antworten, Aufgaben, Konten und Versand gibt es nicht über die Befehlszeile.
+
 ## Dokumentation
 
 - [Dokumentations-Index](https://github.com/johannes-kaindl/mailstone/blob/main/docs/README.md) (englisch)
