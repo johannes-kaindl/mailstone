@@ -39,7 +39,7 @@ const MAX_LIMIT = 1000;
 const LIMIT_PARAM = {
   name: "limit",
   value: "<n>",
-  description: `How many paths and changes the answer lists at most (default ${DEFAULT_LIMIT}, at most ${MAX_LIMIT}); data.total counts all`,
+  description: `How many paths and changes the answer lists at most (default ${DEFAULT_LIMIT}, at most ${MAX_LIMIT}); data.total counts all paths, the changes are a sample of at most 30`,
 };
 
 /** What `mailstone:status` shows: counts and switches. No host, user name, address, account label, key chain id or password. */
@@ -103,7 +103,7 @@ export function planOutcome(plan: MailCommandPlan, about: string, limit: number)
     ],
     effect: trashed.length > 0 ? "deleted" : "changed",
     paths: listed,
-    data: { target: about, total: all.length, listed: listed.length, changes, skipped: skipped.slice(0, limit), skipped_total: skipped.length },
+    data: { target: about, total: all.length, listed: listed.length, changes, skipped_notes: skipped.slice(0, limit), skipped_notes_total: skipped.length },
   };
 }
 
