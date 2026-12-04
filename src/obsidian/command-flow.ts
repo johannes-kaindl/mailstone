@@ -2,8 +2,8 @@ import { TFile, normalizePath, type App } from "obsidian";
 import { parseEml } from "../core/mime/parse";
 import { emlPathFor, verifyEml } from "../core/commands/eml";
 import { executeCommandPlan, type CommandExecuteDeps, type CommandExecuteResult } from "../core/commands/execute";
-import { emptyChoiceField, predeterminedInput } from "../core/commands/schema";
-import { VAULT_TARGET, schemaOf, type CommandContext, type CommandDescriptor, type CommandErrorCode, type CommandProbe, type ContextErrorCode, type MailNoteRef, type MailTarget } from "../core/commands/types";
+import { emptyChoiceField, predeterminedInput, type ObjectSchema } from "../core/commands/schema";
+import { VAULT_TARGET, schemaOf, type CommandContext, type CommandDescriptor, type CommandErrorCode, type CommandProbe, type ContextErrorCode, type MailCommandPlan, type MailNoteRef, type MailTarget } from "../core/commands/types";
 import type { FetchOriginalRequest, FetchOriginalResult } from "../core/originals/fetch-original";
 import type { MailProfile } from "../core/mirror/profile";
 import { transformMail, type TransformPort } from "../core/transform/transform-mail";
@@ -236,21 +236,21 @@ export async function buildContext(
   };
 }
 
+/** Ein Kommando bis zum Plan: `planned`, oder der Grund, warum es keinen gibt. */
+export type PlannedCommand =
+  | { kind: "planned"; plan: MailCommandPlan }
+  | Exclude<RunResult, { kind: "done" }>;
+
 /**
- * Die volle Kette: Kontext bauen → (Formular, falls das Schema Felder hat) → Plan →
- * Vorschau → ausfuehren. Jeder Abbruch durch den Nutzer ist `cancelled`, kein Fehler.
+ * Kontext bauen → Vorpruefungen → (Formular, falls das Schema etwas zu fragen hat) → Plan. Schreibt nichts. Der gemeinsame Weg des
+ * Paletten-Befehls (`runCommand`, `ask` oeffnet das Formular) und der Vorschau am Obsidian-CLI (`obsidian/cli.ts`, `ask` bricht ab).
  */
-export async function runCommand(
+export async function planCommand(
   deps: CommandFlowDeps,
-  execute: CommandExecuteDeps,
   descriptor: CommandDescriptor,
-  // Fix-Runde 1, Important 1 (Task 6): Default bleibt das bisherige Verhalten (Befehlspalette
-  // liest die aktive Notiz), aber ein Aufrufer, dessen "aktive View" keine FileView ist —
-  // z. B. ein Klick im Posteingang, waehrend die MailstoneView den Hauptbereich haelt —, kann
-  // die Ziel-Notiz explizit uebergeben, statt sich auf Obsidians "zuletzt aktive Datei"-
-  // Fallback zu verlassen. `buildContext` nimmt die Datei ohnehin schon als Parameter.
-  file: TFile | null = deps.app.workspace.getActiveFile(),
-): Promise<RunResult> {
+  file: TFile | null,
+  ask: (schema: ObjectSchema) => Promise<Record<string, unknown> | null>,
+): Promise<PlannedCommand> {
   const built = await buildContext(deps, descriptor, file);
   if (!built.ok) return { kind: "error", code: built.code, ...(built.detail !== undefined ? { detail: built.detail } : {}) };
   const ctx = built.ctx;
@@ -268,15 +268,30 @@ export async function runCommand(
   // fragen, und das Formular bleibt zu. Bestaetigt wird weiterhin in der Vorschau, es geht also
   // keine Zustimmung verloren, nur ein Klick ohne Inhalt. Ein Schema ohne Felder faellt in
   // denselben Zweig ({} ist festgelegt) — das war vorher die eigene `length > 0`-Bedingung.
-  let input = predeterminedInput(schema);
-  if (input === null) {
-    const picked = await new SchemaFormModal(deps.app, trTitle(descriptor), schema).pick();
-    if (!picked) return { kind: "cancelled" };
-    input = picked;
-  }
+  const input = predeterminedInput(schema) ?? await ask(schema);
+  if (input === null) return { kind: "cancelled" };
 
   const planned = descriptor.plan(input, ctx);
   if (!planned.ok) return { kind: "error", code: planned.hintKey ?? planned.code };
+  return { kind: "planned", plan: planned.plan };
+}
+
+/**
+ * Die volle Kette: Plan (`planCommand`) → Vorschau → ausfuehren. Jeder Abbruch durch den Nutzer ist `cancelled`, kein Fehler.
+ */
+export async function runCommand(
+  deps: CommandFlowDeps,
+  execute: CommandExecuteDeps,
+  descriptor: CommandDescriptor,
+  // Fix-Runde 1, Important 1 (Task 6): Default bleibt das bisherige Verhalten (Befehlspalette
+  // liest die aktive Notiz), aber ein Aufrufer, dessen "aktive View" keine FileView ist —
+  // z. B. ein Klick im Posteingang, waehrend die MailstoneView den Hauptbereich haelt —, kann
+  // die Ziel-Notiz explizit uebergeben, statt sich auf Obsidians "zuletzt aktive Datei"-
+  // Fallback zu verlassen. `buildContext` nimmt die Datei ohnehin schon als Parameter.
+  file: TFile | null = deps.app.workspace.getActiveFile(),
+): Promise<RunResult> {
+  const planned = await planCommand(deps, descriptor, file, (schema) => new SchemaFormModal(deps.app, trTitle(descriptor), schema).pick());
+  if (planned.kind !== "planned") return planned;
 
   const go = await new PlanPreviewModal(deps.app, planned.plan).confirm();
   if (!go) return { kind: "cancelled" };

@@ -32,6 +32,7 @@ import { RECOMPUTE_THREADS_COMMAND } from "../core/commands/recompute-threads";
 import { REMOVE_EML_COMMAND } from "../core/commands/remove-eml";
 import { trDescription, trTitle } from "./command-i18n";
 import { statusBarEnabled, statusBarSettingDefinition } from "../vendor/kit-obsidian/status-bar-item";
+import { forgetSender } from "../core/api/trust";
 
 /** Was der Tab vom Plugin braucht — als Interface, damit Tests eine Attrappe geben können
  *  (Muster aus calendar-notes/src/obsidian/settings-tab.ts, dortiges `SettingsHost`). */
@@ -338,9 +339,7 @@ export class MailstoneSettingTab extends PluginSettingTab {
     setting.addButton((b) =>
       applyDestructive(
         b.setButtonText(t("settings.trusted.revoke")).onClick(async () => {
-          this.host.settings.trustedSenders = this.host.settings.trustedSenders.filter(
-            (e) => e.pluginId !== eintrag.pluginId,
-          );
+          this.host.settings.trustedSenders = forgetSender(this.host.settings.trustedSenders, eintrag.pluginId);
           await this.host.saveSettings();
           this.update();
         }),

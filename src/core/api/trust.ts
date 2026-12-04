@@ -21,3 +21,9 @@ export function rememberSender(
 ): TrustedSender[] {
   return [...liste.filter((t) => t.pluginId !== eintrag.pluginId), eintrag];
 }
+
+/** Nimmt die dauerhafte Sendeerlaubnis eines Plugins zurueck (Knopf „Widerrufen“ in den Einstellungen und `mailstone:revoke-sender`).
+ *  Gibt eine neue Liste zurueck; die Eingabe bleibt unveraendert. */
+export function forgetSender(liste: readonly TrustedSender[], pluginId: string): TrustedSender[] {
+  return liste.filter((t) => t.pluginId !== pluginId);
+}

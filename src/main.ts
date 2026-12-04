@@ -57,6 +57,8 @@ import { askSendConsent, closeOpenSendConsent } from "./obsidian/send-consent-mo
 import { rememberSender } from "./core/api/trust";
 import type { MailstoneApi, TrustedSender } from "./core/api/types";
 import { MailstoneView, VIEW_TYPE_MAILSTONE, activateMailstoneView } from "./obsidian/views/mailstone-view";
+import { registerCliActions } from "./vendor/kit-obsidian/cli-actions";
+import { mailCliActions, mailCliState, type MailCliHost } from "./obsidian/cli";
 
 // runState ist Laufzeitzustand wie zoneHashes und uidCache, keine Einstellung — s.
 // Task-Brief M5: bewusst NICHT in MailstoneSettings.
@@ -553,6 +555,26 @@ export default class MailstonePlugin extends Plugin {
         callback: () => void this.sendTestMail(notify),
       });
     }
+
+    // Die Befehle am Obsidian-CLI (`mailstone:status` und die Aktionen aus `obsidian/cli.ts`); ohne die API meldet die Kit-Hilfe nichts an.
+    const cli = this.cliHost();
+    registerCliActions(this, mailCliActions(cli), { state: () => mailCliState(cli) });
+  }
+
+  private cliHost(): MailCliHost {
+    return {
+      app: this.app,
+      settings: () => this.settings,
+      commandDeps: () => this.commandFlowDeps(),
+      runState: () => this.runState,
+      syncRunning: () => this.busy.isBusy() || this.cockpitRuns > 0,
+      networkFeatures: () => networkFeaturesAvailable(),
+      sendReady: () => this.api?.status().ready === true,
+      saveTrusted: async (list) => {
+        this.settings.trustedSenders = list;
+        await this.saveSettings();
+      },
+    };
   }
 
   /** Direkt nach dem SendService setzen: sobald das Plugin-Objekt in app.plugins.plugins
