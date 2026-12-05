@@ -13,6 +13,8 @@ import { transformMail, type TransformPort } from "../core/transform/transform-m
 import { notePathFor, type AttachmentResolver, type AttachmentTargets } from "../core/mirror/attachments";
 import { effectiveSaveAttachments } from "../core/mirror/profile";
 import { findMailNotes, vaultPlanExecutor, type ZoneHashStore } from "./vault-notes";
+import { openImportRun } from "./import-runs";
+import { sha256Hex } from "../../../code-kit/sha256";
 import { errorMessage } from "../../../code-kit/error-message";
 
 export interface ImportDeps {
@@ -32,33 +34,81 @@ export interface ImportDeps {
 /** Eine Mail, die der Import nicht geschrieben hat, weil der Pseudonymizer sie zurueckstellt (Quelldatei bleibt unberuehrt). */
 export interface HeldMail { path: string; kind: "wait"; reason: string; message: string }
 
-export interface ImportResult { created: number; updated: number; skipped: NotePlan[]; errors: { path: string; message: string }[]; held: HeldMail[]; busy: boolean }
+export interface ImportError { path: string; message: string }
 
-export async function importEmlFolder(deps: ImportDeps, folder: string): Promise<ImportResult> {
-  if (deps.busy && !deps.busy.tryAcquire()) return { created: 0, updated: 0, skipped: [], errors: [], held: [], busy: true };
+/** Ein geplanter Schreibvorgang (oder Uebersprung) samt der Quelldatei, aus der er stammt. */
+export interface ImportPlanItem { source: string; plan: NotePlan }
+
+/** Was ein Import tun wuerde. Planen schreibt nichts; ausgefuehrt wird genau dieser Plan (`executeEmlImport`). */
+export interface ImportPlan {
+  folder: string;
+  items: ImportPlanItem[];
+  errors: ImportError[];
+  held: HeldMail[];
+  /** Pruefsumme je `.eml` des Ordners beim Planen (auch der zurueckgestellten und unlesbaren, deren Summe leer sein kann). */
+  sources: ReadonlyMap<string, string>;
+}
+
+export interface ImportResult {
+  created: number; updated: number; skipped: NotePlan[]; errors: ImportError[]; held: HeldMail[]; busy: boolean;
+  /** Der Mensch hat die Rueckfrage nicht bestaetigt. */
+  cancelled: boolean;
+  /** Der Schnappschuss dieses Laufs (`null`: nichts zu schreiben). */
+  runId: string | null;
+  /** `.eml`-Dateien, die erst nach der Vorschau im Ordner lagen: sie gehoeren nicht zum bestaetigten Plan. */
+  added: string[];
+  /** Der Schnappschuss liess sich nicht schreiben; dann wurde nichts importiert. */
+  snapshotError?: string;
+}
+
+/** Die Rueckfrage und der Ablageort des Schnappschusses. */
+export interface ImportGate { pluginId: string; confirm: (plan: ImportPlan) => Promise<boolean> }
+
+const writes = (plan: NotePlan): boolean => plan.kind === "create" || plan.kind === "update";
+
+/** Wie viele Notizen der Plan anlegt oder aendert. */
+export const writeCount = (plan: ImportPlan): number => plan.items.filter((i) => writes(i.plan)).length;
+
+const empty = (over: Partial<ImportResult> = {}): ImportResult => ({ created: 0, updated: 0, skipped: [], errors: [], held: [], busy: false, cancelled: false, runId: null, added: [], ...over });
+
+/** Planen, fragen, ausfuehren. Die Sperre ist ueber die ganze Zeit gehalten, auch waehrend der Rueckfrage: sonst schriebe ein Sync dazwischen,
+ *  dessen Notizen der Plan nicht kennt. */
+export async function runEmlImport(deps: ImportDeps, folder: string, gate: ImportGate): Promise<ImportResult> {
+  if (deps.busy && !deps.busy.tryAcquire()) return empty({ busy: true });
   try {
-    return await importLocked(deps, folder);
+    const plan = await planEmlImport(deps, folder);
+    if (!(await gate.confirm(plan))) return empty({ cancelled: true });
+    return await executeEmlImport(deps, plan, gate.pluginId);
   } finally {
     deps.busy?.release();
   }
 }
 
-async function importLocked(deps: ImportDeps, folder: string): Promise<ImportResult> {
+const emlFiles = (app: App, root: string): TFile[] => app.vault.getFiles().filter((f) => f.extension === "eml" && isInFolder(f.path, root, { self: true }));
+
+const digestOf = async (app: App, file: TFile): Promise<string> => sha256Hex(new Uint8Array(await app.vault.readBinary(file)));
+
+/** Liest die `.eml` eines Ordners und berechnet, was geschrieben wuerde. Schreibt nichts in den Vault; ist die Pseudonymisierung eingeschaltet,
+ *  fragt der Port den Pseudonymizer, der dabei seine eigene Platzhalter-Tabelle fortschreibt. */
+export async function planEmlImport(deps: ImportDeps, folder: string): Promise<ImportPlan> {
   const { app, profile } = deps;
   const root = normalizePath(folder);
-  const files = app.vault.getFiles().filter((f) => f.extension === "eml" && isInFolder(f.path, root, { self: true }));
+  const files = emlFiles(app, root);
   const index = findMailNotes(app, profile.idField);
   const taken = new Set(app.vault.getFiles().map((f) => f.path));
-  const errors: { path: string; message: string }[] = [];
+  const errors: ImportError[] = [];
   const held: HeldMail[] = [];
+  const sources = new Map<string, string>();
   const facts = new Map(deps.facts ?? []);
   const syncedAt = deps.now();
   // Erster Durchgang: alle Dateien lesen und parsen, damit die Pfade der neuen Notizen VOR dem
   // Rendern feststehen (Verweise auf Mails desselben Imports, B1 Welle 36).
-  const items: { mail: ParsedMail; eml: Uint8Array; existing: ExistingNote | null }[] = [];
+  const items: { source: string; mail: ParsedMail; eml: Uint8Array; existing: ExistingNote | null }[] = [];
   for (const f of files) {
+    sources.set(f.path, "");
     try {
       let eml = new Uint8Array(await app.vault.readBinary(f));
+      sources.set(f.path, sha256Hex(eml));
       const parsed = await parseEml(eml);
       let mail = parsed;
       if (profile.pseudonymize !== "off") {
@@ -74,7 +124,7 @@ async function importLocked(deps: ImportDeps, folder: string): Promise<ImportRes
       }
       const ex = index.get(mail.id);
       const existing = ex instanceof TFile ? { path: ex.path, content: await app.vault.read(ex), zoneHash: deps.hashes.get(mail.id) } : null;
-      items.push({ mail, eml, existing });
+      items.push({ source: f.path, mail, eml, existing });
     } catch (e) { errors.push({ path: f.path, message: errorMessage(e) }); }
   }
   const fresh = items.filter((i) => !i.existing);
@@ -92,14 +142,82 @@ async function importLocked(deps: ImportDeps, folder: string): Promise<ImportRes
       catch (e) { errors.push({ path: item.mail.id, message: `attachments: ${errorMessage(e)}` }); }
     }
   }
-  const plans: NotePlan[] = [];
+  const planned: ImportPlanItem[] = [];
+  /** Zwei Dateien derselben Mail aktualisieren dieselbe Notiz: die zweite setzt auf dem Ergebnis der ersten auf. */
+  const afterUpdate = new Map<string, string>();
   for (const item of items) {
     const { mail, eml, existing } = item;
     // Der Import ist der ausdrueckliche Wunsch des Nutzers — hier darf eine bestehende
     // Notiz aktualisiert werden (der Sync in M3 uebergibt allowUpdate: false).
     const paths = pathsOf.get(item);
-    plans.push(planMailNote({ mail, eml, profile, source: `import/${root}`, syncedAt, existing, takenPaths: taken, allowUpdate: true, linkFor, ...(facts.has(mail.id) ? { facts: facts.get(mail.id)! } : {}), ...(paths ? { paths } : {}), ...(extras.has(mail.id) ? { createExtra: extras.get(mail.id)! } : {}), ...(attachmentTargets.has(mail.id) ? { attachmentTargets: attachmentTargets.get(mail.id)! } : {}) }));
+    let plan = planMailNote({ mail, eml, profile, source: `import/${root}`, syncedAt, existing, takenPaths: taken, allowUpdate: true, linkFor, ...(facts.has(mail.id) ? { facts: facts.get(mail.id)! } : {}), ...(paths ? { paths } : {}), ...(extras.has(mail.id) ? { createExtra: extras.get(mail.id)! } : {}), ...(attachmentTargets.has(mail.id) ? { attachmentTargets: attachmentTargets.get(mail.id)! } : {}) });
+    if (plan.kind === "update" && existing) {
+      // Zwischen Vorschau und Bestaetigung liegt Nutzerzeit: geschrieben wird nur, wenn die Notiz noch so aussieht (M3b-Nachlese, Fund 2).
+      plan = { ...plan, expectedContent: afterUpdate.get(plan.path) ?? existing.content };
+      afterUpdate.set(plan.path, plan.content);
+    }
+    planned.push({ source: item.source, plan });
   }
-  const r = await vaultPlanExecutor(app, deps.hashes).execute(plans);
-  return { created: r.created, updated: r.updated, skipped: r.skipped, errors: [...errors, ...r.errors.map((x) => ({ path: x.plan.path, message: x.message }))], held, busy: false };
+  return { folder: root, items: planned, errors, held, sources };
+}
+
+/** Prueft jeden geplanten Schreibvorgang gegen den Vault von jetzt. Was sich seit dem Planen geaendert hat, wird uebersprungen, nie ueberschrieben. */
+async function recheck(deps: ImportDeps, plan: ImportPlan): Promise<{ ready: NotePlan[]; skipped: NotePlan[] }> {
+  const { app, profile } = deps;
+  const ready: NotePlan[] = [];
+  const skipped: NotePlan[] = [];
+  const known = findMailNotes(app, profile.idField);
+  const current = new Map<string, string>();
+  const checked = new Map<string, boolean>();
+  const skip = (p: NotePlan, reason: Extract<NotePlan, { kind: "skip" }>["reason"]): void => { skipped.push({ kind: "skip", path: p.path, mailId: p.mailId, reason }); };
+  const sameSource = async (path: string): Promise<boolean> => {
+    let ok = checked.get(path);
+    if (ok === undefined) {
+      const file = app.vault.getFileByPath(path);
+      ok = file !== null && (await digestOf(app, file)) === plan.sources.get(path);
+      checked.set(path, ok);
+    }
+    return ok;
+  };
+  const exists = (path: string): boolean => app.vault.getAbstractFileByPath(normalizePath(path)) !== null;
+  for (const { source, plan: p } of plan.items) {
+    if (p.kind !== "create" && p.kind !== "update") { skipped.push(p); continue; }
+    if (!(await sameSource(source))) { skip(p, "source-changed"); continue; }
+    if (p.kind === "create") {
+      const targets = [p.path, ...(p.emlPath === null ? [] : [p.emlPath]), ...(p.attachments ?? []).map((a) => a.path)];
+      if (known.has(p.mailId) || targets.some(exists)) { skip(p, "target-exists"); continue; }
+    } else {
+      const file = app.vault.getFileByPath(normalizePath(p.path));
+      if (!file) { skip(p, "missing-target"); continue; }
+      const now = current.get(p.path) ?? await app.vault.read(file);
+      if (p.expectedContent !== undefined && now !== p.expectedContent) { skip(p, "content-changed"); continue; }
+      current.set(p.path, p.content);
+    }
+    ready.push(p);
+  }
+  return { ready, skipped };
+}
+
+/** Fuehrt den bestaetigten Plan aus. Vorher haelt ein Lauf-Schnappschuss (Kit `run-snapshot`) fest, was der Lauf anlegt oder aendert;
+ *  gelingt das nicht, wird nichts geschrieben. Zurueck geht es mit dem Befehl „Letzten .eml-Import zuruecknehmen“ (`import-runs.ts`). */
+export async function executeEmlImport(deps: ImportDeps, plan: ImportPlan, pluginId: string): Promise<ImportResult> {
+  const { app } = deps;
+  const { ready, skipped } = await recheck(deps, plan);
+  const added = emlFiles(app, plan.folder).map((f) => f.path).filter((p) => !plan.sources.has(p));
+  const base = { skipped, errors: plan.errors, held: plan.held, added };
+  if (ready.length === 0) return empty(base);
+  let run: Awaited<ReturnType<typeof openImportRun>>;
+  try {
+    run = await openImportRun(app, pluginId, plan.folder, ready, deps.hashes);
+  } catch (e) {
+    return empty({ ...base, snapshotError: errorMessage(e) });
+  }
+  let r: Awaited<ReturnType<ReturnType<typeof vaultPlanExecutor>["execute"]>>;
+  try {
+    r = await vaultPlanExecutor(app, deps.hashes).execute(ready);
+  } finally {
+    // Auch nach einem Abbruch: das Manifest nennt, was der Lauf hinterlassen hat. Ein Fehler hier darf den eigentlichen nicht verdecken.
+    await run.finish().catch((e: unknown) => console.warn("[mailstone] the safety copy of the import could not be finalised", errorMessage(e)));
+  }
+  return empty({ ...base, created: r.created, updated: r.updated, skipped: [...skipped, ...r.skipped], errors: [...plan.errors, ...r.errors.map((x) => ({ path: x.plan.path, message: x.message }))], runId: run.id });
 }

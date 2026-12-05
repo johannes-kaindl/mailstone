@@ -1,7 +1,7 @@
 {
   "source": "obsidian-kit",
   "version": "0.127.0",
-  "sha": "4984490",
-  "vendored": "frontmatter.ts, frontmatter-patch.ts, vault-path.ts, pseudonymizer-source.ts, image-gen-provider.ts, ocr-provider.ts, describe-provider.ts, link-target.ts, vault-crews-source.ts, filename-sanitizer-source.ts",
+  "sha": "6167bc9",
+  "vendored": "frontmatter.ts, frontmatter-patch.ts, vault-path.ts, pseudonymizer-source.ts, image-gen-provider.ts, ocr-provider.ts, describe-provider.ts, link-target.ts, vault-crews-source.ts, filename-sanitizer-source.ts, plugin-id.ts",
   "license": "AGPL-3.0-or-later"
 }

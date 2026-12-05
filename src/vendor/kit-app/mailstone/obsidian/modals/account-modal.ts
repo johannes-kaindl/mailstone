@@ -8,6 +8,9 @@ import type { Account, Identity } from "../../core/settings";
 import type { SecretStore } from "../../../../code-kit/secrets";
 import { isAddress } from "../../core/send/outgoing";
 import { smtpProbe, type SmtpProbeOptions } from "../../core/smtp/client";
+import { imapProbe, IMAP_PROBE_TIMEOUT_MS, type ImapProbeResult } from "../../core/imap/probe";
+import { buildStatus, paintStatus, type StatusPhase, type StatusParts } from "../../../../kit-obsidian/status-indicator";
+import type { TimeoutTimers } from "../../../../code-kit/timeout";
 import { isLoopback } from "../../core/send/service";
 import type { SocketTransport, TlsMode } from "../../core/net/types";
 import { t } from "../../../../code-kit/i18n";
@@ -28,6 +31,23 @@ export interface AccountModalDeps {
   /** Wirkt das Folgen-Feld des Profils (`effectiveFollowField(profile) !== ""`)? Sonst kopiert „Follow threads“ nichts (der Sync
    *  ueberspringt den Schritt), und das Modal sagt es unter dem Schalter. Ohne diese Dep erscheint kein Hinweis. */
   followFieldWorks?: () => boolean;
+  /** Timer fuer die Fristen der IMAP-Probe. Default: `window`. */
+  timers?: TimeoutTimers;
+}
+
+/** Die Ergebniszeilen des Verbindungstests: je Protokoll Phase und Text (Kit `status-indicator`). */
+interface ProbeLine { phase: StatusPhase; text: string }
+type Protocol = "imap" | "smtp";
+const PROTOCOLS: readonly Protocol[] = ["imap", "smtp"];
+const PROTOCOL_NAME: Record<Protocol, string> = { imap: "IMAP", smtp: "SMTP" };
+
+/** Der Text zum Ergebnis der IMAP-Probe; Codes und Ordnernamen, nie die Meldung des Servers. */
+export function imapProbeLine(r: ImapProbeResult): ProbeLine {
+  if (!r.ok) return { phase: "error", text: t("settings.account.test.fail", PROTOCOL_NAME.imap, t(`error.sync.${r.code}`)) };
+  const parts = [t("settings.account.test.imap.ok")];
+  if (r.inboxCount !== null) parts.push(t("settings.account.test.imap.count", r.inbox, r.inboxCount));
+  parts.push(r.missing.length === 0 ? t("settings.account.test.imap.found", r.found.join(", ")) : t("settings.account.test.imap.missing", r.missing.join(", ")));
+  return { phase: r.missing.length === 0 ? "ok" : "warning", text: parts.join(" ") };
 }
 
 /** Bearbeitet eine LOKALE Kopie des Kontos; committet erst bei "Save" ueber `onSave`. Das
@@ -37,6 +57,12 @@ export interface AccountModalDeps {
 export class AccountModal extends Modal {
   private readonly draft: Account;
   private readonly randomId: () => string;
+  /** Stand der Ergebniszeilen; ueberlebt ein Neuzeichnen. `null`: noch nie getestet. */
+  private probe: Record<Protocol, ProbeLine> | null = null;
+  private probeParts: Record<Protocol, StatusParts> | null = null;
+  /** Zaehlt die Laeufe: ein ueberholter Lauf (zweiter Klick, geschlossener Dialog) schreibt nichts mehr. */
+  private probeRun = 0;
+  private probeHost: HTMLElement | null = null;
 
   constructor(
     app: App,
@@ -54,6 +80,8 @@ export class AccountModal extends Modal {
   }
 
   onClose(): void {
+    this.probeRun += 1;
+    this.probeParts = null;
     this.contentEl.empty();
   }
 
@@ -112,6 +140,11 @@ export class AccountModal extends Modal {
     if (this.deps.followFieldWorks && !this.deps.followFieldWorks()) {
       new Setting(this.contentEl).setName(t("settings.threadHint")).setDesc(t("settings.account.sync.follow.fieldOff"));
     }
+
+    const probeHost = this.contentEl.createDiv({ cls: "mailstone-probe", attr: { role: "status", "aria-live": "polite" } });
+    this.probeParts = null;
+    if (this.probe) this.drawProbe(probeHost);
+    this.probeHost = probeHost;
 
     const btns = this.contentEl.createDiv({ cls: "modal-button-container" });
     new ButtonComponent(btns).setButtonText(t("form.cancel")).onClick(() => this.close());
@@ -204,31 +237,76 @@ export class AccountModal extends Modal {
     );
   }
 
+  /** Beide Protokolle gleichzeitig, jedes mit eigenem Transport; das Ergebnis steht in zwei Zeilen im Dialog statt in einer `Notice`. */
   private async testConnection(): Promise<void> {
+    const run = ++this.probeRun;
     const password = this.deps.secrets.get(this.draft.secretId);
     if (!password) {
-      new Notice(t("settings.account.test.noSecret"));
+      for (const p of PROTOCOLS) this.setLine(run, p, { phase: "error", text: t("settings.account.test.fail", PROTOCOL_NAME[p], t("settings.account.test.noSecret")) });
       return;
     }
+    for (const p of PROTOCOLS) this.setLine(run, p, { phase: "checking", text: t("settings.account.test.checking", PROTOCOL_NAME[p]) });
+    await Promise.all([
+      this.imapLine(password).then((line) => { this.setLine(run, "imap", line); }),
+      this.smtpLine(password).then((line) => { this.setLine(run, "smtp", line); }),
+    ]);
+  }
+
+  private async imapLine(password: string): Promise<ProbeLine> {
+    try {
+      return imapProbeLine(await imapProbe(this.deps.transport(), {
+        host: this.draft.imap.host, port: this.draft.imap.port, tls: this.draft.imap.tls, username: this.draft.username, password,
+        timers: this.deps.timers ?? window, timeoutMs: IMAP_PROBE_TIMEOUT_MS, folders: this.draft.folders,
+      }));
+    } catch {
+      // `imapProbe` wirft nie; bleibt die Transport-Fabrik (etwa ohne Node auf dem Telefon).
+      return imapProbeLine({ ok: false, code: "connect" });
+    }
+  }
+
+  private async smtpLine(password: string): Promise<ProbeLine> {
+    const fail = (code: string): ProbeLine => ({ phase: "error", text: t("settings.account.test.fail", PROTOCOL_NAME.smtp, t(`error.send.${code}`)) });
     // Symmetrisch zu core/send/service.ts: smtp.tls==="none" (nur ueber data.json erreichbar,
     // die UI bietet den Wert nie an) darf nur gegen Loopback verbinden — sonst gar nicht erst
     // versuchen, bevor irgendein Transport/Connect gebaut wird.
-    if (this.draft.smtp.tls === "none" && !isLoopback(this.draft.smtp.host)) {
-      new Notice(t("error.send.tls-required"));
-      return;
-    }
+    if (this.draft.smtp.tls === "none" && !isLoopback(this.draft.smtp.host)) return fail("tls-required");
     const opts: SmtpProbeOptions = {
       host: this.draft.smtp.host,
       port: this.draft.smtp.port,
       tls: this.draft.smtp.tls,
       username: this.draft.username,
       password,
+      timeoutMs: IMAP_PROBE_TIMEOUT_MS,
       // Nur fuer den lokalen Fake-SMTP-Server erreichbar (settings.account.tls Dropdown bietet
       // "none" nie an) — s. Doc-Kommentar an SmtpSendOptions.allowInsecureAuth.
       ...(this.draft.smtp.tls === "none" && isLoopback(this.draft.smtp.host) ? { allowInsecureAuth: true } : {}),
     };
-    const result = await smtpProbe(this.deps.transport(), opts);
-    if (result.ok) new Notice(t("settings.account.test.ok", result.capabilities.length));
-    else new Notice(t("settings.account.test.fail", t(`error.send.${result.code}`)));
+    try {
+      const result = await smtpProbe(this.deps.transport(), opts);
+      return result.ok ? { phase: "ok", text: t("settings.account.test.smtp.ok") } : fail(result.code);
+    } catch {
+      return fail("connect");
+    }
+  }
+
+  private setLine(run: number, protocol: Protocol, line: ProbeLine): void {
+    if (run !== this.probeRun) return;
+    this.probe ??= { imap: line, smtp: line };
+    this.probe[protocol] = line;
+    if (!this.probeHost) return;
+    if (!this.probeParts) this.drawProbe(this.probeHost);
+    else paintStatus(this.probeParts[protocol], line.phase, line.text);
+  }
+
+  private drawProbe(host: HTMLElement): void {
+    host.empty();
+    const probe = this.probe;
+    if (!probe) return;
+    const parts = {} as Record<Protocol, StatusParts>;
+    for (const p of PROTOCOLS) {
+      parts[p] = buildStatus(host, `mailstone-probe-${p}`);
+      paintStatus(parts[p], probe[p].phase, probe[p].text);
+    }
+    this.probeParts = parts;
   }
 }

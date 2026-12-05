@@ -11,6 +11,9 @@ const SOURCES = [
   ["src/vendor/kit-obsidian/hub.ts", "HUB_CSS"],
   ["src/vendor/kit-obsidian/segmented-control.ts", "SEGMENTED_CONTROL_CSS"],
   ["src/vendor/kit-obsidian/setting-body-host.ts", "SETTING_BODY_HOST_CSS"],
+  ["src/vendor/kit-obsidian/plan-card.ts", "PLAN_CARD_CSS"],
+  ["src/vendor/kit-obsidian/field-diff-modal.ts", "FIELD_DIFF_CSS"],
+  ["src/vendor/kit-obsidian/status-indicator.ts", "STATUS_INDICATOR_CSS"],
 ];
 
 export function buildStyles() {

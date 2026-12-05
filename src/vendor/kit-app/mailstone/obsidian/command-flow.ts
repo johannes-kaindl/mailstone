@@ -13,7 +13,7 @@ import type { RestorePort } from "../core/transform/restore";
 import type { ParsedMail } from "../core/mime/types";
 import { noMailText } from "./transform-text";
 import { SchemaFormModal } from "./modals/schema-form-modal";
-import { PlanPreviewModal } from "./modals/plan-preview-modal";
+import { previewMailPlan } from "./modals/plan-preview-modal";
 import { trTitle } from "./command-i18n";
 import { probeEml } from "./eml-probe";
 import { threadRefsFor } from "./thread-index";
@@ -294,7 +294,7 @@ export async function runCommand(
   const planned = await planCommand(deps, descriptor, file, (schema) => new SchemaFormModal(deps.app, trTitle(descriptor), schema).pick());
   if (planned.kind !== "planned") return planned;
 
-  const go = await new PlanPreviewModal(deps.app, planned.plan).confirm();
+  const go = await previewMailPlan(deps.app, planned.plan);
   if (!go) return { kind: "cancelled" };
 
   return { kind: "done", result: await executeCommandPlan(planned.plan, execute) };

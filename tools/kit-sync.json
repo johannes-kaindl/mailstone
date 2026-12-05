@@ -1,7 +1,7 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.127.0"
+      "ref": "6167bc96"
     },
     "code-kit": {
       "ref": "0.106.0"
@@ -42,7 +42,10 @@
         "secrets",
         "error-message",
         "placeholder",
-        "ensure-dir"
+        "ensure-dir",
+        "run-manifest",
+        "rotation",
+        "fnv1a"
       ]
     },
     {
@@ -59,7 +62,8 @@
         "describe-provider",
         "link-target",
         "vault-crews-source",
-        "filename-sanitizer-source"
+        "filename-sanitizer-source",
+        "plugin-id"
       ],
       "rewrite": [
         [
@@ -97,7 +101,13 @@
         "sidebar-view",
         "pick-note",
         "safe-file-name",
-        "cli-actions"
+        "cli-actions",
+        "plan-card",
+        "field-diff-modal",
+        "status-indicator",
+        "run-snapshot",
+        "file-snapshot",
+        "path-reservation"
       ],
       "rewrite": [
         [

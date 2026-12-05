@@ -32,7 +32,9 @@ export type NotePlan =
       kind: "skip";
       path: string;
       mailId: string;
-      reason: "unchanged" | "fences-missing" | "zone-edited" | "frontmatter-unparseable" | "missing-target" | "content-changed";
+      /** `source-changed` und `target-exists` setzt nur der `.eml`-Import, wenn sich zwischen Vorschau und Bestaetigung etwas geaendert hat
+       *  (`obsidian/import-eml.ts`): die Quelldatei, oder das Ziel einer neuen Notiz ist inzwischen belegt bzw. die Mail hat eine Notiz. */
+      reason: "unchanged" | "fences-missing" | "zone-edited" | "frontmatter-unparseable" | "missing-target" | "content-changed" | "source-changed" | "target-exists";
     }
   | { kind: "setState"; path: string; mailId: string; state: "live" | "detached"; stateField: string }
   /** Die Mail liegt jetzt in einem anderen gespiegelten Serverordner: Herkunft (`source`) und Zustand `live` werden gesetzt, die

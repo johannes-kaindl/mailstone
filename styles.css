@@ -3,11 +3,16 @@
 /* ── MAILSTONE_CSS (src/vendor/kit-app/mailstone/styles.ts) ── */
 /* mailstone — nur Theme-Variablen, keine Farben (UI-STANDARD) */
 
-.mailstone-diff-table { width: 100%; border-collapse: collapse; margin: var(--size-4-2) 0; }
-.mailstone-diff-table th,
-.mailstone-diff-table td { text-align: left; padding: var(--size-4-1) var(--size-4-2); border-bottom: 1px solid var(--background-modifier-border); vertical-align: top; }
-.mailstone-diff-table th { color: var(--text-muted); font-weight: var(--font-medium); }
 .mailstone-form-errors { color: var(--text-error); margin-top: var(--size-4-2); }
+
+/* Import-Vorschau: die Karte (Kit plan-card) scrollt, die Knöpfe bleiben darunter sichtbar. */
+.mailstone-import-body { max-height: 55vh; overflow-y: auto; margin-bottom: var(--size-4-3); }
+.mailstone-import-body .okit-plan { margin-bottom: 0; }
+
+/* Konto-Dialog: Ergebniszeilen des Verbindungstests (die Zeilen selbst: Kit status-indicator) */
+.mailstone-probe { display: flex; flex-direction: column; gap: var(--size-4-1); }
+.mailstone-probe .okit-status { align-items: flex-start; }
+.mailstone-probe .okit-status-label { overflow-wrap: anywhere; }
 
 /* Cockpit — Listen-Zeile (vertikale Grammatik, UI-STANDARD §8) */
 .mailstone-cockpit-head { display: flex; align-items: center; gap: var(--size-4-2); flex-wrap: wrap; margin-bottom: var(--size-4-3); }
@@ -216,3 +221,55 @@ button.okit-hub-more.is-hidden { display: none; }
 .setting-group .okit-setting-body:not(.setting-item) > :first-child:not(.setting-item) > .setting-item:first-child { padding-top: 0; }
 .setting-group .okit-setting-body:not(.setting-item) > :first-child:not(.setting-item) > .setting-item:first-child::before { content: none; }
 .setting-group .okit-setting-body:not(.setting-item) > :last-child:not(.setting-item) > .setting-item:last-child { padding-bottom: 0; }
+
+/* ── PLAN_CARD_CSS (src/vendor/kit-obsidian/plan-card.ts) ── */
+.okit-plan {
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  padding: var(--size-4-3);
+  margin-bottom: var(--size-4-3);
+}
+.okit-plan-heading { margin: 0 0 var(--size-4-2); font-size: var(--font-ui-medium); }
+.okit-plan-reason { color: var(--text-normal); font-size: var(--font-ui-small); margin-bottom: var(--size-4-1); }
+.okit-plan-note { color: var(--text-muted); font-size: var(--font-ui-small); margin-bottom: var(--size-4-1); }
+/* Gruppen: natives details */
+.okit-plan-group { border-top: 1px solid var(--background-modifier-border); padding: var(--size-4-1) 0; }
+.okit-plan-group:first-of-type { margin-top: var(--size-4-2); }
+.okit-plan-group.is-separate { margin-top: var(--size-4-3); border-top-style: dashed; }
+.okit-plan-summary { cursor: pointer; padding: var(--size-4-1) 0; font-size: var(--font-ui-small); }
+.okit-plan-hint { color: var(--text-muted); font-size: var(--font-ui-smaller); margin: var(--size-4-1) 0; }
+.okit-plan-bar { display: flex; gap: var(--size-4-2); margin: var(--size-4-1) 0; }
+.okit-plan-rows { display: flex; flex-direction: column; gap: var(--size-4-1); }
+.okit-plan-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-4-1) var(--size-4-2);
+  font-size: var(--font-ui-smaller);
+}
+.okit-plan-row .okit-plan-check { margin: 0; }
+.okit-plan-label { overflow-wrap: anywhere; }
+.okit-plan-row-note { flex: 1 1 100%; min-width: 0; color: var(--text-muted); }
+/* Steht die Notiz unter einem Kästchen, beginnt sie unter dem Text statt unter dem Kästchen. */
+.okit-plan-check ~ .okit-plan-row-note { margin-left: calc(var(--checkbox-size) + var(--size-4-2)); }
+.okit-plan-more { color: var(--text-faint); font-size: var(--font-ui-smaller); margin-top: var(--size-4-1); }
+
+/* ── FIELD_DIFF_CSS (src/vendor/kit-obsidian/field-diff-modal.ts) ── */
+.okit-diff-table { width: 100%; border-collapse: collapse; margin: var(--size-4-2) 0; }
+.okit-diff-table th,
+.okit-diff-table td { text-align: left; vertical-align: top; padding: var(--size-4-1) var(--size-4-2); border-bottom: 1px solid var(--background-modifier-border); overflow-wrap: anywhere; }
+.okit-diff-table th { color: var(--text-muted); font-weight: var(--font-medium); }
+.okit-diff-hint { color: var(--text-muted); }
+.okit-diff-error { color: var(--text-error); }
+
+/* ── STATUS_INDICATOR_CSS (src/vendor/kit-obsidian/status-indicator.ts) ── */
+.okit-status { display: flex; gap: var(--size-2-2); align-items: center; font-size: var(--font-ui-small); color: var(--text-muted); }
+.okit-status-icon { display: inline-flex; align-items: center; }
+.okit-status-icon svg { width: 14px; height: 14px; }
+.okit-status.is-ok .okit-status-icon { color: var(--text-success); }
+.okit-status.is-error .okit-status-icon { color: var(--text-error); }
+.okit-status.is-warning .okit-status-icon { color: var(--text-warning); }
+.okit-status.is-checking .okit-status-icon svg { animation: okit-status-spin 1.2s linear infinite; }
+@keyframes okit-status-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .okit-status.is-checking .okit-status-icon svg { animation: none; } }

@@ -5,7 +5,9 @@ import { initI18n } from "../strings";
 import { getLang, t } from "../../../code-kit/i18n";
 import { MailstoneSettingTab } from "./settings-tab";
 import { createAttachmentResolver } from "./attachment-targets";
-import { importEmlFolder } from "./import-eml";
+import { runEmlImport } from "./import-eml";
+import { runImportUndo } from "./import-runs";
+import { ImportPreviewModal } from "./modals/import-preview-modal";
 import { noticeNotifier, type Notifier } from "./notifier";
 import { safeFileName } from "../../../kit-obsidian/safe-file-name";
 import { pickFolder } from "../../../kit-obsidian/pick-note";
@@ -525,11 +527,12 @@ export class MailstoneApp {
         const picked = await pickFolder(this.plugin.app, { strings: { lang: getLang(), placeholder: t("import.prompt.folder") } });
         if (!picked) return;
         const folder = picked.path;
+        let ran = false;
         // finally: die Zone-Hashes der bereits geschriebenen Notizen muessen auch dann
         // persistiert werden, wenn der Lauf unterwegs wirft — sonst gilt beim naechsten Lauf
         // jede davon als fremd editiert (zone-edited) und wird nie wieder aktualisiert.
         try {
-          const r = await importEmlFolder(
+          const r = await runEmlImport(
             {
               app: this.plugin.app,
               profile: this.writeProfile(),
@@ -540,16 +543,37 @@ export class MailstoneApp {
               busy: this.busy,
             },
             folder,
+            // Vorschau und Rueckfrage (Spec W41 D, Entscheidung 6): geschrieben wird erst nach dem Bestaetigen, mit Sicherung davor.
+            { pluginId: this.plugin.manifest.id, confirm: async (plan) => { ran = await new ImportPreviewModal(this.plugin.app, plan, t("cmd.undoImport.name")).confirm(); return ran; } },
           );
           if (r.busy) { notify.error("error.command.busy"); return; }
+          if (r.cancelled) return;
+          if (r.snapshotError !== undefined) { notify.error("import.snapshotFailed", r.snapshotError); return; }
           notify.info("import.done", r.created, r.updated, r.skipped.length, r.errors.length);
           if (r.errors.length > 0) notify.error("import.errors", r.errors.length);
+          const stale = r.skipped.filter((p) => p.kind === "skip" && (p.reason === "source-changed" || p.reason === "target-exists" || p.reason === "content-changed" || p.reason === "missing-target")).length;
+          if (stale > 0) notify.error("import.stale", stale);
+          if (r.added.length > 0) notify.info("import.added", r.added.length);
           // Eine Mail, die der Pseudonymizer zurueckstellt, wird nicht importiert (keine halbe Notiz); der Grund der ersten steht in der Meldung.
           if (r.held.length > 0) notify.error("import.held", r.held.length, noMailText(r.held[0]!));
+          if (r.runId !== null) notify.info("import.undoHint", t("cmd.undoImport.name"));
         } finally {
-          await this.saveSettings();
+          if (ran) await this.saveSettings();
         }
       },
+    });
+    this.plugin.addCommand({
+      id: "undo-eml-import",
+      name: t("cmd.undoImport.name"),
+      callback: () => void runImportUndo({
+        app: this.plugin.app,
+        pluginId: this.plugin.manifest.id,
+        busy: this.busy,
+        hashes: { set: (k, v) => { this.zoneHashes[k] = v; }, delete: (k) => { delete this.zoneHashes[k]; } },
+        confirm: (opts) => confirmAction(this.plugin.app, opts),
+        notify,
+        save: () => this.saveSettings(),
+      }),
     });
 
     if (networkFeaturesAvailable()) {

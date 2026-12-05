@@ -2,11 +2,16 @@
 /** Styles der App Mailstone (nur eigene Regeln, die Kit-Bausteine kommen aus ihren eigenen `*_CSS`-Konstanten). Das Plugin erzeugt daraus `styles.css`. Nur Theme-Variablen (UI-STANDARD). */
 export const MAILSTONE_CSS = `/* mailstone — nur Theme-Variablen, keine Farben (UI-STANDARD) */
 
-.mailstone-diff-table { width: 100%; border-collapse: collapse; margin: var(--size-4-2) 0; }
-.mailstone-diff-table th,
-.mailstone-diff-table td { text-align: left; padding: var(--size-4-1) var(--size-4-2); border-bottom: 1px solid var(--background-modifier-border); vertical-align: top; }
-.mailstone-diff-table th { color: var(--text-muted); font-weight: var(--font-medium); }
 .mailstone-form-errors { color: var(--text-error); margin-top: var(--size-4-2); }
+
+/* Import-Vorschau: die Karte (Kit plan-card) scrollt, die Knöpfe bleiben darunter sichtbar. */
+.mailstone-import-body { max-height: 55vh; overflow-y: auto; margin-bottom: var(--size-4-3); }
+.mailstone-import-body .okit-plan { margin-bottom: 0; }
+
+/* Konto-Dialog: Ergebniszeilen des Verbindungstests (die Zeilen selbst: Kit status-indicator) */
+.mailstone-probe { display: flex; flex-direction: column; gap: var(--size-4-1); }
+.mailstone-probe .okit-status { align-items: flex-start; }
+.mailstone-probe .okit-status-label { overflow-wrap: anywhere; }
 
 /* Cockpit — Listen-Zeile (vertikale Grammatik, UI-STANDARD §8) */
 .mailstone-cockpit-head { display: flex; align-items: center; gap: var(--size-4-2); flex-wrap: wrap; margin-bottom: var(--size-4-3); }

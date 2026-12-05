@@ -23,7 +23,7 @@ describe("MailstonePlugin (Verdrahtung)", () => {
     const plugin = await loaded();
     expect((plugin as unknown as { commands: { id: string }[] }).commands.map((c) => c.id)).toEqual([
       "sync-mailbox", "check-waiting-mails", "mail-showFollowUps", "open-cockpit", "mail-rerender", "mail-relink", "mail-recomputeThreads", "mail-alignThreadFields",
-      "mail-stopFollowing", "mail-resumeFollowing", "mail-extractAttachment", "mail-replyExternal", "mail-createTask", "mail-removeEml", "import-eml-folder", "send-test-mail",
+      "mail-stopFollowing", "mail-resumeFollowing", "mail-extractAttachment", "mail-replyExternal", "mail-createTask", "mail-removeEml", "import-eml-folder", "undo-eml-import", "send-test-mail",
     ]);
     expect((plugin as unknown as { settingTabs: unknown[] }).settingTabs).toHaveLength(1);
     const seam = plugin as unknown as { api: { apiVersion: number }; settings: { accounts: unknown[] }; saveSettings: unknown; runState: unknown; busy: unknown; syncService: unknown };
