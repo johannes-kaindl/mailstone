@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.117.0, src/obsidian/open-note.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.125.0, src/obsidian/open-note.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** open-note — eine Notiz im Arbeitsbereich zeigen: Datei, Pfad oder Linktext, ein Aufruf (Welle 38, Divergenz-Lauf).
  *
  *  Vertrag: `openNote(app, target, opts?) → Promise<OpenNoteResult>`.
@@ -12,7 +12,7 @@
  *
  *  Herkunft: koda-agent `src/obsidian/view.ts:334` (Modifikator aus dem Ereignis, bestes Exemplar), neurovim-obsidian `src/main.ts:330` (vorhandenes Blatt aufdecken statt verdoppeln), lingotuner `src/main.ts:171` und audio-interface `src/main.ts:345` (neuer Tab), vault-rag `src/main.ts:288` und weitere elf Stellen mit `getLeaf(false).openFile`, finance-ledger `src/views/LedgerPanel.ts:295` und weitere mit `openLinkText(pfad, "", false)`, local-image-generator `src/main.ts:1289` (Öffnen ist Komfort, ein Fehler darf das Ergebnis nicht entwerten). */
 import { Keymap, TFile, type App, type OpenViewState, type PaneType, type UserEvent, type WorkspaceLeaf } from "obsidian";
-import { errorMessage } from "../kit/error-message";
+import { errorMessage } from "../code-kit/error-message";
 import { resolveLinkTarget } from "./resolve-link";
 
 /** Wohin eine Notiz geht: das aktive Blatt (`"current"`) oder ein neues Blatt der gegebenen Art. */

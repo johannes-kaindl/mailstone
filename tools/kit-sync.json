@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.117.0"
+      "ref": "ff818e4"
     },
     "code-kit": {
-      "ref": "0.97.0"
+      "ref": "0.105.0"
     }
   },
   "targets": [
@@ -33,12 +33,16 @@
         "bytes-equal",
         "frontmatter-field",
         "settings_schema",
-        {"name": "is-record", "ref": "0.103.0"},
-        {"name": "cli-contract", "ref": "0.103.0"},
+        "is-record",
+        "cli-contract",
         "num",
         "data-url",
         "typed-emitter",
-        "filename-policy"
+        "filename-policy",
+        "secrets",
+        "error-message",
+        "placeholder",
+        "ensure-dir"
       ]
     },
     {
@@ -69,28 +73,6 @@
       ]
     },
     {
-      "dir": "src/vendor/kit",
-      "source": "code-kit",
-      "from": "src/ts/pure",
-      "modules": [
-        "secrets",
-        "error-message",
-        "placeholder",
-        "ensure-dir"
-      ],
-      "vendorJson": "src/vendor/code-kit"
-    },
-    {
-      "dir": "tests/vendor/kit",
-      "source": "obsidian-kit",
-      "from": "src/testing",
-      "modules": [
-        "kit-css",
-        {"name": "obsidian-mock", "ref": "0.121.0"},
-        "window-timers"
-      ]
-    },
-    {
       "dir": "src/vendor/kit-obsidian",
       "source": "obsidian-kit",
       "from": "src/obsidian",
@@ -112,27 +94,10 @@
         "resolve-link",
         "open-note",
         "plugin-settings",
-        "sidebar-view"
-      ],
-      "rewrite": [
-        [
-          "../vendor/code-kit/pure/",
-          "../kit/"
-        ],
-        [
-          "../pure/",
-          "../kit/"
-        ]
-      ]
-    },
-    {
-      "dir": "src/vendor/kit-obsidian",
-      "source": "obsidian-kit",
-      "from": "src/obsidian",
-      "modules": [
+        "sidebar-view",
         "pick-note",
         "safe-file-name",
-        {"name": "cli-actions", "ref": "0.121.0"}
+        "cli-actions"
       ],
       "rewrite": [
         [
@@ -146,17 +111,438 @@
       ]
     },
     {
-      "dir": "tests/vendor/kit",
+      "dir": "src/vendor/kit-app/mailstone",
       "source": "obsidian-kit",
-      "from": "tests",
+      "from": "src/apps/mailstone",
       "modules": [
-        "pseudonymizer-source.types.test.ts"
+        "index",
+        "strings",
+        "styles"
       ],
       "rewrite": [
         [
-          "../src/pure/",
-          "../../../src/vendor/kit/"
+          "../../vendor/code-kit/pure/",
+          "../../code-kit/"
+        ],
+        [
+          "../../pure/",
+          "../../kit/"
+        ],
+        [
+          "../../obsidian/",
+          "../../kit-obsidian/"
         ]
+      ],
+      "vendorJson": "src/vendor/kit-app"
+    },
+    {
+      "dir": "src/vendor/kit-app/mailstone/core",
+      "source": "obsidian-kit",
+      "fromDir": "src/apps/mailstone/core",
+      "rewrite": [
+        [
+          "../../../vendor/code-kit/pure/",
+          "../../../code-kit/"
+        ],
+        [
+          "../../../pure/",
+          "../../../kit/"
+        ],
+        [
+          "../../../obsidian/",
+          "../../../kit-obsidian/"
+        ]
+      ],
+      "vendorJson": false
+    },
+    {
+      "dir": "src/vendor/kit-app/mailstone/core/api",
+      "source": "obsidian-kit",
+      "fromDir": "src/apps/mailstone/core/api",
+      "rewrite": [
+        [
+          "../../../../vendor/code-kit/pure/",
+          "../../../../code-kit/"
+        ],
+        [
+          "../../../../pure/",
+          "../../../../kit/"
+        ],
+        [
+          "../../../../obsidian/",
+          "../../../../kit-obsidian/"
+        ]
+      ],
+      "vendorJson": false
+    },
+    {
+      "dir": "src/vendor/kit-app/mailstone/core/commands",
+      "source": "obsidian-kit",
+      "fromDir": "src/apps/mailstone/core/commands",
+      "rewrite": [
+        [
+          "../../../../vendor/code-kit/pure/",
+          "../../../../code-kit/"
+        ],
+        [
+          "../../../../pure/",
+          "../../../../kit/"
+        ],
+        [
+          "../../../../obsidian/",
+          "../../../../kit-obsidian/"
+        ]
+      ],
+      "vendorJson": false
+    },
+    {
+      "dir": "src/vendor/kit-app/mailstone/core/imap",
+      "source": "obsidian-kit",
+      "fromDir": "src/apps/mailstone/core/imap",
+      "rewrite": [
+        [
+          "../../../../vendor/code-kit/pure/",
+          "../../../../code-kit/"
+        ],
+        [
+          "../../../../pure/",
+          "../../../../kit/"
+        ],
+        [
+          "../../../../obsidian/",
+          "../../../../kit-obsidian/"
+        ]
+      ],
+      "vendorJson": false
+    },
+    {
+      "dir": "src/vendor/kit-app/mailstone/core/inbox",
+      "source": "obsidian-kit",
+      "fromDir": "src/apps/mailstone/core/inbox",
+      "rewrite": [
+        [
+          "../../../../vendor/code-kit/pure/",
+          "../../../../code-kit/"
+        ],
+        [
+          "../../../../pure/",
+          "../../../../kit/"
+        ],
+        [
+          "../../../../obsidian/",
+          "../../../../kit-obsidian/"
+        ]
+      ],
+      "vendorJson": false
+    },
+    {
+      "dir": "src/vendor/kit-app/mailstone/core/merge",
+      "source": "obsidian-kit",
+      "fromDir": "src/apps/mailstone/core/merge",
+      "rewrite": [
+        [
+          "../../../../vendor/code-kit/pure/",
+          "../../../../code-kit/"
+        ],
+        [
+          "../../../../pure/",
+          "../../../../kit/"
+        ],
+        [
+          "../../../../obsidian/",
+          "../../../../kit-obsidian/"
+        ]
+      ],
+      "vendorJson": false
+    },
+    {
+      "dir": "src/vendor/kit-app/mailstone/core/mime",
+      "source": "obsidian-kit",
+      "fromDir": "src/apps/mailstone/core/mime",
+      "rewrite": [
+        [
+          "../../../../vendor/code-kit/pure/",
+          "../../../../code-kit/"
+        ],
+        [
+          "../../../../pure/",
+          "../../../../kit/"
+        ],
+        [
+          "../../../../obsidian/",
+          "../../../../kit-obsidian/"
+        ]
+      ],
+      "vendorJson": false
+    },
+    {
+      "dir": "src/vendor/kit-app/mailstone/core/mirror",
+      "source": "obsidian-kit",
+      "fromDir": "src/apps/mailstone/core/mirror",
+      "rewrite": [
+        [
+          "../../../../vendor/code-kit/pure/",
+          "../../../../code-kit/"
+        ],
+        [
+          "../../../../pure/",
+          "../../../../kit/"
+        ],
+        [
+          "../../../../obsidian/",
+          "../../../../kit-obsidian/"
+        ]
+      ],
+      "vendorJson": false
+    },
+    {
+      "dir": "src/vendor/kit-app/mailstone/core/net",
+      "source": "obsidian-kit",
+      "fromDir": "src/apps/mailstone/core/net",
+      "rewrite": [
+        [
+          "../../../../vendor/code-kit/pure/",
+          "../../../../code-kit/"
+        ],
+        [
+          "../../../../pure/",
+          "../../../../kit/"
+        ],
+        [
+          "../../../../obsidian/",
+          "../../../../kit-obsidian/"
+        ]
+      ],
+      "vendorJson": false
+    },
+    {
+      "dir": "src/vendor/kit-app/mailstone/core/originals",
+      "source": "obsidian-kit",
+      "fromDir": "src/apps/mailstone/core/originals",
+      "rewrite": [
+        [
+          "../../../../vendor/code-kit/pure/",
+          "../../../../code-kit/"
+        ],
+        [
+          "../../../../pure/",
+          "../../../../kit/"
+        ],
+        [
+          "../../../../obsidian/",
+          "../../../../kit-obsidian/"
+        ]
+      ],
+      "vendorJson": false
+    },
+    {
+      "dir": "src/vendor/kit-app/mailstone/core/render",
+      "source": "obsidian-kit",
+      "fromDir": "src/apps/mailstone/core/render",
+      "rewrite": [
+        [
+          "../../../../vendor/code-kit/pure/",
+          "../../../../code-kit/"
+        ],
+        [
+          "../../../../pure/",
+          "../../../../kit/"
+        ],
+        [
+          "../../../../obsidian/",
+          "../../../../kit-obsidian/"
+        ]
+      ],
+      "vendorJson": false
+    },
+    {
+      "dir": "src/vendor/kit-app/mailstone/core/send",
+      "source": "obsidian-kit",
+      "fromDir": "src/apps/mailstone/core/send",
+      "rewrite": [
+        [
+          "../../../../vendor/code-kit/pure/",
+          "../../../../code-kit/"
+        ],
+        [
+          "../../../../pure/",
+          "../../../../kit/"
+        ],
+        [
+          "../../../../obsidian/",
+          "../../../../kit-obsidian/"
+        ]
+      ],
+      "vendorJson": false
+    },
+    {
+      "dir": "src/vendor/kit-app/mailstone/core/smtp",
+      "source": "obsidian-kit",
+      "fromDir": "src/apps/mailstone/core/smtp",
+      "rewrite": [
+        [
+          "../../../../vendor/code-kit/pure/",
+          "../../../../code-kit/"
+        ],
+        [
+          "../../../../pure/",
+          "../../../../kit/"
+        ],
+        [
+          "../../../../obsidian/",
+          "../../../../kit-obsidian/"
+        ]
+      ],
+      "vendorJson": false
+    },
+    {
+      "dir": "src/vendor/kit-app/mailstone/core/sync",
+      "source": "obsidian-kit",
+      "fromDir": "src/apps/mailstone/core/sync",
+      "rewrite": [
+        [
+          "../../../../vendor/code-kit/pure/",
+          "../../../../code-kit/"
+        ],
+        [
+          "../../../../pure/",
+          "../../../../kit/"
+        ],
+        [
+          "../../../../obsidian/",
+          "../../../../kit-obsidian/"
+        ]
+      ],
+      "vendorJson": false
+    },
+    {
+      "dir": "src/vendor/kit-app/mailstone/core/thread",
+      "source": "obsidian-kit",
+      "fromDir": "src/apps/mailstone/core/thread",
+      "rewrite": [
+        [
+          "../../../../vendor/code-kit/pure/",
+          "../../../../code-kit/"
+        ],
+        [
+          "../../../../pure/",
+          "../../../../kit/"
+        ],
+        [
+          "../../../../obsidian/",
+          "../../../../kit-obsidian/"
+        ]
+      ],
+      "vendorJson": false
+    },
+    {
+      "dir": "src/vendor/kit-app/mailstone/core/transform",
+      "source": "obsidian-kit",
+      "fromDir": "src/apps/mailstone/core/transform",
+      "rewrite": [
+        [
+          "../../../../vendor/code-kit/pure/",
+          "../../../../code-kit/"
+        ],
+        [
+          "../../../../pure/",
+          "../../../../kit/"
+        ],
+        [
+          "../../../../obsidian/",
+          "../../../../kit-obsidian/"
+        ]
+      ],
+      "vendorJson": false
+    },
+    {
+      "dir": "src/vendor/kit-app/mailstone/core/view",
+      "source": "obsidian-kit",
+      "fromDir": "src/apps/mailstone/core/view",
+      "rewrite": [
+        [
+          "../../../../vendor/code-kit/pure/",
+          "../../../../code-kit/"
+        ],
+        [
+          "../../../../pure/",
+          "../../../../kit/"
+        ],
+        [
+          "../../../../obsidian/",
+          "../../../../kit-obsidian/"
+        ]
+      ],
+      "vendorJson": false
+    },
+    {
+      "dir": "src/vendor/kit-app/mailstone/obsidian",
+      "source": "obsidian-kit",
+      "fromDir": "src/apps/mailstone/obsidian",
+      "rewrite": [
+        [
+          "../../../vendor/code-kit/pure/",
+          "../../../code-kit/"
+        ],
+        [
+          "../../../pure/",
+          "../../../kit/"
+        ],
+        [
+          "../../../obsidian/",
+          "../../../kit-obsidian/"
+        ]
+      ],
+      "vendorJson": false
+    },
+    {
+      "dir": "src/vendor/kit-app/mailstone/obsidian/modals",
+      "source": "obsidian-kit",
+      "fromDir": "src/apps/mailstone/obsidian/modals",
+      "rewrite": [
+        [
+          "../../../../vendor/code-kit/pure/",
+          "../../../../code-kit/"
+        ],
+        [
+          "../../../../pure/",
+          "../../../../kit/"
+        ],
+        [
+          "../../../../obsidian/",
+          "../../../../kit-obsidian/"
+        ]
+      ],
+      "vendorJson": false
+    },
+    {
+      "dir": "src/vendor/kit-app/mailstone/obsidian/views",
+      "source": "obsidian-kit",
+      "fromDir": "src/apps/mailstone/obsidian/views",
+      "rewrite": [
+        [
+          "../../../../vendor/code-kit/pure/",
+          "../../../../code-kit/"
+        ],
+        [
+          "../../../../pure/",
+          "../../../../kit/"
+        ],
+        [
+          "../../../../obsidian/",
+          "../../../../kit-obsidian/"
+        ]
+      ],
+      "vendorJson": false
+    },
+    {
+      "dir": "tests/vendor/kit",
+      "source": "obsidian-kit",
+      "from": "src/testing",
+      "modules": [
+        "kit-css",
+        "obsidian-mock",
+        "window-timers"
       ]
     },
     {

@@ -1,7 +1,7 @@
-// vendored from obsidian-kit@0.117.0, src/obsidian/vault-folder.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.125.0, src/obsidian/vault-folder.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { normalizePath, type App } from "obsidian";
-import { ensureDir, type DirStore } from "../kit/ensure-dir";
-import { errorMessage } from "../kit/error-message";
+import { ensureDir, type DirStore } from "../code-kit/ensure-dir";
+import { errorMessage } from "../code-kit/error-message";
 
 /** Einen Ordner im Vault samt Eltern anlegen, so dass der Vault ihn sofort kennt (Welle 39, K15). Aufsatz auf code-kit `ensureDir`, nicht daneben:
  *  Reihenfolge der Eltern, Wettlauf (Wirkung statt Fehlertext) und leere Abschnitte regelt `ensureDir`; dieses Modul gibt ihm die Vault-Ebene und

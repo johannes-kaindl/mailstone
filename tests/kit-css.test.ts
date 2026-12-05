@@ -5,9 +5,9 @@ import { findVendoredCss, missingKitCss } from "./vendor/kit/kit-css";
 // Kit-Vertrag: vendort wird das Verhalten, die Darstellung (`*_CSS`) ist eine Kopie in styles.css.
 // Vorlage: koda-agent/tests/kit_css.test.ts, obsidian-transmute/tests/kit-css.test.ts.
 describe("Kit-CSS in styles.css", () => {
-  const vendorDir = "src/vendor/kit-obsidian";
+  const vendorDir = "src/vendor";
   it("der Waechter findet gevendorte Konstanten (sonst bewacht er nichts)", () => {
-    expect(findVendoredCss(vendorDir).map((c) => c.name).sort()).toEqual(["HUB_CSS", "SEGMENTED_CONTROL_CSS", "SETTING_BODY_HOST_CSS"]);
+    expect(findVendoredCss(vendorDir).map((c) => c.name).sort()).toEqual(["HUB_CSS", "MAILSTONE_CSS", "SEGMENTED_CONTROL_CSS", "SETTING_BODY_HOST_CSS"]);
   });
   it("jede steht wortgleich in styles.css", () => {
     expect(missingKitCss(vendorDir, readFileSync("styles.css", "utf8"))).toEqual([]);

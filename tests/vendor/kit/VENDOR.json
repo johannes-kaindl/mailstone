@@ -1,7 +1,7 @@
 {
   "source": "obsidian-kit",
-  "version": "0.117.0",
-  "sha": "23393a7",
-  "vendored": "kit-css.ts, obsidian-mock.ts (obsidian-kit@0.121.0, d8a20a1), window-timers.ts, pseudonymizer-source.types.test.ts",
+  "version": "0.125.0",
+  "sha": "ff818e4",
+  "vendored": "kit-css.ts, obsidian-mock.ts, window-timers.ts",
   "license": "AGPL-3.0-or-later"
 }
