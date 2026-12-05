@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.127.1, src/apps/mailstone/core/view/follow-vm.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.129.0, src/apps/mailstone/core/view/follow-vm.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Anzeige-Modell der Folge-Mails (A1): nach Vorgang gruppiert. Rein; den Link auf die Wurzel-Notiz
 // loest die Obsidian-Schicht aus der Mail-ID der Wurzel auf.
 import type { FollowItem } from "../thread/follow-run";

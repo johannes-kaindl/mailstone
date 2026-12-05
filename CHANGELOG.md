@@ -15,7 +15,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - *Test SMTP connection* is now *Test connection*; the SMTP check gives up after 15 seconds.
 
 - The plugin’s code now lives in the shared library obsidian-kit (app `mailstone`) and is vendored from there. Nothing changes in how the plugin behaves.
-- Kit pins move to obsidian-kit 0.127.0 and code-kit 0.106.0.
+- Kit pins move to obsidian-kit 0.129.0 and code-kit 0.107.0.
 
 ## [0.18.0] — 2026-12-05
 

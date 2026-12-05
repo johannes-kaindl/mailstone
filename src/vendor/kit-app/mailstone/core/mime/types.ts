@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.127.1, src/apps/mailstone/core/mime/types.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.129.0, src/apps/mailstone/core/mime/types.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 export interface MailAddress {
   name: string;
   address: string;

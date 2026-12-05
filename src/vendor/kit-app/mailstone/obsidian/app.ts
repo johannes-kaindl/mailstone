@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.127.1, src/apps/mailstone/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.129.0, src/apps/mailstone/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { Notice, Platform, Plugin, SuggestModal, TFile, getLanguage, type App } from "obsidian";
 import { loadSettings, onCreateInvalidValues, ownAddressesOf, rawOnCreate, type Account, type MailstoneSettings } from "../core/settings";
 import { initI18n } from "../strings";

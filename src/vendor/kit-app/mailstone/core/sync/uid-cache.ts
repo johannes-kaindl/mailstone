@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.127.1, src/apps/mailstone/core/sync/uid-cache.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.129.0, src/apps/mailstone/core/sync/uid-cache.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // UID -> Message-ID pro <Konto>|<Ordner>, damit nicht jeder Sync-Lauf alle Header holt.
 // Der Cache ist Beschleunigung, nie Wahrheit: bei UIDVALIDITY-Wechsel wird er verworfen und
 // der Lauf faellt auf den vollen Header-Abgleich zurueck.

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.127.1, src/apps/mailstone/obsidian/import-runs.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.129.0, src/apps/mailstone/obsidian/import-runs.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Der Rueckholweg des `.eml`-Imports: je Lauf ein Schnappschuss (Kit `run-snapshot`) unter dem Plugin-Ordner, und der Befehl, der den juengsten
 // Import zuruecknimmt. Angelegtes geht in den Papierkorb (wie in den Vault-Einstellungen), Aktualisiertes bekommt seinen Inhalt von vorher, die
 // Zonen-Pruefsumme dazu. Eine Datei, die seit dem Import geaendert wurde, bleibt unberuehrt und wird genannt. Eine Mail wird als Gruppe

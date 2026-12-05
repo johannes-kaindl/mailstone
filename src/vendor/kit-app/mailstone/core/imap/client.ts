@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.127.1, src/apps/mailstone/core/imap/client.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.129.0, src/apps/mailstone/core/imap/client.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // IMAP-Client als Zustandsautomat ueber SocketTransport (RFC 3501, Subset): CAPABILITY ->
 // AUTHENTICATE PLAIN (nur mit SASL-IR, sonst LOGIN) -> EXAMINE -> UID SEARCH -> UID FETCH -> LOGOUT.
 // Nur lesend: EXAMINE statt SELECT, BODY.PEEK statt BODY — ein Sync-Lauf darf \Seen nie setzen.

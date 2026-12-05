@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "8532309e"
+      "ref": "0.129.0"
     },
     "code-kit": {
-      "ref": "0.106.0"
+      "ref": "0.107.0"
     }
   },
   "targets": [
@@ -64,7 +64,9 @@
         "vault-crews-source",
         "filename-sanitizer-source",
         "plugin-id",
-        "vault-write-guard"
+        "vault-write-guard",
+        "block-writer",
+        "note-edit"
       ],
       "rewrite": [
         [
@@ -108,7 +110,8 @@
         "status-indicator",
         "run-snapshot",
         "file-snapshot",
-        "path-reservation"
+        "path-reservation",
+        "write-ports"
       ],
       "rewrite": [
         [

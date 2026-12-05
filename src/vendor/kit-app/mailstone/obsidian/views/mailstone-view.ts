@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.127.1, src/apps/mailstone/obsidian/views/mailstone-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.129.0, src/apps/mailstone/obsidian/views/mailstone-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { ItemView, Platform, type App, type WorkspaceLeaf } from "obsidian";
 import { t } from "../../../../code-kit/i18n";
 import { buildHubInto, type HubController } from "../../../../kit-obsidian/hub";

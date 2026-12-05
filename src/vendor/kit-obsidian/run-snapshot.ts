@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.127.1, src/obsidian/run-snapshot.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.129.0, src/obsidian/run-snapshot.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Herkunft: obsidian-transmute `src/obsidian/snapshot-io.ts:21` (`writeSnapshot`, `finalizeSnapshot`, `restoreSnapshot`, `rotateSnapshots`; bestes Exemplar), settings-assistant
 // `src/obsidian/snapshots.ts:34` (`beginSnapshot` mit `existed`, `pruneSnapshots` mit `protect`, `freeDirName`), vault-crews `src/obsidian/snapshot-store.ts:19` (`capture` je Schreibvorgang,
 // `captureMove`, `finalize`, GFS mit `keepNewest`). Divergenz-Lauf 2026-11-25, Task „Schnappschuss je Lauf mit Manifest und Rückholen“, gebaut Welle 39 (kw39c). Der reine Teil (Format,
@@ -81,7 +81,7 @@ import {
   type LegacyRunFormat, type RunManifest, type RunRestoreStep, RUN_MANIFEST_VERSION, finishRunManifest, isRestorable, isSafeRunPath, parseRunManifest,
   planRunRestore, readLegacyRunManifest, recordRunMove, serializeRunManifest,
 } from "../code-kit/run-manifest";
-import { RUN_TREE } from "./file-snapshot";
+import { RUN_TREE, strictText } from "./file-snapshot";
 import { reservePath } from "./path-reservation";
 
 /** Wie die Dateien eines Laufs gelesen und geschrieben werden. `read` liefert `null`, wenn es die Datei nicht gibt. */
@@ -131,6 +131,8 @@ export interface RunHandle {
    */
   finish(left?: ReadonlyMap<string, string | null>): Promise<{ dropped: string[]; pruneError?: string }>;
   manifest(): RunManifest;
+  /** Je Dateipfad, was dieser Lauf vor der ersten Änderung gesehen hat (`null`: dort war keine Datei). Für `restoreRun({ secured })`: nur über genau diesem Stand wird geschrieben. */
+  secured(): ReadonlyMap<string, string | null>;
 }
 
 export interface RestoreRunResult {
@@ -178,6 +180,12 @@ async function exists(adapter: DataAdapter, path: string): Promise<boolean> {
   try { return await adapter.exists(path); } catch { return false; }
 }
 
+/** Wirft, wenn unter `path` eine Datei liegt, deren Bytes kein UTF-8 sind. Gelesen wird die Platte, nicht `io`: ein Text-Leseweg liefert schon Ersatzzeichen, und die zurückzuschreiben zerstörte die Datei. Ein Lesefehler wirft ebenfalls. */
+async function requireText(adapter: DataAdapter, path: string, name: string = path): Promise<void> {
+  if (!(await adapter.exists(path))) return;
+  if (strictText(await adapter.readBinary(path)) === null) throw new Error(`${name} is not a text file; it cannot be saved or restored as text`);
+}
+
 /** Die Vorgabe für `io`: Vault-API für Dateien im Index, Adapter für alles andere (etwa unter `configDir`). */
 export function vaultRunIo(app: App): RunSnapshotIo {
   const adapter = app.vault.adapter;
@@ -202,8 +210,9 @@ export function vaultRunIo(app: App): RunSnapshotIo {
     },
     async remove(path) {
       const f = fileAt(path);
-      if (f) await app.fileManager.trashFile(f);
-      else if (await exists(adapter, path)) await adapter.remove(path);
+      if (f) { await app.fileManager.trashFile(f); return; }
+      // Nicht im Index (unter `configDir`, oder auf einer Platte ohne Groß/klein anders geschrieben): auch dann in den Papierkorb, nie endgültig.
+      if ((await exists(adapter, path)) && !(await adapter.trashSystem(path))) await adapter.trashLocal(path);
     },
     async rename(from, to) {
       if (parentOf(to) !== "") await ensureDir(adapter, parentOf(to));
@@ -214,10 +223,18 @@ export function vaultRunIo(app: App): RunSnapshotIo {
   };
 }
 
+const pathsOf = (e: { path: string; movedFrom?: string }): string[] => (e.movedFrom === undefined ? [e.path] : [e.path, e.movedFrom]);
+
+/** Der Text eines Vorabstands; `null`, wenn er fehlt, nicht lesbar oder kein UTF-8 ist. */
+function readPreImage(adapter: DataAdapter, file: string): Promise<string | null> {
+  return requireText(adapter, file).then(() => adapter.read(file)).catch(() => null);
+}
+
 /** Startet einen Lauf: legt den Ordner an (zwei gleichzeitige Aufrufe bekommen verschiedene) und schreibt das leere Manifest. */
 export async function startRunSnapshot(
   app: App,
-  o: RunSnapshotOptions & { origin: string; meta?: Record<string, unknown>; now?: Date },
+  /* `thin: false`: `finish` dünnt nicht aus (Sicherungslauf vor einem Zurückholen: sonst fiele der Lauf, der gerade geholt wurde). */
+  o: RunSnapshotOptions & { origin: string; meta?: Record<string, unknown>; now?: Date; thin?: boolean },
 ): Promise<RunHandle> {
   checkOptions(o);
   const adapter = app.vault.adapter;
@@ -289,15 +306,19 @@ export async function startRunSnapshot(
     }
   };
 
+  const seen = new Map<string, string | null>();
+  const note = (path: string, text: string | null): void => { if (!seen.has(path)) seen.set(path, text); };
   const save = async (path: string): Promise<string | null> => {
     if (!isSafeRunPath(path)) throw new Error(`not a safe path: ${JSON.stringify(path)}`);
+    await requireText(adapter, path);
     const text = await io.read(path);
-    if (text === null) return null;
+    if (text === null) { note(path, null); return null; }
     const saved = `files/${path}`;
     const target = `${dir}/${saved}`;
     await ensureDir(adapter, target.slice(0, target.lastIndexOf("/")));
     await adapter.write(target, text);
     hashes.set(saved, sha256HexUtf8(text));
+    note(path, text);
     return saved;
   };
 
@@ -323,6 +344,7 @@ export async function startRunSnapshot(
   return {
     id,
     manifest: () => manifest,
+    secured: () => seen,
     capture: (paths) => serial(async () => {
       const fresh = [...new Set(paths)].filter((p) => !known(p));
       if (fresh.length === 0) return;
@@ -340,10 +362,12 @@ export async function startRunSnapshot(
       if (known(to)) throw new Error(`a run entry already sits at ${JSON.stringify(to)}; moving onto it is not recorded`);
       const saved = known(from) ? null : await save(from);
       await persist(recordRunMove(manifest, from, to, saved));
+      note(to, null);
     })),
     finish: (left) => serial(async () => {
       if (removed) return { dropped: [] };
       await persist(finishRunManifest(manifest, left === undefined ? await diskState() : await leftState(left)));
+      if (o.thin === false) return { dropped: [] };
       try {
         return { dropped: await pruneRuns(app, { ...o, protect: [id], now: new Date(Math.max(time, Date.now())) }) };
       } catch (error) {
@@ -422,15 +446,46 @@ async function manifestToRestore(app: App, o: RunSnapshotOptions & { id: string;
 }
 
 /**
+ * Welche Orte `restoreRun` für diesen Lauf beschreiben darf: `allowPath` des Aufrufers, sonst bei einem Lauf dieser Sitzung alle, sonst sichtbarer Vault-Inhalt; `file:` am Anfang nie.
+ * Ein Dialog sperrt mit derselben Funktion dieselben Zeilen.
+ */
+export function restorePathRule(app: App, o: { pluginId: string; id: string; allowPath?: (path: string) => boolean }): (path: string) => boolean {
+  const own = writtenRuns(app).has(`${pluginDir(app, o.pluginId)}/${o.id}`);
+  const rule = o.allowPath ?? ((path: string): boolean => own || isVaultContentPath(path, app.vault.configDir));
+  return (path) => !path.startsWith("file:") && rule(path);
+}
+
+/**
+ * Liest Manifest und Vorabstände eines Laufs EINMAL: der Stand, den ein Aufrufer prüft, zeigt und mit `checked` an `restoreRun` zurückgibt.
+ * `allow`: Vorabstände nur für Einträge, deren Pfade (`path` und `movedFrom`) es alle zulässt. Ein fehlender oder nicht textlicher Vorabstand bleibt weg (`missing`).
+ */
+export async function readCheckedRun(app: App, o: RunSnapshotOptions & { id: string; allow?: (path: string) => boolean }): Promise<CheckedRun> {
+  const manifest = await manifestToRestore(app, o);
+  const saved = new Map<string, string>();
+  for (const e of manifest.entries) {
+    if (e.saved === null || saved.has(e.saved) || (o.allow !== undefined && !pathsOf(e).every(o.allow))) continue;
+    const text = await readPreImage(app.vault.adapter, `${pluginDir(app, o.pluginId)}/${o.id}/${e.saved}`);
+    if (text !== null) saved.set(e.saved, text);
+  }
+  return { manifest, saved };
+}
+
+/**
  * Holt einen Lauf zurück (`id` aus `listRuns`). `only`: nur diese Pfade (`entry.path`). `force`: Pfade, die auch als `changed`, `unverified` oder `gone` zurückgeholt werden dürfen.
  * `stopOnError`: nach dem ersten Fehler läuft keine Aktion mehr (`skipped`).
  * `allowPath`: welche Orte beschrieben werden dürfen; ohne Angabe bei einem Lauf, den diese Sitzung nicht geschrieben hat, nur sichtbarer Vault-Inhalt (`isVaultContentPath`).
  * Ein gewählter Eintrag mit gesperrtem Ort wird weder gelesen noch geschrieben und steht in `failed` (nicht in `steps`); er hält die übrigen nicht auf, auch nicht mit `stopOnError`.
- * `checked`: der Stand, den der Aufrufer geprüft hat (siehe `CheckedRun`). Weicht ein Lauf dieser Sitzung von dem ab, was geschrieben wurde: Wurf, nichts wird geschrieben.
+ * `checked`: der Stand, den der Aufrufer geprüft hat (`readCheckedRun`). Weicht ein Lauf dieser Sitzung von dem ab, was geschrieben wurde: Wurf, nichts wird geschrieben.
+ * `secured` ist, was ein Sicherungslauf davor je Pfad gesehen hat (`RunHandle.secured()`): Geschrieben wird nur über genau diesem Stand, eine Änderung dazwischen steht in `failed`.
+ *
+ * **Nur Text.** Eine Datei, deren Bytes kein UTF-8 sind, wird weder überschrieben, gelöscht noch verschoben (`failed`); ebenso ein Vorabstand, der kein UTF-8 ist.
  */
 export async function restoreRun(
   app: App,
-  o: RunSnapshotOptions & { id: string; only?: Iterable<string>; force?: Iterable<string>; dryRun?: boolean; stopOnError?: boolean; allowPath?: (path: string) => boolean; checked?: CheckedRun },
+  o: RunSnapshotOptions & {
+    id: string; only?: Iterable<string>; force?: Iterable<string>; dryRun?: boolean; stopOnError?: boolean;
+    allowPath?: (path: string) => boolean; checked?: CheckedRun; secured?: ReadonlyMap<string, string | null>;
+  },
 ): Promise<RestoreRunResult> {
   let manifest = await manifestToRestore(app, o);
   const io = o.io ?? vaultRunIo(app);
@@ -440,32 +495,34 @@ export async function restoreRun(
   if (own) assertAsWritten(own, manifest, o.checked === undefined, o.id);
   if (o.only !== undefined) {
     const only = new Set(o.only);
-    const unknown = [...only].filter((p) => !manifest.entries.some((e) => e.path === p));
+    const have = new Set(manifest.entries.map((e) => e.path));
+    const unknown = [...only].filter((p) => !have.has(p));
     if (unknown.length > 0) throw new Error(`not in run ${o.id}: ${unknown.map((p) => JSON.stringify(p)).join(", ")}`);
     manifest = { ...manifest, entries: manifest.entries.filter((e) => only.has(e.path)) };
   }
-  const allow = o.allowPath ?? ((path: string): boolean => own !== undefined || isVaultContentPath(path, app.vault.configDir));
+  const allow = restorePathRule(app, o);
   const locked: RestoreRunResult["failed"] = [];
   manifest = {
     ...manifest,
     entries: manifest.entries.filter((e) => {
-      const bad = [e.path, e.movedFrom].find((p) => p !== undefined && (p.startsWith("file:") || !allow(p)));
+      const bad = pathsOf(e).find((p) => !allow(p));
       if (bad !== undefined) locked.push({ path: e.path, message: `not allowed to restore ${JSON.stringify(bad)} (run ${JSON.stringify(o.id)})` });
       return bad === undefined;
     }),
   };
-  const current: Record<string, string | null> = {};
-  const saved: Record<string, string> = {};
+  // `Map`, nie ein Objekt: eine Datei oder ein Verweis namens `constructor` oder `__proto__` ist ein Name wie jeder andere.
+  const current = new Map<string, string | null>();
+  const saved = new Map<string, string>();
   for (const e of manifest.entries) {
-    for (const p of [e.path, e.movedFrom]) if (p !== undefined && !(p in current)) current[p] = await io.read(p);
-    if (e.saved !== null && !(e.saved in saved)) {
-      const text = o.checked ? o.checked.saved.get(e.saved) ?? null : await adapter.read(`${dir}/${e.saved}`).catch(() => null);
+    for (const p of pathsOf(e)) if (!current.has(p)) current.set(p, await io.read(p));
+    if (e.saved !== null && !saved.has(e.saved)) {
+      const text = o.checked ? o.checked.saved.get(e.saved) ?? null : await readPreImage(adapter, `${dir}/${e.saved}`);
       if (text === null) continue;
       if (own && own.saved.get(e.saved) !== sha256HexUtf8(text)) throw new Error(`pre-image ${e.saved} of run ${JSON.stringify(o.id)} changed on disk since this session wrote it; nothing restored`);
-      saved[e.saved] = text;
+      saved.set(e.saved, text);
     }
   }
-  const steps = planRunRestore(manifest, current, saved);
+  const steps = planRunRestore(manifest, Object.fromEntries(current), Object.fromEntries(saved));
   const force = new Set(o.force ?? []);
   const result: RestoreRunResult = { steps, restored: [], refused: [], failed: locked, skipped: [] };
   const todo = steps.filter((s) => {
@@ -477,7 +534,7 @@ export async function restoreRun(
   // Erst alle Züge, dann alle Schreibvorgänge, dann alle Löschungen (`restoreActions`); ein Fehler betrifft nur seinen Eintrag.
   // Der Plan ist eine Momentaufnahme: unmittelbar vor jeder Aktion wird der Stand neu gelesen und mit dem verglichen, was der Plan sah (oder was eine frühere Aktion
   // desselben Eintrags hinterließ). Weicht er ab, unterbleibt die Aktion und der Eintrag steht in `failed`.
-  const expected = new Map<string, string | null>(Object.entries(current));
+  const expected = new Map<string, string | null>([...current, ...(o.secured ?? [])]);
   const still = async (path: string): Promise<void> => {
     const now = await io.read(path);
     if (now !== (expected.get(path) ?? null)) throw new Error(`${path} changed after the restore plan was made`);
@@ -492,6 +549,8 @@ export async function restoreRun(
       for (const a of step.actions) {
         if (a.op !== op) continue;
         try {
+          // Vor dem ersten Schritt eines Eintrags: liegt an einem seiner Orte eine Binärdatei, geschieht gar nichts davon (kein halber Schritt).
+          if (!ran.has(step.path)) for (const p of new Set(step.actions.flatMap((x) => (x.op === "move" ? [x.from, x.to] : [x.path])))) await requireText(adapter, p);
           if (a.op === "move") {
             await still(a.from);
             await still(a.to);
@@ -499,8 +558,8 @@ export async function restoreRun(
             expected.set(a.to, expected.get(a.from) ?? null);
             expected.set(a.from, null);
           } else if (a.op === "write") {
-            const text = saved[a.saved];
-            if (text === undefined) throw new Error(`pre-image ${a.saved} is missing`);
+            const text = saved.get(a.saved);
+            if (text === undefined) throw new Error(`pre-image ${a.saved} is missing or not text`);
             await still(a.path);
             await io.write(a.path, text);
             expected.set(a.path, text);
@@ -523,4 +582,23 @@ export async function restoreRun(
     if (!broken.has(s.path)) (ran.get(s.path) === s.actions.length ? result.restored : result.skipped).push(s.path);
   }
   return result;
+}
+
+/* ── Lesen für die Oberfläche (Welle 42, K-A) ──────────────────────────────────────────────────────────────────────────────────────── */
+
+/** Hat der Lauf `path` angefasst (als Ziel oder als Herkunft eines Verschiebens)? Verglichen in NFC: iOS liefert Namen in NFC, ein Manifest von macOS kann NFD tragen. */
+export function runTouches(run: RunInfo, path: string): boolean {
+  const want = path.normalize("NFC");
+  return run.manifest.entries.some((e) => e.path.normalize("NFC") === want || e.movedFrom?.normalize("NFC") === want);
+}
+
+/** Der Vorabstand des Eintrags `path` (`entry.path`) im Lauf `id`; `null`, wenn der Lauf die Datei angelegt hat. Liest nur gelistete Läufe. Wirft bei unbekanntem Lauf oder Pfad und wenn der Vorabstand fehlt. */
+export async function readRunPreImage(app: App, o: RunSnapshotOptions & { id: string; path: string }): Promise<string | null> {
+  const { runs } = await listRuns(app, o);
+  const run = runs.find((r) => r.id === o.id);
+  if (!run) throw new Error(`no readable run ${JSON.stringify(o.id)}`);
+  const entry = run.manifest.entries.find((e) => e.path === o.path);
+  if (!entry) throw new Error(`not in run ${run.id}: ${JSON.stringify(o.path)}`);
+  if (entry.saved === null) return null;
+  return app.vault.adapter.read(`${pluginDir(app, o.pluginId)}/${run.id}/${entry.saved}`);
 }

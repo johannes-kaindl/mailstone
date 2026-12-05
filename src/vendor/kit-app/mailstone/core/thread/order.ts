@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.127.1, src/apps/mailstone/core/thread/order.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.129.0, src/apps/mailstone/core/thread/order.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die Reihenfolge der Mails eines Vorgangs: Datum und Uhrzeit aus dem Frontmatter, eine Mail ohne
 // Datum steht am Ende, bei Gleichstand entscheidet die mailId (stabil, unabhaengig von der
 // Reihenfolge, in der der Vault die Dateien nennt).

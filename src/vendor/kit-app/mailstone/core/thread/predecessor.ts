@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.127.1, src/apps/mailstone/core/thread/predecessor.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.129.0, src/apps/mailstone/core/thread/predecessor.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die Vorgaengerin einer neuen Mail (E24, Welle 36): die Notiz, deren Vorgangswert die neue Notiz
 // beim Anlegen uebernimmt. Gemeinsam fuer den Vorgangswert (A3) und das Erben von Feldern (A2).
 import { compareDated, type Dated } from "./order";

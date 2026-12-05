@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.127.1, src/apps/mailstone/core/sync/schedule.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.129.0, src/apps/mailstone/core/sync/schedule.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { Account } from "../settings";
 
 /** Taktweite des Sync-Weckers. Der Wecker laeuft NICHT im Intervall eines Kontos, sondern in

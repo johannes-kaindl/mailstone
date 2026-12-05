@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.127.1, src/apps/mailstone/core/thread/token.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.129.0, src/apps/mailstone/core/thread/token.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die Betreff-Kennung eines Vorgangs (A3/A1, Welle 36): ein vom Nutzer eingestellter regulaerer Ausdruck, dessen
 // erster Treffer im Betreff eine Mail einem Vorgang zuordnet, auch wenn die Header (In-Reply-To, References)
 // nichts verbinden — etwa `[Ticket#4711]` eines Helpdesks.
