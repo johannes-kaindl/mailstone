@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.19.0] — 2026-12-05
+
 ### Added
 
 - *Import .eml files from a vault folder* shows a preview (new, updated, skipped with the reason) with Cancel and Import before anything is written. What changes between the preview and your confirmation is skipped, never overwritten.
