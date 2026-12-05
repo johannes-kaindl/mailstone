@@ -130,7 +130,7 @@ const NAMEN = {
   V34: "V34 Verbindungstest: falsches Passwort und fehlender Ordner werden in der Zeile benannt",
   V35: "V35 Verbindungstest: toter Port ergibt zwei Fehlerzeilen ohne Passwort",
   V36: "V36 Befehlsvorschau zeigt den Feld-Diff, Abbrechen schreibt nichts, Ausführen setzt das Feld",
-  V37: "V37 Ein von zwei Importen genutzter Anhang bleibt, solange die zweite Notiz bleibt; ohne sie geht er",
+  V37: "V37 Ein von zwei Importen genutzter Anhang (Text und Binär) bleibt, solange die zweite Notiz bleibt; ohne sie geht er",
 } as const;
 type PunktId = keyof typeof NAMEN;
 const bilanz = createBilanz({ punkte: Object.values(NAMEN) });
@@ -1533,14 +1533,21 @@ async function befehlsvorschau(cdp: Cdp): Promise<void> {
 }
 
 /** V37: zwei Importe nutzen denselben Anhang. Bleibt die zweite Notiz, bleibt die Datei auch beim Zuruecknehmen des ersten Imports; Gegenprobe
- *  im selben Punkt: zeigt niemand mehr auf sie, geht sie (der Link-Index des echten Obsidian ist also vollstaendig genug, um das zu sagen). */
+ *  im selben Punkt: zeigt niemand mehr auf sie, geht sie (der Link-Index des echten Obsidian ist also vollstaendig genug, um das zu sagen).
+ *  Jede Mail traegt zwei Anhaenge: „ABC“ und die JPEG-Anfangsbytes `FF D8 FF E0` (kein UTF-8). Nur der zweite geht den Byte-Weg des
+ *  Schnappschusses (obsidian-kit 0.128.0 nahm ihn nicht zurueck, behoben in 0.129.1); an „ABC“ allein bleibt der Punkt dabei gruen. */
 async function geteilterAnhang(cdp: Cdp): Promise<void> {
   const datei = "gui-smoke-geteilt.pdf";
+  const binaer = "gui-smoke-geteilt.jpg";
+  const namen = [datei, binaer];
   const ordner = [`${EML_WURZEL}/geteilt-1`, `${EML_WURZEL}/geteilt-2`];
   const mail = (n: number): string =>
-    `From: a@example.org\r\nTo: b@example.org\r\nSubject: Geteilt ${String(n)}\r\nDate: Tue, 19 Aug 2026 16:00:00 +0200\r\nMessage-ID: <geteilt-${String(n)}@example.org>\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary="b"\r\n\r\n--b\r\nContent-Type: text/plain\r\n\r\nText ${String(n)}\r\n--b\r\nContent-Type: application/pdf; name="${datei}"\r\nContent-Disposition: attachment; filename="${datei}"\r\nContent-Transfer-Encoding: base64\r\n\r\nQUJD\r\n--b--\r\n`;
-  const anhaenge = (): Promise<string[]> => evaluieren<string[]>(cdp, `return app.vault.getFiles().filter((f) => f.name === ${JSON.stringify(datei)}).map((f) => f.path);`);
-  const leeren = `for (const f of app.vault.getFiles().filter((x) => x.name === ${JSON.stringify(datei)})) await app.vault.delete(f);
+    `From: a@example.org\r\nTo: b@example.org\r\nSubject: Geteilt ${String(n)}\r\nDate: Tue, 19 Aug 2026 16:00:00 +0200\r\nMessage-ID: <geteilt-${String(n)}@example.org>\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary="b"\r\n\r\n--b\r\nContent-Type: text/plain\r\n\r\nText ${String(n)}\r\n--b\r\nContent-Type: application/pdf; name="${datei}"\r\nContent-Disposition: attachment; filename="${datei}"\r\nContent-Transfer-Encoding: base64\r\n\r\nQUJD\r\n--b\r\nContent-Type: image/jpeg; name="${binaer}"\r\nContent-Disposition: attachment; filename="${binaer}"\r\nContent-Transfer-Encoding: base64\r\n\r\n/9j/4A==\r\n--b--\r\n`;
+  const anhaenge = (): Promise<string[]> => evaluieren<string[]>(cdp, `return app.vault.getFiles().filter((f) => ${JSON.stringify(namen)}.includes(f.name)).map((f) => f.name).sort();`);
+  /** Die Bytes des Binaeranhangs auf der Platte, hexadezimal. */
+  const bytes = (): Promise<string> => evaluieren<string>(cdp, `const f = app.vault.getFiles().find((x) => x.name === ${JSON.stringify(binaer)}); if (!f) return "fehlt";
+    return [...new Uint8Array(await app.vault.readBinary(f))].map((b) => b.toString(16).padStart(2, "0")).join(" ");`);
+  const leeren = `for (const f of app.vault.getFiles().filter((x) => ${JSON.stringify(namen)}.includes(x.name))) await app.vault.delete(f);
     const z = app.vault.getFolderByPath(${JSON.stringify(EML_ZIEL)}); if (z) await app.vault.delete(z, true);
     const d = app.vault.configDir + "/plugins/${PLUGIN_ID}/snapshots/by-run"; if (await app.vault.adapter.exists(d)) await app.vault.adapter.rmdir(d, true);`;
   const importieren = async (n: number): Promise<boolean> => {
@@ -1573,6 +1580,7 @@ async function geteilterAnhang(cdp: Cdp): Promise<void> {
   try {
     if (!(await importieren(1)) || !(await importieren(2))) { pruefe("V37", false, `Import nicht gelaufen — ${await meldungen(cdp)}`); return; }
     const geteilt = await anhaenge();
+    const geteiltBytes = await bytes();
     const zwei = await evaluieren<string | null>(cdp, `for (const f of app.vault.getMarkdownFiles()) if (f.path.startsWith(${JSON.stringify(EML_ZIEL + "/")}) && (await app.vault.read(f)).includes("Text 2")) return f.path; return null;`);
     if (!zwei) { pruefe("V37", false, `Notiz der zweiten Mail nicht gefunden: ${JSON.stringify(await zielNotizen(cdp))}`); return; }
     await evaluieren(cdp, `const f = app.vault.getAbstractFileByPath(${JSON.stringify(zwei)}); await app.vault.modify(f, (await app.vault.read(f)) + "\\nvon Hand\\n"); return true;`);
@@ -1586,10 +1594,11 @@ async function geteilterAnhang(cdp: Cdp): Promise<void> {
     if (!(await importieren(1))) { pruefe("V37", false, "Gegenprobe: Import nicht gelaufen"); return; }
     const frei = await zuruecknehmen();
     const nachFrei = await anhaenge();
+    const beide = JSON.stringify([...namen].sort());
     pruefe("V37",
-      geteilt.length === 1 && frage !== null && frage.includes("still links them") && frage.includes(datei) && bleibt.length === 1 && restNotizen.length === 1 && restNotizen[0] === zwei &&
+      JSON.stringify(geteilt) === beide && geteiltBytes === "ff d8 ff e0" && frage !== null && frage.includes("still links them") && namen.every((n) => frage.includes(n)) && JSON.stringify(bleibt) === beide && restNotizen.length === 1 && restNotizen[0] === zwei &&
         frei !== null && !frei.includes("still links them") && nachFrei.length === 0,
-      `Anhang nach zwei Importen: ${String(geteilt.length)}; Rückfrage nennt ihn unter „bleiben“: ${String(frage?.includes("still links them"))}; danach Anhang ${String(bleibt.length)}, Notizen ${JSON.stringify(restNotizen)}; Gegenprobe ohne zweite Notiz: Anhang ${String(nachFrei.length)}, Hinweis „noch verlinkt“: ${String(frei?.includes("still links them"))}`);
+      `Anhänge nach zwei Importen: ${JSON.stringify(geteilt)}, Binärbytes ${geteiltBytes}; Rückfrage nennt sie unter „bleiben“: ${String(frage?.includes("still links them"))}; danach ${JSON.stringify(bleibt)}, Notizen ${JSON.stringify(restNotizen)}; Gegenprobe ohne zweite Notiz: übrig ${JSON.stringify(nachFrei)}, Hinweis „noch verlinkt“: ${String(frei?.includes("still links them"))}`);
   } finally {
     await evaluieren(cdp, `${leeren} const p = app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}]; p.settings.profile = { ...p.settings.profile, saveAttachments: ${String(vorher)} }; return true;`).catch(() => undefined);
   }
