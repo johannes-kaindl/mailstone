@@ -60,7 +60,7 @@ cd mailstone && npm install && npm run build
 # main.js manifest.json styles.css → <vault>/.obsidian/plugins/mailstone/
 ```
 
-`npm run gate` runs the full check suite (lint, type checks, unit and integration tests, purity check, build). `npm run smoke:e2e -- --port <n>` is a maintainer-only check against a running Obsidian with TaskNotes installed; it is deliberately not part of `gate`.
+The plugin’s code lives in the shared library obsidian-kit (app `mailstone`) and is vendored under `src/vendor/`; its unit and integration tests run there. `npm run gate` runs lint, type checks, the wiring tests, the purity check and the build. `npm run smoke:e2e -- --port <n>` is a maintainer-only check against a running Obsidian with TaskNotes installed; it is deliberately not part of `gate`.
 
 ## Usage
 

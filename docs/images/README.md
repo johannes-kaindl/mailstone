@@ -13,7 +13,7 @@ Dieser Ordner hält die Bilder, die `README.md` und `README.de.md` einbetten. Di
 - **Der Posteingangs-Tab** (`inbox`): er liest live per IMAP und braucht ein Postfach mit gültigem TLS-Zertifikat. Ein Fake-Server hilft nicht, weil sich die Zertifikatsprüfung bewusst nicht abschalten lässt, und ein echtes Postfach kommt in kein Bild. Der Tab ist im README beschrieben, nicht abgebildet.
 - **Ein Sync-Lauf mit echtem Ergebnis** aus demselben Grund: der Laufzustand im Seitenpanel von `hero.png` ist **gesetzt** (`runState` in `data.json`), nicht gemessen. Das Panel zeigt damit den Zustand nach einem erfolgreichen Lauf, wie ihn das Plugin nach einem echten Sync führt (Zähler, Zeitpunkte), aber kein Lauf hat ihn erzeugt. Die Konten sind ebenfalls gesetzt (Hosts `imap.example.net` bzw. `.org`); das Passwort ist ein Platzhalter im Schlüsselbund des Aufnahme-Vaults.
 
-**Befunde am Prüfling, beim Aufnehmen gefunden** (nicht Teil dieses Auftrags, an den Master gemeldet): die Überschriften **„Notizen“ und „Nachricht“** in jeder geschriebenen Mail-Notiz sind fest deutsch (`src/core/merge/merge.ts`, `src/core/render/body.ts`) und in `mail-note.png`/`hero.png` bei englischer Oberfläche sichtbar; die Konten-Zeile in den Einstellungen zeigt „1 identities“ (Plural nicht behandelt).
+**Befunde am Prüfling, beim Aufnehmen gefunden** (nicht Teil dieses Auftrags, an den Master gemeldet): die Überschriften **„Notizen“ und „Nachricht“** in jeder geschriebenen Mail-Notiz sind fest deutsch (`src/vendor/kit-app/mailstone/core/merge/merge.ts`, `src/vendor/kit-app/mailstone/core/render/body.ts`) und in `mail-note.png`/`hero.png` bei englischer Oberfläche sichtbar; die Konten-Zeile in den Einstellungen zeigt „1 identities“ (Plural nicht behandelt).
 
 ## Konventionen
 

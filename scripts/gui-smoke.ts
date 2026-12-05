@@ -53,7 +53,7 @@
  * Ein *erfolgreicher* Sync ist hier bewusst nicht herstellbar: `Account["imap"]["tls"]` kennt
  * nur `implicit`/`starttls` (die Settings-UI bietet unverschlüsseltes IMAP nie an), und der
  * getrackte Fake-IMAP spricht kein TLS. Den Typ dafür aufzuweichen wäre der falsche Preis;
- * der Dialog gegen einen echten Socket ist ohnehin in `tests/integration/` abgedeckt.
+ * der Dialog gegen einen echten Socket ist ohnehin in den Integrationstests der App im Kit (obsidian-kit `tests/apps/mailstone/integration/`) abgedeckt.
  */
 
 import { spawn } from "node:child_process";
@@ -81,7 +81,7 @@ const SMOKE_ACCOUNT_ID = "gui-smoke-testkonto";
 // `deleteSecret` statt `setSecret(id, "")`: das Leeren lässt den Meta-Eintrag im Schlüsselbund stehen (Task „Treiber-Skripte räumen ihren Platzhalter-Schlüssel nicht ab“).
 const SECRET_WEG = (idAusdruck: string): string =>
   `{ const s = app.secretStorage; if (typeof s.deleteSecret === "function") await s.deleteSecret(${idAusdruck}); else await s.setSecret(${idAusdruck}, ""); }`;
-/** Fremder Plugin-Slot, den `readTaskNotesApi` abtastet (`src/obsidian/tasknotes-bridge.ts`).
+/** Fremder Plugin-Slot, den `readTaskNotesApi` abtastet (`obsidian/tasknotes-bridge.ts` der vendorten App).
  *  Ein Stub genuegt: die Bruecke prueft nur `apiVersion`, `tasks.create` und `model.config`
  *  (typeof-Pruefung, kein `hasCapability`) — ein echtes TaskNotes braucht dieser Treiber nicht. */
 const TASKNOTES_PLUGIN_ID = "tasknotes";
@@ -864,7 +864,7 @@ async function v9b_hilfeZeile(cdp: Cdp): Promise<void> {
 // ── Posteingang (Hub-Tabs: Cockpit / Inbox) ────────────────────────────────────────────
 //
 // Diese drei Punkte pruefen Verdrahtung wie die zehn davor — nicht Postfach-Logik (dafuer
-// `tests/integration/` gegen den erweiterten Fake-IMAP).
+// die Integrationstests der App im Kit gegen den erweiterten Fake-IMAP).
 //
 // Seit dem Nachlade-Fix (I2, Abschluss-Review) laedt der Tab sich beim ERSTEN
 // Sichtbarwerden von selbst — ist zu diesem Zeitpunkt das Testkonto mit dem toten Port
@@ -1012,7 +1012,7 @@ async function v13_tabWahlUeberlebtWechsel(cdp: Cdp): Promise<void> {
 // ── TaskNotes-Kopplung (M5) ────────────────────────────────────────────────────────────
 //
 // Fuenf Pruefpunkte, alle mit einem STUB statt eines echten TaskNotes (Task-8-Brief): die
-// Bruecke (`src/obsidian/tasknotes-bridge.ts`) prueft nur `apiVersion`/`tasks.create`/
+// Bruecke (`obsidian/tasknotes-bridge.ts` der vendorten App) prueft nur `apiVersion`/`tasks.create`/
 // `model.config` per typeof — ein Objekt an genau dieser Stelle im Plugin-Register genuegt.
 // `app.plugins.plugins` ist ein PLAIN OBJECT (kein Klassensystem), ein Eintrag darin laesst
 // sich also ohne echtes Fremd-Plugin setzen und wieder entfernen.

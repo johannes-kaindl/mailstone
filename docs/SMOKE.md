@@ -1,5 +1,7 @@
 # GUI-Smoke (manuell) — M1: .eml-Import
 
+> Seit Welle 42 liegt der Code in obsidian-kit (`src/apps/mailstone/`, Tests `tests/apps/mailstone/`, Integrationstests dort im normalen Kit-Gate). Pfade `src/…` und `tests/…` in älteren Einträgen meinen den Stand davor.
+
 1. `OBSIDIAN_PLUGIN_DIR=<vault>/.obsidian/plugins/mailstone npm run deploy`, Plugin in Obsidian aktivieren.
 2. Zwei Fixture-`.eml` (z. B. `multipart-alternative.eml`, `thread-reply.eml`) in einen Vault-Ordner `Import/` kopieren, Kommando „.eml-Dateien aus einem Vault-Ordner importieren" mit `Import` ausführen.
 3. Prüfen: Notizen liegen unter `Mail/2026/…md`, das dazugehörige `.eml` liegt unter `Mail/2026/_eml/…eml`.

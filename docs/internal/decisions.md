@@ -24,7 +24,7 @@ Die Spec (§ 5) sagte „Löschen gibt es nicht (auch nicht `trashFile`)“. Joh
 
 - nur bei `saveEml: false` in der Palette (wer die `.eml` behalten will, findet den Befehl nicht);
 - nur der Konventionspfad (`emlPathFor`), nie die Quelldatei eines Imports; die Vorschau sagt das ausdrücklich;
-- nur eine `.eml`, deren Message-ID-Kopf zur `mail_id` ihrer Notiz passt (Probe je Datei in `src/obsidian/eml-probe.ts`, ohne vollen Parse); nicht passende oder unlesbare bleiben liegen, mit Grund in der Vorschau;
+- nur eine `.eml`, deren Message-ID-Kopf zur `mail_id` ihrer Notiz passt (Probe je Datei in `src/vendor/kit-app/mailstone/obsidian/eml-probe.ts`, ohne vollen Parse); nicht passende oder unlesbare bleiben liegen, mit Grund in der Vorschau;
 - nie eine Notiz: `trashEml` (`vault-notes.ts`) verweigert alles, was nicht auf `.eml` endet;
 - über `app.fileManager.trashFile`, also nach der Papierkorb-Einstellung des Vaults (je nach Einstellung endgültig; die Vorschau sagt es);
 - immer mit Vorschau. Was schon in einer Git-Historie des Vaults liegt, ist damit nicht weg, das ist Sache des Vaults.

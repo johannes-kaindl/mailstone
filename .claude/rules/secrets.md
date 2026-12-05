@@ -1,8 +1,10 @@
 ---
 paths:
-  - "src/obsidian/modals/account-modal.ts"
-  - "src/core/settings.ts"
+  - "src/vendor/kit-app/mailstone/obsidian/modals/account-modal.ts"
+  - "src/vendor/kit-app/mailstone/core/settings.ts"
 ---
+
+> Der Code liegt seit Welle 42 in obsidian-kit (`src/apps/mailstone/`, Tests `tests/apps/mailstone/`); die Pfade unten zeigen die vendorte Kopie. Geändert wird im Kit, danach Tag und Neu-Vendoring.
 
 # `SecretComponent` ist ein Verweis, kein Passwortfeld
 

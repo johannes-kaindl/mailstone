@@ -3,10 +3,10 @@
 // mit beliebigem Inhalt, spricht nur so viel RFC 5321, wie smtpSend/smtpProbe fuer den
 // Happy-Path brauchen. NUR fuer 127.0.0.1 gedacht — SmtpSendOptions.allowInsecureAuth wird
 // vom SendService ausschliesslich fuer Loopback + smtp.tls==="none" gesetzt (s.
-// src/core/smtp/client.ts, src/core/send/service.ts isLoopback).
+// core/smtp/client.ts, core/send/service.ts isLoopback der App).
 //
 // Start: `node scripts/fake-smtp.mjs` (Port 2525, override per PORT env fuer parallele Laeufe
-// im Integrationstest). Jede empfangene Nachricht landet als `.fake-smtp/<n>.eml` im CWD und
+// im GUI-Smoke). Jede empfangene Nachricht landet als `.fake-smtp/<n>.eml` im CWD und
 // wird mit einer Protokollzeile auf stdout quittiert.
 import net from "node:net";
 import { mkdirSync, writeFileSync } from "node:fs";

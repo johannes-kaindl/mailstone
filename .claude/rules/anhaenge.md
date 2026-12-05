@@ -1,8 +1,10 @@
 ---
 paths:
-  - "src/core/mime/**"
-  - "src/core/commands/extract.ts"
+  - "src/vendor/kit-app/mailstone/core/mime/**"
+  - "src/vendor/kit-app/mailstone/core/commands/extract.ts"
 ---
+
+> Der Code liegt seit Welle 42 in obsidian-kit (`src/apps/mailstone/`, Tests `tests/apps/mailstone/`); die Pfade unten zeigen die vendorte Kopie. Geändert wird im Kit, danach Tag und Neu-Vendoring.
 
 # Anhänge
 
