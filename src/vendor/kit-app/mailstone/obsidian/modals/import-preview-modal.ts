@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.129.0, src/apps/mailstone/obsidian/modals/import-preview-modal.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.130.0, src/apps/mailstone/obsidian/modals/import-preview-modal.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die Vorschau vor dem `.eml`-Import: eine Plan-Karte (Kit `plan-card`) mit Neu, Aktualisiert, Uebersprungen (mit Grund), Zurueckgestellt und
 // Unlesbar, darunter Abbrechen und Importieren nach der Confirm-Grammatik (UI-STANDARD § 2). Sie zeigt nur den Plan; geschrieben wird erst
 // nach dem Bestaetigen (`obsidian/import-eml.ts`).

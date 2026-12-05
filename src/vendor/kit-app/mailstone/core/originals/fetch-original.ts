@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.129.0, src/apps/mailstone/core/originals/fetch-original.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.130.0, src/apps/mailstone/core/originals/fetch-original.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Das Original einer Mail per Message-ID vom Server holen, wenn die .eml neben der Notiz fehlt
 // (A6, Welle 36). Rein lesend: EXAMINE, UID SEARCH HEADER, BODY.PEEK[] (uidFetchBody), nie
 // SELECT, nie ein Fetch ohne .PEEK (.claude/rules/imap-vertrag.md). Netz und Konten kommen als

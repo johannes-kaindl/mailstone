@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.129.0, src/apps/mailstone/core/sync/run-state.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.130.0, src/apps/mailstone/core/sync/run-state.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // uebernommen aus calendar-notes/src/core/state/collection-state.ts, 2026-09-01 —
 // RunInfo/withRun/parseState an mailstone angepasst: `code?: SyncErrorCode` statt
 // `error?: string` (die Anzeige loest ueber error.sync.<code> auf) und `at` in

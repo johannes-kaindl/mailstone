@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.129.0, src/apps/mailstone/obsidian/import-eml.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.130.0, src/apps/mailstone/obsidian/import-eml.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { normalizePath, TFile, type App } from "obsidian";
 import { isInFolder } from "../../../code-kit/folder-scope";
 import type { BusyGuard } from "../../../code-kit/busy-guard";
@@ -213,11 +213,14 @@ export async function executeEmlImport(deps: ImportDeps, plan: ImportPlan, plugi
     return empty({ ...base, snapshotError: errorMessage(e) });
   }
   let r: Awaited<ReturnType<ReturnType<typeof vaultPlanExecutor>["execute"]>>;
+  // Was der Lauf hinterlassen hat, sagt er selbst (`finish(left)`): nur gelungene Schreibvorgaenge. Ohne das laese `finish` die Platte, und eine
+  // fremde Datei, die der Sync nach `capture` auf einen geplanten Pfad legte, gaelte als Ergebnis des Imports: die Ruecknahme loeschte sie.
+  const left = new Map<string, string | ArrayBuffer>();
   try {
-    r = await vaultPlanExecutor(app, deps.hashes).execute(ready);
+    r = await vaultPlanExecutor(app, deps.hashes, (path, data) => { left.set(path, data); }).execute(ready);
   } finally {
     // Auch nach einem Abbruch: das Manifest nennt, was der Lauf hinterlassen hat. Ein Fehler hier darf den eigentlichen nicht verdecken.
-    await run.finish().catch((e: unknown) => console.warn("[mailstone] the safety copy of the import could not be finalised", errorMessage(e)));
+    await run.finish(left).catch((e: unknown) => console.warn("[mailstone] the safety copy of the import could not be finalised", errorMessage(e)));
   }
   return empty({ ...base, created: r.created, updated: r.updated, skipped: [...skipped, ...r.skipped], errors: [...plan.errors, ...r.errors.map((x) => ({ path: x.plan.path, message: x.message }))], runId: run.id });
 }

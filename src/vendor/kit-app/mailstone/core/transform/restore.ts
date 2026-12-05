@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.129.0, src/apps/mailstone/core/transform/restore.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.130.0, src/apps/mailstone/core/transform/restore.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die Rueckwandlung beim Hinausgeben (A5, Schritt 5): vor jeder Stelle, an der Text mailstone verlaesst (Senden, Antworten), werden Platzhalter des
 // Pseudonymizers durch den Klartext ersetzt, damit die Mail beim Empfaenger lesbar ankommt und die Bestaetigung zeigt, was wirklich hinausgeht.
 //

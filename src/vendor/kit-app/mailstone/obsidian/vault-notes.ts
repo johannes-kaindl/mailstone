@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.129.0, src/apps/mailstone/obsidian/vault-notes.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.130.0, src/apps/mailstone/obsidian/vault-notes.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { MARKER_FIELDS } from "../core/mirror/markers";
 import { normalizePath, TFile, type App } from "obsidian";
 import type { NotePlan } from "../core/mirror/plan";
@@ -31,7 +31,12 @@ function missingTarget(p: NotePlan): NotePlan {
   return { kind: "skip", path: p.path, mailId: p.mailId, reason: "missing-target" };
 }
 
-export function vaultPlanExecutor(app: App, hashes: ZoneHashStore): PlanExecutor {
+/** Gerufen nach JEDEM gelungenen Schreiben eines `create`- oder `update`-Plans, mit dem Pfad des Plans (nicht normalisiert) und genau dem, was geschrieben
+ *  wurde. Wirft ein Schreiben, bleibt der Ruf aus. Fuer den Lauf-Schnappschuss (`import-eml.ts`): nur das ist das Ergebnis des Laufs, nie das, was
+ *  danach zufaellig auf dem Pfad liegt (eine fremde Datei aus dem Sync). */
+export type PlanWrote = (path: string, data: string | ArrayBuffer) => void;
+
+export function vaultPlanExecutor(app: App, hashes: ZoneHashStore, wrote: PlanWrote = () => undefined): PlanExecutor {
   return {
     async execute(plans) {
       let created = 0;
@@ -45,13 +50,18 @@ export function vaultPlanExecutor(app: App, hashes: ZoneHashStore): PlanExecutor
           if (p.kind === "create") {
             // Die Anhaenge zuerst: scheitert die Notiz danach, liegt hoechstens eine Datei zu viel da, und der naechste Lauf
             // verlinkt sie (byte-gleich) statt eine zweite zu schreiben.
-            for (const a of p.attachments ?? []) await writeAttachment(app)(a.path, a.data);
+            for (const a of p.attachments ?? []) {
+              await writeAttachment(app)(a.path, a.data);
+              wrote(a.path, new Uint8Array(a.data).buffer);
+            }
             await ensureFolder(app, dirOf(p.path));
             if (p.emlPath !== null) {
               await ensureFolder(app, dirOf(p.emlPath));
               await app.vault.createBinary(normalizePath(p.emlPath), new Uint8Array(p.eml).buffer);
+              wrote(p.emlPath, new Uint8Array(p.eml).buffer);
             }
             await app.vault.create(normalizePath(p.path), p.content);
+            wrote(p.path, p.content);
             hashes.set(p.mailId, p.zoneHash);
             created++;
           } else if (p.kind === "update") {
@@ -69,6 +79,7 @@ export function vaultPlanExecutor(app: App, hashes: ZoneHashStore): PlanExecutor
               }
             }
             await app.vault.modify(f, p.content);
+            wrote(p.path, p.content);
             hashes.set(p.mailId, p.zoneHash);
             updated++;
           } else if (p.kind === "setState") {

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.129.0, src/apps/mailstone/obsidian/transform-text.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.130.0, src/apps/mailstone/obsidian/transform-text.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { getLang, t } from "../../../code-kit/i18n";
 import { resolvePseudonymizerCallStrings } from "../../../kit-obsidian/pseudonymizer-call-strings";
 import type { NoMailOutcome } from "../core/transform/transform-mail";

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.129.0, src/apps/mailstone/core/commands/remove-eml.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.130.0, src/apps/mailstone/core/commands/remove-eml.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { effectiveSaveEml } from "../mirror/profile";
 import { emlPathFor } from "./eml";
 import { EMPTY_SCHEMA, type CommandContext, type CommandDescriptor, type CommandProbe, type MailCommandPlan, type PlanResult } from "./types";

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.129.0, src/apps/mailstone/obsidian/relink-run.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.130.0, src/apps/mailstone/obsidian/relink-run.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { normalizePath, type App } from "obsidian";
 import type { RelinkHead, RelinkRunDeps } from "../core/mirror/relink-run";
 import type { MailProfile } from "../core/mirror/profile";

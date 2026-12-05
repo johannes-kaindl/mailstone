@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.129.0, src/apps/mailstone/obsidian/import-runs.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.130.0, src/apps/mailstone/obsidian/import-runs.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Der Rueckholweg des `.eml`-Imports: je Lauf ein Schnappschuss (Kit `run-snapshot`) unter dem Plugin-Ordner, und der Befehl, der den juengsten
 // Import zuruecknimmt. Angelegtes geht in den Papierkorb (wie in den Vault-Einstellungen), Aktualisiertes bekommt seinen Inhalt von vorher, die
 // Zonen-Pruefsumme dazu. Eine Datei, die seit dem Import geaendert wurde, bleibt unberuehrt und wird genannt. Eine Mail wird als Gruppe
@@ -73,13 +73,14 @@ const groupsOf = (meta: Record<string, unknown> | undefined): MailFiles[] =>
     ? (meta["groups"] as unknown[]).filter((g): g is MailFiles => isRecord(g) && typeof g["note"] === "string" && Array.isArray(g["files"]) && (g["files"] as unknown[]).every((f) => typeof f === "string"))
     : [];
 
-/** Darf mit den Dateien einer Mail aufgeraeumt werden? Nur wenn ihre Notiz jetzt geht (`removed`) oder der Lauf sie nie geschrieben hat.
- *  Ist die geschriebene Notiz nicht mehr an ihrem Platz, wurde sie verschoben oder geloescht: die Dateien bleiben. */
+/** Darf mit den Dateien einer Mail aufgeraeumt werden? Wenn der Lauf ihre Notiz nie geschrieben hat (`afterAbsent`), gleich was heute auf dem Pfad
+ *  liegt: eine fremde Notiz dort (aus dem Sync) ist nicht seine, sie bleibt, haelt aber seine `.eml` und Anhaenge nicht fest; verlinkt sie eine davon,
+ *  schuetzt `stillLinked`. Sonst nur, wenn die geschriebene Notiz jetzt geht (`removed`): ist sie nicht mehr an ihrem Platz, wurde sie verschoben
+ *  oder geloescht, und die Dateien bleiben. */
 function noteLets(manifest: RunManifest, note: string, steps: readonly RunRestoreStep[], removed: (s: RunRestoreStep) => boolean): boolean {
   const step = steps.find((s) => s.path === note);
   if (!step) return false;
-  if (removed(step)) return true;
-  return step.decision === "done" && manifest.entries.find((e) => e.path === note)?.afterAbsent === true;
+  return manifest.entries.find((e) => e.path === note)?.afterAbsent === true || removed(step);
 }
 
 /** Welche der `files` noch gebraucht werden: eine bleibende Notiz bettet sie ein oder verlinkt sie (`metadataCache.resolvedLinks`, auch Notizen,

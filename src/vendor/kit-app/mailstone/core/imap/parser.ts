@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.129.0, src/apps/mailstone/core/imap/parser.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.130.0, src/apps/mailstone/core/imap/parser.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // IMAP-Antworten (RFC 3501 § 4): Leser fuer logische Zeilen mit Literalen und ein Tokenizer
 // fuer Atome/Strings/NIL/Listen. Kein Node-/Obsidian-Import (siehe scripts/check-pure.mjs).
 import type { SocketTransport } from "../net/types";
