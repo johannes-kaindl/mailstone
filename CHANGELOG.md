@@ -4,7 +4,15 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- *Import .eml files from a vault folder* shows a preview (new, updated, skipped with the reason) with Cancel and Import before anything is written. What changes between the preview and your confirmation is skipped, never overwritten.
+- New command *Undo last .eml import*: a safety copy is taken before every import; after a confirmation, files the import created go to the trash and notes it updated get their previous content back. Files changed since stay as they are.
+- The connection test in the account dialog checks IMAP as well (sign in, configured folders, number of mails in the inbox; read-only) and shows two result lines, IMAP and SMTP, instead of a notice.
+
 ### Changed
+
+- *Test SMTP connection* is now *Test connection*; the SMTP check gives up after 15 seconds.
 
 - The plugin’s code now lives in the shared library obsidian-kit (app `mailstone`) and is vendored from there. Nothing changes in how the plugin behaves.
 - Kit pins move to obsidian-kit 0.127.0 and code-kit 0.106.0.

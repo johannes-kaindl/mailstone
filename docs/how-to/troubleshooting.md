@@ -3,6 +3,7 @@
 > **Diátaxis: How-to.** You have a problem and want it gone. Each entry starts with the message as Mailstone shows it — as a notice, in the status bar, or in the sidebar panel — so you can search this page for it.
 
 - [Connecting and syncing](#connecting-and-syncing)
+- [Importing .eml files](#importing-eml-files)
 - [The inbox tab](#the-inbox-tab)
 - [Commands on a mail note](#commands-on-a-mail-note)
 - [Follow threads (copies on the server)](#follow-threads-copies-on-the-server)
@@ -18,7 +19,7 @@
 
 **Cause:** The server refused the credentials. Usual suspects: you used your account password although the provider requires an app-specific password (two-factor authentication), a typo in the username, or a password that was saved wrongly.
 
-**Fix:** Create an app-specific password at your provider, then in Settings → Mailstone → *Edit* your account add a **new** entry in the Password field with a **new ID** and select it. Do not reuse the ID of the old entry: Obsidian silently fails to save a secret under an ID that already exists. Then press *Test SMTP connection*.
+**Fix:** Create an app-specific password at your provider, then in Settings → Mailstone → *Edit* your account add a **new** entry in the Password field with a **new ID** and select it. Do not reuse the ID of the old entry: Obsidian silently fails to save a secret under an ID that already exists. Then press *Test connection*.
 
 ### "No password stored for this account. Open the settings and select one."
 
@@ -73,6 +74,30 @@
 **Cause:** Mailstone writes `richtung: ausgehend` for a mail whose sender is one of your own addresses: the identities of all accounts, and each account's username when it is a mail address. This account has neither, so a mail you sent yourself and moved into the allowlist folder is marked as incoming. Mails in an allowlist folder that is the account's sent folder always count as outgoing.
 
 **Fix:** Settings → Mailstone → *Edit* → Identities → *Add identity* with the address you send from. Notes written before keep their value until *Re-render mail note from its original* writes them again.
+
+### "IMAP: signed in. … Folders not found on the server: {0}."
+
+**Cause:** The connection test signed in, but the server has no folder of one of the names set in the account (inbox, allowlist, archive, sent).
+
+**Fix:** Create the folder on the server, or correct the name under *Folders* exactly as your IMAP server shows it, then press *Test connection* again.
+
+## Importing .eml files
+
+### "{0} mails were skipped because something changed after the preview."
+
+**Cause:** Between the preview and *Import*, the .eml file, the target note or a file in its place changed. Mailstone skips such a mail instead of overwriting anything.
+
+**Fix:** Run the import again; the new preview shows the current state.
+
+### "Nothing was imported: the safety copy could not be written ({0})."
+
+**Cause:** Mailstone keeps a safety copy of every import in its plugin folder and could not write it (disk full, no write access).
+
+**Fix:** Free space or fix the access rights, then import again. Without the safety copy nothing is written.
+
+### Taking an import back
+
+Run **Mailstone: Undo last .eml import**. A confirmation lists what goes to the trash and which notes get their previous content back. Files you changed since the import stay as they are, empty folders remain, and a note you moved afterwards is not found.
 
 ## The inbox tab
 
@@ -350,7 +375,7 @@ The setting *Pseudonymize* hands new mails to the plugin `pseudonymizer` before 
 
 **Cause:** The provider refused the recipient, the message content, or the login for SMTP.
 
-**Fix:** Check the recipient address; check the SMTP login separately with *Test SMTP connection*; consult your provider's limits.
+**Fix:** Check the recipient address; check the SMTP login with *Test connection* (the *SMTP* line); consult your provider's limits.
 
 ### A confirmation dialog "Send mail on behalf of another plugin?" appears
 

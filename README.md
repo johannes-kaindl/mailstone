@@ -16,7 +16,7 @@ Triage stays where your mail already lives: move a message into one designated I
 - **A panel in the right sidebar.** Per account: what the last run did, when the next one is due, the counters that are not zero, the error in plain words — and a button to synchronise now, for one account or all of them. The last run survives a restart.
 - **An inbox tab.** The last 100 messages of your inbox, with a tick for everything that is already a note. Three actions per row: *Move to vault* and *Archive* (both server-side, both after a confirmation) and — once [TaskNotes](https://github.com/callumalpass/tasknotes) is installed — *Create task*.
 - **Commands on a mail note.** Re-render from the original (the `.eml`, or the message fetched from the server), relink threads, extract an attachment, reply in your external mail client, create a TaskNotes task. Each shows a preview before it writes.
-- **Import without a server.** *Import .eml files from a vault folder* turns `.eml` files you already have into notes — no account needed.
+- **Import without a server.** *Import .eml files from a vault folder* turns `.eml` files you already have into notes — no account needed. A preview lists what would be new, updated or skipped (with the reason) before anything is written; whatever changes between the preview and your confirmation is skipped, not overwritten. A safety copy is taken first, and *Undo last .eml import* takes the newest import back: files it created go to the trash (as your vault settings say), notes it updated get their previous content, and anything you changed since stays as it is. Empty folders the import created remain, and a note you moved afterwards is not found.
 - **Sending.** SMTP through the same account, including iMIP invitations for `calendar-notes`. Other plugins can send through Mailstone too, after you confirm each one once.
 - **Reading never marks anything as read.** Listing, previewing and syncing use `EXAMINE` and `BODY.PEEK`; moving a message carries its flags along. Another tool that keys off "unread" is not disturbed.
 - **Mobile: read what is already synced.** Synchronised notes are ordinary Markdown notes on mobile. Sync, sending and the inbox tab need a network layer mobile Obsidian does not provide and stay off there.
@@ -64,7 +64,7 @@ The plugin’s code lives in the shared library obsidian-kit (app `mailstone`) a
 
 ## Usage
 
-1. **Set up an account.** Settings → Mailstone → *Add account*: IMAP and SMTP host, port and TLS mode, username, an app-specific password, at least one identity, and the folder names as your IMAP server shows them. *Test SMTP connection* checks host, TLS and login without sending anything.
+1. **Set up an account.** Settings → Mailstone → *Add account*: IMAP and SMTP host, port and TLS mode, username, an app-specific password, at least one identity, and the folder names as your IMAP server shows them. *Test connection* checks both: IMAP (sign in, find the configured folders, count the mails in the inbox, read-only) and SMTP (host, TLS and login, nothing is sent), each with its own result line.
 
 <img src="https://raw.githubusercontent.com/johannes-kaindl/mailstone/main/docs/images/account.png" width="600" alt="The account dialog: IMAP and SMTP host, port and TLS mode, username and a password linked to Obsidian's secret storage.">
 

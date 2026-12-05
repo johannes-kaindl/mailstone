@@ -15,6 +15,9 @@ This step needs no mailbox and no network: Mailstone can turn `.eml` files you a
 1. Put one or two `.eml` files into a folder of your vault, for example `Import`. Most mail programs can save a message as `.eml`.
 2. Open the command palette and run **Mailstone: Import .eml files from a vault folder**.
 3. In the folder dialog (*Vault folder containing .eml files*), type part of the folder name, pick the folder and press **Enter**.
+4. A preview lists what would be new, updated or skipped. Nothing is written yet; press **Import**.
+
+To take an import back, run **Mailstone: Undo last .eml import**.
 
 A notice reports the result, for example *Imported 2 mails (0 updated, 0 skipped, 0 errors)*. Your notes are now in `Mail/<year>/`, named `<date>-<time>-<subject>.md`, and the original messages sit in `Mail/<year>/_eml/`. Open a note: the front matter carries sender, recipients, date and `mail_id`, and the message body sits between the `%% mailstone:begin %%` and `%% mailstone:end %%` markers. Write your own text **outside** those markers — it is never overwritten.
 
@@ -27,7 +30,7 @@ Before you start, make two folders on your mail server (in webmail or your mail 
 3. Under **Password**, choose or create an entry in Obsidian's secret storage. The password is stored there, never in the vault. (Later, to change it: add a **new** entry with a new ID rather than reusing the old one — Obsidian silently fails to save under an existing ID.)
 4. Add at least one **identity** — a name and an address your provider allows you to send from — and mark one as the default.
 5. Under **Folders**, enter the folder names exactly as your IMAP server shows them.
-6. Press **Test SMTP connection**, then **OK** to save the account. *Connection ok* means host, TLS and login work. If something is off, [Troubleshooting](how-to/troubleshooting.md) lists every message.
+6. Press **Test connection**, then **OK** to save the account. Two lines report the result: *IMAP* (signed in, mails in the inbox, folders found) and *SMTP* (signed in, nothing is sent). If something is off, [Troubleshooting](how-to/troubleshooting.md) lists every message.
 
 ## 4. Sync your first real message
 
