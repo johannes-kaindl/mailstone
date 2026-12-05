@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.125.0, src/apps/mailstone/obsidian/vault-notes.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.126.0, src/apps/mailstone/obsidian/vault-notes.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { MARKER_FIELDS } from "../core/mirror/markers";
 import { normalizePath, TFile, type App } from "obsidian";
 import type { NotePlan } from "../core/mirror/plan";

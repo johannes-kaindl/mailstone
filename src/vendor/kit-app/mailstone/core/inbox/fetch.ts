@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.125.0, src/apps/mailstone/core/inbox/fetch.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.126.0, src/apps/mailstone/core/inbox/fetch.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { ImapConnectResult } from "../imap/client";
 import type { BusyGuard } from "../../../../code-kit/busy-guard";
 import { NetError } from "../net/types";

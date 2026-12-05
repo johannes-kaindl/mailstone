@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.125.0, src/apps/mailstone/obsidian/poll.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.126.0, src/apps/mailstone/obsidian/poll.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { TimeoutTimers } from "../../../code-kit/timeout";
 
 /** Erfuellt `CreateTaskFlowDeps.pollUntil` (create-task-flow.ts) — im Kern injiziert, hier

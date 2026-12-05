@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.125.0, src/apps/mailstone/styles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.126.0, src/apps/mailstone/styles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Styles der App Mailstone (nur eigene Regeln, die Kit-Bausteine kommen aus ihren eigenen `*_CSS`-Konstanten). Das Plugin erzeugt daraus `styles.css`. Nur Theme-Variablen (UI-STANDARD). */
 export const MAILSTONE_CSS = `/* mailstone — nur Theme-Variablen, keine Farben (UI-STANDARD) */
 

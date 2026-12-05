@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.125.0, src/apps/mailstone/core/mirror/markers.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.126.0, src/apps/mailstone/core/mirror/markers.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Was der Server an nutzergesetzten Metadaten einer Mail fuehrt (IMAP-Flags und Keywords) als Frontmatter. Nur gelesen:
 // Mailstone sendet nie `STORE`. Geschrieben wird sparsam: ein Feld entsteht erst, wenn es etwas zu sagen hat, und bleibt
 // danach stehen (ein entfernter Stern wird zu `false`).

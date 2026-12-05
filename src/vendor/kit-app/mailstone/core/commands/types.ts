@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.125.0, src/apps/mailstone/core/commands/types.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.126.0, src/apps/mailstone/core/commands/types.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { ParsedMail } from "../mime/types";
 import type { NotePlan } from "../mirror/plan";
 import type { MailProfile } from "../mirror/profile";

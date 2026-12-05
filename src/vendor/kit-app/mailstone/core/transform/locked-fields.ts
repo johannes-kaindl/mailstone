@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.125.0, src/apps/mailstone/core/transform/locked-fields.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.126.0, src/apps/mailstone/core/transform/locked-fields.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die Sperrliste eines Transformers (A5, Schritt 1, E18): Felder der Mail, an denen ein Transformer nichts aendern darf,
 // weil mailstone sie als Identitaet oder Schluessel nutzt (UID-Cache, Index, Verweise, Anhang-Extrakt).
 //

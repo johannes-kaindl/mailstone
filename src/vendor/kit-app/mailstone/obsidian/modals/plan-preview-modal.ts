@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.125.0, src/apps/mailstone/obsidian/modals/plan-preview-modal.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.126.0, src/apps/mailstone/obsidian/modals/plan-preview-modal.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // uebernommen (Muster) aus calendar-notes/src/obsidian/plan-preview-modal.ts, 2026-08-30
 import { ButtonComponent, Modal, type App } from "obsidian";
 import { t } from "../../../../code-kit/i18n";
