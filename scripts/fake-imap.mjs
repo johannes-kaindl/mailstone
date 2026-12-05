@@ -6,7 +6,7 @@
 //
 // Start: `node scripts/fake-imap.mjs` (Port 11143, override per PORT env fuer parallele Laeufe
 // im Integrationstest). Ordner: `Sent` hat seine eigene Mail-Liste (SENT_MAILS), `Leer` ist
-// leer, `Ziel` hat eine eigene Liste (ZIEL_MAILS, der Allowlist-Ordner des Kopier-Tests); JEDER ANDERE Name (INBOX, Vault, Vault/Belege, …) liefert dieselbe gemeinsame Liste
+// leer, `Fehlt` gibt es nicht (EXAMINE antwortet NO), `Ziel` hat eine eigene Liste (ZIEL_MAILS, der Allowlist-Ordner des Kopier-Tests); JEDER ANDERE Name (INBOX, Vault, Vault/Belege, …) liefert dieselbe gemeinsame Liste
 // MAILS — so laufen die aelteren Tests, die den Ordnernamen beliebig waehlen, unveraendert.
 //
 // SELECT und UID MOVE sind absichtlich NUR fuer den schreibenden Pfad da (client.ts
@@ -170,7 +170,13 @@ function handleLine(socket, line, sitzung) {
     socket.write("* CAPABILITY IMAP4rev1 AUTH=PLAIN SASL-IR\r\n");
     socket.write(`${tag} OK done\r\n`);
   } else if (cmd.startsWith("AUTHENTICATE PLAIN")) {
-    socket.write(`${tag} OK [CAPABILITY IMAP4rev1 UIDPLUS MOVE] authenticated\r\n`);
+    // Genau ein Passwort lehnt der Fake ab (`falsches-passwort`), damit der Verbindungstest den Fehlerpfad am echten Socket sieht.
+    const passwort = Buffer.from(rest[2] ?? "", "base64").toString("utf8").split("\u0000")[2];
+    if (passwort === "falsches-passwort") socket.write(`${tag} NO [AUTHENTICATIONFAILED] Anmeldung abgelehnt\r\n`);
+    else socket.write(`${tag} OK [CAPABILITY IMAP4rev1 UIDPLUS MOVE] authenticated\r\n`);
+  } else if (/^EXAMINE "?FEHLT"?$/.test(cmd)) {
+    // Der Ordner `Fehlt` existiert nicht (wie beim `UID COPY` unten).
+    socket.write(`${tag} NO [NONEXISTENT] Mailbox does not exist\r\n`);
   } else if (cmd.startsWith("EXAMINE")) {
     sitzung.schreibbar = false;
     sitzung.offen = true;

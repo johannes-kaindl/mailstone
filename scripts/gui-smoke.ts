@@ -58,13 +58,15 @@
 
 import { spawn } from "node:child_process";
 import { connect, createServer, type Server } from "node:net";
-import { copyFileSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { attachTo, beimAbbruch, bereiteInstanzVor, clearNotices, clickReal, istAbgebrochen, pollUntil, releaseAlwaysOnTop, requireVisible, schliesseDialog, schliesseEinstellungen, type Cdp } from "../../tools/obsidian-cdp/cdp.js";
 import { createBilanz, parseArgs, runDriver } from "../../tools/obsidian-cdp/bilanz.js";
 import { requireEigenerBuild } from "../../tools/obsidian-cdp/vault.js";
+import { capture } from "../../tools/obsidian-cdp/shot.js";
 
 // `import.meta.url` zeigt nach dem esbuild-Buendeln auf `.gui-smoke.mjs` im Repo-Root
 // (esbuild schreibt `outfile` ohne Pfadpraefix dorthin, s. package.json), NICHT auf
@@ -120,6 +122,14 @@ const NAMEN = {
   V24: "V24 Erstkontakt oeffnet das Modal, Abbrechen liefert declined",
   V27: "V27 Unterordner: zwei Ebenen werden gespiegelt, eine verschobene Mail zieht Notiz und .eml nach",
   V28: "V28 Markierungen: Stern und Schlagwort landen im Frontmatter, eine Änderung am Server zieht der nächste Lauf nach",
+  V29: "V29 .eml-Import zeigt eine Vorschau, Abbrechen schreibt nichts",
+  V30: "V30 Importieren legt Notizen an, der Zweitlauf hat nichts zu schreiben, eine geänderte Quelle wird als Aktualisierung gezeigt",
+  V31: "V31 „Letzten .eml-Import zurücknehmen“ fragt nach, Abbrechen lässt alles, Bestätigen holt zurück",
+  V32: "V32 500 .eml: Vorschau bleibt bedienbar, Import und Rücknahme laufen durch",
+  V33: "V33 Verbindungstest: gute Gegenstellen ergeben zwei grüne Zeilen",
+  V34: "V34 Verbindungstest: falsches Passwort und fehlender Ordner werden in der Zeile benannt",
+  V35: "V35 Verbindungstest: toter Port ergibt zwei Fehlerzeilen ohne Passwort",
+  V36: "V36 Befehlsvorschau zeigt den Feld-Diff, Abbrechen schreibt nichts, Ausführen setzt das Feld",
 } as const;
 type PunktId = keyof typeof NAMEN;
 const bilanz = createBilanz({ punkte: Object.values(NAMEN) });
@@ -142,6 +152,27 @@ const PORT_ARG = ARGS.value("--port");
 const PORT = Number(PORT_ARG);
 const VAULT = ARGS.value("--vault") ?? "mailstone";
 const KEEP = ARGS.has("--keep");
+const BILDER = ARGS.value("--bilder");
+
+/** Aufnahme nach `--bilder <ordner>` (ohne Flag: nichts), hell und dunkel; das Thema wird im Hauptfenster `cdp` gewechselt, aufgenommen wird `ziel`.
+ *  Ein Fehler hier faerbt keinen Prüfpunkt. */
+async function bild(cdp: Cdp, name: string, ziel: Cdp = cdp): Promise<void> {
+  if (!BILDER) return;
+  const vorher = await evaluieren<string>(cdp, `return app.vault.getConfig("theme") ?? "obsidian";`).catch(() => "obsidian");
+  try {
+    mkdirSync(BILDER, { recursive: true });
+    for (const [thema, kurz] of [["moonstone", "hell"], ["obsidian", "dunkel"]]) {
+      await evaluieren(cdp, `app.changeTheme(${JSON.stringify(thema)}); return true;`);
+      await warte(600);
+      writeFileSync(join(BILDER, `${name}-${kurz}.png`), await capture(ziel));
+    }
+  } catch (e) {
+    console.log(`  Bild ${name} nicht aufgenommen: ${String(e)}`);
+  } finally {
+    await evaluieren(cdp, `app.changeTheme(${JSON.stringify(vorher)}); return true;`).catch(() => undefined);
+    await warte(300);
+  }
+}
 
 // ── Renderer-Helfer ─────────────────────────────────────────────────────────────────────
 
@@ -1303,6 +1334,340 @@ async function te_postfachKnopfNurMitTaskNotes(cdp: Cdp): Promise<void> {
   }
 }
 
+// ── .eml-Import: Vorschau, Import, Rueckholweg ──────────────────────────────────────────
+
+const EML_WURZEL = "gui-smoke-eml";
+const EML_QUELLE = `${EML_WURZEL}/quelle`;
+const EML_VIELE = `${EML_WURZEL}/viele`;
+const EML_ZIEL = `${EML_WURZEL}/ziel`;
+const VIELE_ANZAHL = 500;
+
+const emlText = (id: string, betreff: string, text: string): string =>
+  `From: a@example.org\r\nTo: b@example.org\r\nSubject: ${betreff}\r\nDate: Tue, 19 Aug 2026 16:00:00 +0200\r\nMessage-ID: <${id}>\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n${text}\r\n`;
+
+type Vorschau = { heading: string; gruppen: string[]; hinweise: string[]; zeilen: number; knoepfe: string[] };
+
+/** Startet den Befehl und waehlt den Ordner im Suchdialog. */
+async function importStarten(cdp: Cdp, ordner: string): Promise<boolean> {
+  await evaluieren(cdp, `app.commands.executeCommandById(${JSON.stringify(PLUGIN_ID + ":import-eml-folder")}); return true;`);
+  const getippt = await pollUntil<boolean>(cdp, `const i = activeDocument.querySelector(".prompt input"); if (!i) return null; i.value = ${JSON.stringify(ordner)}; i.dispatchEvent(new Event("input", { bubbles: true })); return true;`, 5000, 100);
+  if (getippt !== true) return false;
+  return (await pollUntil<boolean>(cdp, `const e = [...activeDocument.querySelectorAll(".prompt .suggestion-item")].find((x) => x.textContent === ${JSON.stringify(ordner)}); if (!e) return null; e.click(); return true;`, 5000, 100)) === true;
+}
+
+const vorschauJs = `const m = activeDocument.querySelector(".mailstone-import-preview"); if (!m) return null;
+  return { heading: m.querySelector(".okit-plan-heading")?.textContent ?? "", gruppen: [...m.querySelectorAll(".okit-plan-summary")].map((e) => e.textContent ?? ""),
+    hinweise: [...m.querySelectorAll(".okit-plan-note, .okit-plan-reason")].map((e) => e.textContent ?? ""), zeilen: m.querySelectorAll(".okit-plan-row").length,
+    knoepfe: [...m.querySelectorAll(".modal-button-container button")].map((b) => b.textContent ?? "") };`;
+
+const vorschau = (cdp: Cdp, frist = 10_000): Promise<Vorschau | null> => pollUntil<Vorschau>(cdp, vorschauJs, frist, 100);
+const vorschauZu = (cdp: Cdp): Promise<boolean | null> => pollUntil<boolean>(cdp, `return !activeDocument.querySelector(".mailstone-import-preview");`, 5000, 100);
+
+/** Echter Klick auf den Knopf mit diesem Text im obersten Dialog. */
+async function dialogKnopf(cdp: Cdp, text: string): Promise<boolean> {
+  return clickReal(cdp, `[...activeDocument.querySelectorAll(".modal .modal-button-container button")].reverse().find((b) => b.textContent === ${JSON.stringify(text)})`, 150);
+}
+
+const meldungen = (cdp: Cdp): Promise<string> => evaluieren<string>(cdp, `return [...activeDocument.querySelectorAll(".notice")].map((n) => n.textContent ?? "").join(" | ");`);
+
+/** Alle Vault-Dateien mit Stand: jede Aenderung am Vault faellt auf. */
+const vaultStand = (cdp: Cdp): Promise<string> => evaluieren<string>(cdp, `return app.vault.getFiles().map((f) => f.path + ":" + f.stat.mtime + ":" + f.stat.size).sort().join("\\n");`);
+const laufOrdner = (cdp: Cdp): Promise<number> => evaluieren<number>(cdp, `const d = app.vault.configDir + "/plugins/${PLUGIN_ID}/snapshots/by-run"; return (await app.vault.adapter.exists(d)) ? (await app.vault.adapter.list(d)).folders.length : 0;`);
+const zielDateien = (cdp: Cdp): Promise<string[]> => evaluieren<string[]>(cdp, `return app.vault.getFiles().map((f) => f.path).filter((x) => x.startsWith(${JSON.stringify(EML_ZIEL + "/")})).sort();`);
+const zielNotizen = async (cdp: Cdp): Promise<string[]> => (await zielDateien(cdp)).filter((x) => x.endsWith(".md"));
+const notizenMit = (cdp: Cdp, text: string): Promise<number> => evaluieren<number>(cdp, `let n = 0; for (const f of app.vault.getMarkdownFiles()) if (f.path.startsWith(${JSON.stringify(EML_ZIEL + "/")}) && (await app.vault.read(f)).includes(${JSON.stringify(text)})) n++; return n;`);
+const warteNotizen = (cdp: Cdp, zahl: number, frist: number): Promise<boolean | null> =>
+  pollUntil<boolean>(cdp, `return app.vault.getMarkdownFiles().filter((f) => f.path.startsWith(${JSON.stringify(EML_ZIEL + "/")})).length === ${String(zahl)} ? true : null;`, frist, 200);
+
+async function ruecknahmeFragen(cdp: Cdp): Promise<string | null> {
+  await evaluieren(cdp, `app.commands.executeCommandById(${JSON.stringify(PLUGIN_ID + ":undo-eml-import")}); return true;`);
+  return pollUntil<string>(cdp, `const m = [...activeDocument.querySelectorAll(".modal")].find((x) => [...x.querySelectorAll("button")].some((b) => b.textContent === "Undo import")); return m ? m.textContent : null;`, 8000, 100);
+}
+
+/** Wartet, bis eine Meldung mit diesem Text erscheint. */
+const warteMeldung = (cdp: Cdp, teil: string, frist = 15_000): Promise<boolean | null> =>
+  pollUntil<boolean>(cdp, `return [...activeDocument.querySelectorAll(".notice")].some((n) => (n.textContent ?? "").includes(${JSON.stringify(teil)})) ? true : null;`, frist, 150);
+
+async function emlImport(cdp: Cdp): Promise<void> {
+  const weg = `for (const w of [${JSON.stringify(EML_WURZEL)}]) { const f = app.vault.getFolderByPath(w); if (f) await app.vault.delete(f, true); }
+    const d = app.vault.configDir + "/plugins/${PLUGIN_ID}/snapshots/by-run"; if (await app.vault.adapter.exists(d)) await app.vault.adapter.rmdir(d, true);
+    if (await app.vault.adapter.exists(".trash/${EML_WURZEL}")) await app.vault.adapter.rmdir(".trash/${EML_WURZEL}", true);`;
+  const mails = [1, 2, 3].map((n) => ({ pfad: `${EML_QUELLE}/q${String(n)}.eml`, text: emlText(`smoke-${String(n)}@example.org`, `Importmail ${String(n)}`, `Alter Text ${String(n)}`) }));
+  const papierkorb = await evaluieren<string | null>(cdp, `const v = app.vault.getConfig("trashOption") ?? null; app.vault.setConfig("trashOption", "local"); return v;`);
+  const ende = beimAbbruch(async () => { await evaluieren(cdp, `app.vault.setConfig("trashOption", ${JSON.stringify(papierkorb ?? "system")}); return true;`).catch(() => undefined); }, "Papierkorb-Einstellung zuruecksetzen");
+  try {
+    await evaluieren(
+      cdp,
+      `${weg}
+       const p = app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}];
+       p.settings.accounts = [];
+       p.settings.profile = { ...p.settings.profile, folder: ${JSON.stringify(EML_ZIEL)}, yearSubfolder: false, saveEml: true, pseudonymize: "off", serverMarkers: false, keywordNames: "" };
+       for (const o of [${JSON.stringify(EML_WURZEL)}, ${JSON.stringify(EML_QUELLE)}, ${JSON.stringify(EML_VIELE)}]) await app.vault.createFolder(o);
+       for (const m of ${JSON.stringify(mails)}) await app.vault.create(m.pfad, m.text);
+       return true;`,
+    );
+    await clearNotices(cdp);
+
+    // V29: Vorschau, dann Abbrechen.
+    const standVorher = await vaultStand(cdp);
+    const laeufeVorher = await laufOrdner(cdp);
+    if (!(await importStarten(cdp, EML_QUELLE))) { pruefe("V29", false, "Ordner im Suchdialog nicht waehlbar"); return; }
+    const v1 = await vorschau(cdp);
+    if (v1 === null) { pruefe("V29", false, `keine Vorschau — ${await meldungen(cdp)}`); return; }
+    await bild(cdp, "vorschau-neu");
+    await dialogKnopf(cdp, "Cancel");
+    const zu1 = await vorschauZu(cdp);
+    await warte(800);
+    const standNach = await vaultStand(cdp);
+    const meldung1 = await meldungen(cdp);
+    pruefe("V29",
+      v1.heading === `Folder ${EML_QUELLE}` && v1.gruppen.join() === "New notes: 3" && v1.zeilen === 3 && v1.knoepfe.join() === "Cancel,Import" && zu1 === true &&
+        standNach === standVorher && (await laufOrdner(cdp)) === laeufeVorher && !meldung1.includes("Imported"),
+      `„${v1.heading}“, Gruppen ${v1.gruppen.join(" · ")}, ${String(v1.zeilen)} Zeilen, Knöpfe ${v1.knoepfe.join("/")}; nach Abbrechen Vault ${standNach === standVorher ? "unverändert" : "GEÄNDERT"}, Meldungen „${meldung1}“`);
+
+    // V30: Import, Zweitlauf, geaenderte Quelle.
+    await importStarten(cdp, EML_QUELLE);
+    await vorschau(cdp);
+    await dialogKnopf(cdp, "Import");
+    const dreiDa = await warteNotizen(cdp, 3, 15_000);
+    const hinweisDa = await warteMeldung(cdp, "Undo last .eml import");
+    await bild(cdp, "nach-import");
+    await clearNotices(cdp);
+    const laeufeNach = await laufOrdner(cdp);
+    await importStarten(cdp, EML_QUELLE);
+    const v2 = await vorschau(cdp);
+    await bild(cdp, "vorschau-nichts");
+    await dialogKnopf(cdp, "Close");
+    await vorschauZu(cdp);
+    await evaluieren(cdp, `const f = app.vault.getAbstractFileByPath(${JSON.stringify(mails[0]!.pfad)}); await app.vault.modify(f, ${JSON.stringify(mails[0]!.text.replace("Alter Text 1", "Neuer Text 1"))}); return true;`);
+    await importStarten(cdp, EML_QUELLE);
+    const v3 = await vorschau(cdp);
+    await bild(cdp, "vorschau-aktualisierung");
+    await dialogKnopf(cdp, "Import");
+    const neuDa = await pollUntil<boolean>(cdp, `for (const f of app.vault.getMarkdownFiles()) if (f.path.startsWith(${JSON.stringify(EML_ZIEL + "/")}) && (await app.vault.read(f)).includes("Neuer Text 1")) return true; return null;`, 15_000, 200);
+    await warte(800);
+    pruefe("V30",
+      dreiDa === true && hinweisDa === true && laeufeNach === laeufeVorher + 1 && v2?.knoepfe.join() === "Close" && v2.hinweise.includes("There is nothing to write.") &&
+        v3?.gruppen.join() === "Notes to update: 1" && neuDa === true && (await zielNotizen(cdp)).length === 3,
+      `3 Notizen: ${String(dreiDa)}, Hinweis auf Rücknahme: ${String(hinweisDa)}, Sicherungen ${String(laeufeVorher)} → ${String(laeufeNach)}; Zweitlauf ${v2 ? `${v2.hinweise.join(" · ")} [${v2.knoepfe.join("/")}]` : "keine Vorschau"}; geänderte Quelle: ${v3?.gruppen.join() ?? "keine Vorschau"}, Notiz neu: ${String(neuDa)}`);
+
+    // V31: Ruecknahme.
+    await clearNotices(cdp);
+    const frage1 = await ruecknahmeFragen(cdp);
+    await bild(cdp, "ruecknahme-frage");
+    const standVorAbbruch = await vaultStand(cdp);
+    await dialogKnopf(cdp, "Cancel");
+    await warte(800);
+    const abbruchOk = (await vaultStand(cdp)) === standVorAbbruch && (await notizenMit(cdp, "Neuer Text 1")) === 1;
+    await ruecknahmeFragen(cdp);
+    await dialogKnopf(cdp, "Undo import");
+    const m1 = await warteMeldung(cdp, "Import undone");
+    await warte(500);
+    const alt = await notizenMit(cdp, "Alter Text 1");
+    const dreiNochDa = (await zielNotizen(cdp)).length;
+    await clearNotices(cdp);
+    await ruecknahmeFragen(cdp);
+    await dialogKnopf(cdp, "Undo import");
+    await warteMeldung(cdp, "Import undone");
+    const weg2 = await warteNotizen(cdp, 0, 15_000);
+    await warte(500);
+    const restDateien = await zielDateien(cdp);
+    await clearNotices(cdp);
+    await evaluieren(cdp, `app.commands.executeCommandById(${JSON.stringify(PLUGIN_ID + ":undo-eml-import")}); return true;`);
+    const nichts = await warteMeldung(cdp, "There is no .eml import to undo");
+    await clearNotices(cdp);
+    await importStarten(cdp, EML_QUELLE);
+    const v4 = await vorschau(cdp);
+    await dialogKnopf(cdp, "Cancel");
+    await vorschauZu(cdp);
+    pruefe("V31",
+      frage1 !== null && abbruchOk && m1 === true && alt === 1 && dreiNochDa === 3 && weg2 === true && restDateien.length === 0 && nichts === true && v4?.gruppen.join() === "New notes: 3",
+      `Rückfrage: ${frage1 === null ? "fehlt" : frage1.slice(0, 200)}; Abbruch unverändert: ${String(abbruchOk)}; 1. Rücknahme: alter Text ${String(alt)}, Notizen ${String(dreiNochDa)}; 2. Rücknahme: Notizen weg ${String(weg2)}, Rest ${JSON.stringify(restDateien)}; 3.: „nichts“ ${String(nichts)}; neuer Import danach: ${v4?.gruppen.join() ?? "keine Vorschau"}`);
+
+    await befehlsvorschau(cdp);
+    await emlViele(cdp);
+  } finally {
+    await evaluieren(cdp, `${weg} app.vault.setConfig("trashOption", ${JSON.stringify(papierkorb ?? "system")}); return true;`).catch(() => undefined);
+    await ende.schliesse();
+  }
+}
+
+/** V36: die Vorschau eines Einzel-Befehls (Kit `field-diff-modal`) an einer importierten Notiz; legt dafuer die drei Notizen neu an. */
+async function befehlsvorschau(cdp: Cdp): Promise<void> {
+  await clearNotices(cdp);
+  await importStarten(cdp, EML_QUELLE);
+  await vorschau(cdp);
+  await dialogKnopf(cdp, "Import");
+  if ((await warteNotizen(cdp, 3, 15_000)) !== true) { nichtErreicht("V36", "Notizen fuer die Befehlsvorschau nicht angelegt"); return; }
+  await warte(1500);
+  const pfad = (await zielNotizen(cdp))[0]!;
+  await evaluieren(cdp, `await app.workspace.getLeaf(false).openFile(app.vault.getAbstractFileByPath(${JSON.stringify(pfad)})); return true;`);
+  await warte(1000);
+  await clearNotices(cdp);
+  const lies = `return await app.vault.read(app.vault.getAbstractFileByPath(${JSON.stringify(pfad)}));`;
+  const befehl = `app.commands.executeCommandById(${JSON.stringify(PLUGIN_ID + ":mail-stopFollowing")}); return true;`;
+  type Diff = { zellen: string[]; knoepfe: string[]; breiten: number[]; text: string };
+  const diffJs = `const t = activeDocument.querySelector(".modal .okit-diff-table"); if (!t) return null; const m = t.closest(".modal");
+    return { zellen: [...t.querySelectorAll("th, td")].map((e) => e.textContent ?? ""), knoepfe: [...m.querySelectorAll(".modal-button-container button")].map((b) => b.textContent ?? ""),
+      breiten: [...t.querySelectorAll("tbody td")].map((e) => Math.round(e.getBoundingClientRect().width)), text: m.textContent ?? "" };`;
+  const vorher = await evaluieren<string>(cdp, lies);
+  await evaluieren(cdp, befehl);
+  const d1 = await pollUntil<Diff>(cdp, diffJs, 8000, 100);
+  if (d1 === null) { pruefe("V36", false, `keine Befehlsvorschau — ${await meldungen(cdp)}`); return; }
+  await bild(cdp, "befehlsvorschau");
+  await dialogKnopf(cdp, d1.knoepfe[0]!);
+  await warte(800);
+  const abgebrochen = (await evaluieren<string>(cdp, lies)) === vorher;
+  await evaluieren(cdp, befehl);
+  const d2 = await pollUntil<Diff>(cdp, diffJs, 8000, 100);
+  if (d2) await dialogKnopf(cdp, d2.knoepfe.at(-1)!);
+  const gesetzt = await pollUntil<boolean>(cdp, `return (await app.vault.read(app.vault.getAbstractFileByPath(${JSON.stringify(pfad)}))).includes("mail_follow: false") ? true : null;`, 8000, 150);
+  pruefe("V36",
+    d1.zellen.join("|").includes("mail_follow") && d1.knoepfe.length === 2 && d1.breiten.every((b) => b >= 60) && abgebrochen && gesetzt === true,
+    `Zellen ${d1.zellen.join(" | ")}; Knöpfe ${d1.knoepfe.join("/")}; Spaltenbreiten ${d1.breiten.join("/")} px; Abbrechen unverändert: ${String(abgebrochen)}; Ausführen setzt das Feld: ${String(gesetzt)}`);
+  // Zurueck auf einen leeren Zielordner: die folgenden Punkte zaehlen Notizen.
+  await evaluieren(cdp, `const f = app.vault.getFolderByPath(${JSON.stringify(EML_ZIEL)}); if (f) await app.vault.delete(f, true); return true;`);
+  await warte(800);
+}
+
+/** V32: ein Ordner mit 500 Mails. Gemessen werden Zeit bis zur Vorschau, das Aufklappen der grossen Gruppe, Import und Ruecknahme. */
+async function emlViele(cdp: Cdp): Promise<void> {
+  await clearNotices(cdp);
+  const vorlage = emlText("viele-N@example.org", "Viele N", "Text N");
+  await evaluieren(cdp, `for (let n = 0; n < ${String(VIELE_ANZAHL)}; n++) await app.vault.create(${JSON.stringify(EML_VIELE)} + "/v" + n + ".eml", ${JSON.stringify(vorlage)}.split("N@").join(n + "@").replace("Viele N", "Viele " + n).replace("Text N", "Text " + n)); return true;`);
+  await warte(1500);
+  const t0 = Date.now();
+  if (!(await importStarten(cdp, EML_VIELE))) { pruefe("V32", false, "Ordner im Suchdialog nicht waehlbar"); return; }
+  const v = await vorschau(cdp, 60_000);
+  const bisVorschau = Date.now() - t0;
+  if (v === null) { pruefe("V32", false, `keine Vorschau binnen 60 s — ${await meldungen(cdp)}`); return; }
+  const klapp = await evaluieren<{ ms: number; sichtbar: boolean; knopfSichtbar: boolean; hoehe: number }>(cdp,
+    `const m = activeDocument.querySelector(".mailstone-import-preview"); const s = m.querySelector(".okit-plan-summary"); const t = performance.now(); s.click();
+     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+     const ms = Math.round(performance.now() - t); const zeile = m.querySelector(".okit-plan-row"); const body = m.querySelector(".mailstone-import-body"); body.scrollTop = body.scrollHeight;
+     const k = [...m.querySelectorAll(".modal-button-container button")].at(-1).getBoundingClientRect();
+     return { ms, sichtbar: zeile.getBoundingClientRect().height > 0, knopfSichtbar: k.height > 0 && k.bottom <= activeWindow.innerHeight, hoehe: Math.round(body.getBoundingClientRect().height) };`);
+  await bild(cdp, "vorschau-500");
+  const t1 = Date.now();
+  await dialogKnopf(cdp, "Import");
+  const alle = await warteNotizen(cdp, VIELE_ANZAHL, 120_000);
+  const importMs = Date.now() - t1;
+  await warteMeldung(cdp, "Undo last .eml import", 60_000);
+  await clearNotices(cdp);
+  const t2 = Date.now();
+  const frage = await ruecknahmeFragen(cdp);
+  const frageMs = Date.now() - t2;
+  const t3 = Date.now();
+  await dialogKnopf(cdp, "Undo import");
+  const zurueck = await warteNotizen(cdp, 0, 120_000);
+  await warteMeldung(cdp, "Import undone", 120_000);
+  const undoMs = Date.now() - t3;
+  pruefe("V32",
+    v.gruppen.join() === `New notes: ${String(VIELE_ANZAHL)}` && v.zeilen === VIELE_ANZAHL && klapp.sichtbar && klapp.knopfSichtbar && alle === true && frage !== null && zurueck === true,
+    `Vorschau nach ${String(bisVorschau)} ms (${String(v.zeilen)} Zeilen), Aufklappen ${String(klapp.ms)} ms, Knöpfe im Fenster: ${String(klapp.knopfSichtbar)} (Rollbereich ${String(klapp.hoehe)} px); Import ${String(importMs)} ms, Rückfrage nach ${String(frageMs)} ms, Rücknahme ${String(undoMs)} ms, alle Notizen: ${String(alle)}, danach weg: ${String(zurueck)}`);
+}
+
+// ── Verbindungstest (Gegenstellen: scripts/fake-imap.mjs, scripts/fake-smtp.mjs) ─────────
+
+const FAKE_SMTP_PORT = PORT + 3000;
+const PROBE_KONTO = SMOKE_ACCOUNT_ID + "-probe";
+const GUTES_PASSWORT = "gui-smoke-kein-echtes-passwort";
+const FALSCHES_PASSWORT = "falsches-passwort";
+
+async function fakeStarten(skript: string, env: Record<string, string>): Promise<{ ende: () => Promise<void> }> {
+  const kind = spawn(process.execPath, [join(REPO_ROOT, "scripts", skript)], { env: { ...process.env, ...env }, stdio: ["ignore", "pipe", "pipe"] });
+  const ende = beimAbbruch(async () => { kind.kill(); }, `${skript} beenden`);
+  await new Promise<void>((bereit, scheitert) => {
+    const frist = setTimeout(() => scheitert(new Error(`${skript} startet nicht`)), 5000);
+    kind.stdout.on("data", (d) => { if (String(d).includes("listening")) { clearTimeout(frist); bereit(); } });
+  });
+  return { ende: () => ende.schliesse() };
+}
+
+type Zeile = { klassen: string; text: string };
+type Probe = { imap: Zeile; smtp: Zeile; seite: string };
+
+/** Richtet das Testkonto im Speicher ein, oeffnet seinen Dialog ueber die Einstellungen und drueckt „Test connection“. */
+async function verbindungstest(cdp: Cdp, opts: { imapPort: number; smtpPort: number; passwort: string; archiv: string }, bildName?: string): Promise<Probe | null> {
+  await evaluieren(cdp,
+    `const p = app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}]; const id = ${JSON.stringify(PROBE_KONTO)};
+     p.settings.accounts = [{ id, label: "GUI-Smoke Probe", imap: { host: "127.0.0.1", port: ${String(opts.imapPort)}, tls: "none" },
+       smtp: { host: "127.0.0.1", port: ${String(opts.smtpPort)}, tls: "none" }, username: "smoke@example.invalid", secretId: "mailstone-" + id,
+       identities: [], defaultIdentityId: "", folders: { inbox: "INBOX", allowlist: "Vault", archive: ${JSON.stringify(opts.archiv)}, sent: "Sent" },
+       sync: { enabled: false, intervalMin: 6000, followThreads: false, subfolders: false } }];
+     app.secretStorage.setSecret("mailstone-" + id, ${JSON.stringify(opts.passwort)});
+     app.setting.open(); app.setting.openTabById(${JSON.stringify(PLUGIN_ID)});
+     // Die Kontenliste des Tabs entsteht aus dem Stand beim Zeichnen: neu zeichnen, sonst oeffnet „Edit“ ein Konto von vorhin.
+     app.setting.pluginTabs.find((t) => t.id === ${JSON.stringify(PLUGIN_ID)})?.update?.(); return true;`);
+  await warte(1500);
+  let fenster: Cdp | null = null;
+  const frist = Date.now() + 12_000;
+  while (fenster === null && Date.now() < frist) {
+    fenster = await attachTo("settings", PORT, VAULT).catch(() => null);
+    if (fenster === null) await warte(700);
+  }
+  const ziele = fenster ? [fenster, cdp] : [cdp];
+  const suche = async <T>(js: string, ms: number): Promise<{ wo: Cdp; wert: T } | null> => {
+    const bis = Date.now() + ms;
+    while (Date.now() < bis) {
+      for (const wo of ziele) {
+        const wert = await wo.evaluate<T | null>(js).catch(() => null);
+        if (wert !== null && wert !== undefined) return { wo, wert };
+      }
+      await warte(200);
+    }
+    return null;
+  };
+  try {
+    const offen = await suche<boolean>(`const z = [...document.querySelectorAll(".setting-item")].find((x) => x.querySelector(".setting-item-name")?.textContent === "GUI-Smoke Probe"); const b = z && [...z.querySelectorAll("button")].find((x) => x.textContent === "Edit"); if (!b) return null; b.click(); return true;`, 8000);
+    if (!offen) {
+      for (const wo of ziele) console.log(`  Probe: kein „Edit“ — Knöpfe: ${String(await wo.evaluate(`[...document.querySelectorAll("button")].map((b) => b.textContent || b.getAttribute("aria-label")).slice(0, 40).join("|")`).catch((e: unknown) => String(e)))}`);
+      return null;
+    }
+    const getippt = await suche<boolean>(`const m = document.querySelector(".mailstone-probe")?.closest(".modal"); if (!m) return null; const b = [...m.querySelectorAll("button")].find((x) => x.textContent === "Test connection"); if (!b) return null; b.click(); return true;`, 8000);
+    if (!getippt) return null;
+    const ergebnis = await suche<Probe>(
+      `const z = (p) => { const e = document.querySelector(".mailstone-probe-" + p); return e && /is-(ok|error|warning)/.test(e.className) ? { klassen: e.className, text: e.textContent ?? "" } : null; };
+       const imap = z("imap"), smtp = z("smtp"); return imap && smtp ? { imap, smtp, seite: document.body.innerText } : null;`, 25_000);
+    if (ergebnis && bildName) {
+      await getippt.wo.evaluate(`document.querySelector(".mailstone-probe").scrollIntoView({ block: "center" })`).catch(() => undefined);
+      await warte(300);
+      await bild(cdp, bildName, getippt.wo);
+    }
+    await suche<boolean>(`const m = document.querySelector(".mailstone-probe")?.closest(".modal"); if (!m) return null; [...m.querySelectorAll("button")].find((x) => x.textContent === "Cancel").click(); return true;`, 3000);
+    return ergebnis?.wert ?? null;
+  } finally {
+    fenster?.close();
+    await schliesseEinstellungen(cdp);
+    await warte(500);
+  }
+}
+
+const zeigt = (z: Probe | null): string => (z ? `IMAP „${z.imap.text}“ [${z.imap.klassen.replace(/.*(is-\w+).*/, "$1")}], SMTP „${z.smtp.text}“ [${z.smtp.klassen.replace(/.*(is-\w+).*/, "$1")}]` : "keine zwei Ergebniszeilen");
+const ist = (z: Zeile, phase: "ok" | "error" | "warning"): boolean => z.klassen.includes(`is-${phase}`);
+
+async function verbindungstests(cdp: Cdp): Promise<void> {
+  const imap = await fakeStarten("fake-imap.mjs", { PORT: String(FAKE_IMAP_PORT) });
+  const smtp = await fakeStarten("fake-smtp.mjs", { PORT: String(FAKE_SMTP_PORT), FAKE_SMTP_DIR: join(tmpdir(), `mailstone-smoke-smtp-${String(PORT)}`) });
+  try {
+    const gut = { imapPort: FAKE_IMAP_PORT, smtpPort: FAKE_SMTP_PORT, passwort: GUTES_PASSWORT, archiv: "Archive" };
+    const a = await verbindungstest(cdp, gut, "probe-gut");
+    pruefe("V33", a !== null && ist(a.imap, "ok") && ist(a.smtp, "ok") && a.imap.text.includes("INBOX") && !a.seite.includes(GUTES_PASSWORT), zeigt(a));
+    const falsch = await verbindungstest(cdp, { ...gut, passwort: FALSCHES_PASSWORT }, "probe-falsches-passwort");
+    const fehlt = await verbindungstest(cdp, { ...gut, archiv: "Fehlt" }, "probe-fehlender-ordner");
+    pruefe("V34",
+      falsch !== null && ist(falsch.imap, "error") && ist(falsch.smtp, "ok") && !falsch.seite.includes(FALSCHES_PASSWORT) &&
+        fehlt !== null && !ist(fehlt.imap, "ok") && fehlt.imap.text.includes("Fehlt") && ist(fehlt.smtp, "ok"),
+      `falsches Passwort: ${zeigt(falsch)}; fehlender Ordner: ${zeigt(fehlt)}`);
+    const tot = await verbindungstest(cdp, { ...gut, imapPort: TOTER_PORT, smtpPort: TOTER_PORT }, "probe-toter-port");
+    pruefe("V35", tot !== null && ist(tot.imap, "error") && ist(tot.smtp, "error") && !tot.imap.text.includes("Set a password") && !tot.seite.includes(GUTES_PASSWORT), zeigt(tot));
+  } finally {
+    await evaluieren(cdp, `${SECRET_WEG(JSON.stringify("mailstone-" + PROBE_KONTO))} return true;`).catch(() => undefined);
+    await imap.ende();
+    await smtp.ende();
+  }
+}
+
 // ── Lauf ────────────────────────────────────────────────────────────────────────────────
 
 /** Die offene CDP-Verbindung, damit der Abbruchpfad sie schliessen kann.
@@ -1725,6 +2090,14 @@ async function main(): Promise<void> {
 
     console.log("── Versand-Plugin-API (kein echter Versand, s. Kommentar an der Funktion)");
     await versandApiPruefen(cdp);
+    console.log("");
+
+    console.log("── Verbindungstest (Gegenstellen: Fake-IMAP und Fake-SMTP)");
+    await verbindungstests(cdp);
+    console.log("");
+
+    console.log("── .eml-Import: Vorschau, Import, Rücknahme");
+    await emlImport(cdp);
     console.log("");
   } finally {
     // Aufräumen darf nie am Ergebnis hängen: auch ein abgebrochener Lauf gibt den Vault so
