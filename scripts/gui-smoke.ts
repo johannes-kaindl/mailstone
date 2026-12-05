@@ -1573,8 +1573,9 @@ async function geteilterAnhang(cdp: Cdp): Promise<void> {
   try {
     if (!(await importieren(1)) || !(await importieren(2))) { pruefe("V37", false, `Import nicht gelaufen — ${await meldungen(cdp)}`); return; }
     const geteilt = await anhaenge();
-    const zwei = (await zielNotizen(cdp)).find((x) => x.includes("Geteilt 2"))!;
-    await evaluieren(cdp, `const f = app.vault.getAbstractFileByPath(${JSON.stringify(zwei)}); await app.vault.modify(f, (await app.vault.read(f)) + "\nvon Hand\n"); return true;`);
+    const zwei = await evaluieren<string | null>(cdp, `for (const f of app.vault.getMarkdownFiles()) if (f.path.startsWith(${JSON.stringify(EML_ZIEL + "/")}) && (await app.vault.read(f)).includes("Text 2")) return f.path; return null;`);
+    if (!zwei) { pruefe("V37", false, `Notiz der zweiten Mail nicht gefunden: ${JSON.stringify(await zielNotizen(cdp))}`); return; }
+    await evaluieren(cdp, `const f = app.vault.getAbstractFileByPath(${JSON.stringify(zwei)}); await app.vault.modify(f, (await app.vault.read(f)) + "\\nvon Hand\\n"); return true;`);
     await warte(2000);
     const frage = await zuruecknehmen();
     const bleibt = await anhaenge();
