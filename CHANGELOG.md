@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.18.0] — 2026-12-05
+
 ### Added
 - **Commands for Obsidian’s command line interface** (see *Command line* in the README): `mailstone:status`, the previews `mailstone:relink`, `mailstone:remove-eml` and `mailstone:stop-following` (applying stays in the app), and `mailstone:revoke-sender`, which takes back a plugin’s permission to send without asking. None of them contacts a mail server or sends a mail.
 
