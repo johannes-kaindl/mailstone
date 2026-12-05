@@ -97,7 +97,7 @@
 
 ### Taking an import back
 
-Run **Mailstone: Undo last .eml import**. A confirmation lists what goes to the trash and which notes get their previous content back. Files you changed since the import stay as they are, empty folders remain, and a note you moved afterwards is not found.
+Run **Mailstone: Undo last .eml import**. A confirmation lists what goes to the trash and which notes get their previous content back. Files you changed since the import stay as they are. If a note stays (edited, moved or deleted by you), its `.eml` copy and attachments stay too. Empty folders remain, and a note you moved afterwards is not taken back. The safety copies of the last 10 imports are always kept; older ones are thinned out, and a thinned-out import can no longer be undone.
 
 ## The inbox tab
 

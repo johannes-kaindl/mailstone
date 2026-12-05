@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.127.0, src/apps/mailstone/core/mirror/profile.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.127.1, src/apps/mailstone/core/mirror/profile.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 export type FmVal = string | number | boolean | string[];
 export const MAIL_SERVER_FIELDS = ["title", "date", "time", "from", "to", "cc", "subject", "in_reply_to", "references", "attachments", "richtung"] as const;
 export type MailServerField = (typeof MAIL_SERVER_FIELDS)[number];

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.127.0, src/apps/mailstone/core/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.127.1, src/apps/mailstone/core/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { slugify } from "../../../code-kit/slug";
 import { mergeSettings } from "../../../code-kit/settings";
 import { secretIdFor as kitSecretIdFor } from "../../../code-kit/secrets";

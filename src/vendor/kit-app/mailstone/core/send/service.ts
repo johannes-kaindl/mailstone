@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.127.0, src/apps/mailstone/core/send/service.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.127.1, src/apps/mailstone/core/send/service.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // SendService: bindet Identitaets-/Konto-Aufloesung, MIME-Bau (buildMime) und SMTP-Versand
 // (smtpSend) zu einem einzigen Aufruf zusammen. Kein Node-/Obsidian-Import (siehe
 // scripts/check-pure.mjs) — Secrets, Transport-Factory und Uhrzeit kommen als Deps von aussen.

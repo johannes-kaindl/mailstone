@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.127.0, src/apps/mailstone/core/thread/create-links.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.127.1, src/apps/mailstone/core/thread/create-links.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Der Vorgangswert NEUER Notizen beim Anlegen (E24, Welle 36). Keine volle Gruppierung: die neue
 // Notiz uebernimmt den Wert ihrer Vorgaengerin; hat die Vorgaengerin keinen, ist sie die Wurzel; ohne
 // Vorgaengerin ist die neue Notiz ihre eigene Wurzel. Die volle Gruppierung (`group.ts`) laeuft nur im

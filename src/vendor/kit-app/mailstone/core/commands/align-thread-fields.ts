@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.127.0, src/apps/mailstone/core/commands/align-thread-fields.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.127.1, src/apps/mailstone/core/commands/align-thread-fields.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { setFrontmatterFields } from "../merge/merge";
 import type { NotePlan } from "../mirror/plan";
 import { rawToFmValue, valueEquals, type FmValue } from "../../../../kit/frontmatter";

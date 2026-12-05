@@ -7,7 +7,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Added
 
 - *Import .eml files from a vault folder* shows a preview (new, updated, skipped with the reason) with Cancel and Import before anything is written. What changes between the preview and your confirmation is skipped, never overwritten.
-- New command *Undo last .eml import*: a safety copy is taken before every import; after a confirmation, files the import created go to the trash and notes it updated get their previous content back. Files changed since stay as they are.
+- New command *Undo last .eml import*: a safety copy is taken before every import; after a confirmation, files the import created go to the trash and notes it updated get their previous content back. Files changed since stay as they are, and so do the `.eml` copy and attachments of a note that stays. The safety copies of the last 10 imports are always kept; older ones are thinned out.
 - The connection test in the account dialog checks IMAP as well (sign in, configured folders, number of mails in the inbox; read-only) and shows two result lines, IMAP and SMTP, instead of a notice.
 
 ### Changed

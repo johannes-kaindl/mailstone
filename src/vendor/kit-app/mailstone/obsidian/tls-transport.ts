@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.127.0, src/apps/mailstone/obsidian/tls-transport.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.127.1, src/apps/mailstone/obsidian/tls-transport.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Node-Socket-Transport hinter Platform.isDesktop-Guard (Spec § 1.1/§ 5). Implementiert
 // SocketTransport aus src/core/net/types.ts mit einem echten TCP/TLS-Socket — ausserhalb von
 // src/core/, damit core frei von obsidian-/node-Imports bleibt (siehe scripts/check-pure.mjs).

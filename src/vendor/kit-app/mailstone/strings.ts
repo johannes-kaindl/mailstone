@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.127.0, src/apps/mailstone/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.127.1, src/apps/mailstone/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { defineStrings, pickLang, setLang } from "../../code-kit/i18n";
 
 export const en = {
@@ -21,7 +21,7 @@ export const en = {
   "import.preview.title": "Import .eml files",
   "import.preview.heading": "Folder {0}",
   "import.preview.nothing": "There is nothing to write.",
-  "import.preview.undoNote": "A safety copy is taken first; the command “{0}” undoes the import.",
+  "import.preview.undoNote": "A safety copy is taken first; the command “{0}” undoes the import. The copies of the last {1} imports are always kept, older ones are thinned out.",
   "import.preview.create": "New notes: {0}",
   "import.preview.update": "Notes to update: {0}",
   "import.preview.skip": "Skipped: {0}",
@@ -44,9 +44,10 @@ export const en = {
   "import.undo.remove": "Moved to the trash (as your vault settings say): {0} notes and {1} other files (.eml, attachments).",
   "import.undo.restore": "Notes restored to their previous content: {0}.",
   "import.undo.kept": "Changed since the import and left as they are: {0}.",
+  "import.undo.keptWithNote": "Left because their note stays (.eml, attachments): {0}.",
   "import.undo.confirm": "Undo import",
   "import.undo.done": "Import undone: {0} notes and {1} other files removed, {2} notes restored.",
-  "import.undo.leftover": "{0} files changed since the import and were left as they are.",
+  "import.undo.leftover": "{0} files were left as they are (changed since the import, or belonging to a note that stays).",
   "import.undo.failed": "{0} files could not be undone: {1}",
   "pseudonymize.reason.not-ready": "The plugin pseudonymizer is not ready yet.",
   "pseudonymize.reason.deferred": "The mail has passages the pseudonymizer wants you to review first.",
@@ -422,7 +423,7 @@ export const de: typeof en = {
   "import.preview.title": ".eml-Dateien importieren",
   "import.preview.heading": "Ordner {0}",
   "import.preview.nothing": "Es gibt nichts zu schreiben.",
-  "import.preview.undoNote": "Vorher wird eine Sicherung angelegt; der Befehl „{0}“ nimmt den Import zurück.",
+  "import.preview.undoNote": "Vorher wird eine Sicherung angelegt; der Befehl „{0}“ nimmt den Import zurück. Die Sicherungen der letzten {1} Importe bleiben immer, ältere werden ausgedünnt.",
   "import.preview.create": "Neue Notizen: {0}",
   "import.preview.update": "Zu aktualisierende Notizen: {0}",
   "import.preview.skip": "Übersprungen: {0}",
@@ -445,9 +446,10 @@ export const de: typeof en = {
   "import.undo.remove": "In den Papierkorb (wie in den Vault-Einstellungen): {0} Notizen und {1} weitere Dateien (.eml, Anhänge).",
   "import.undo.restore": "Notizen, die den vorherigen Inhalt zurückbekommen: {0}.",
   "import.undo.kept": "Seit dem Import geändert, bleiben, wie sie sind: {0}.",
+  "import.undo.keptWithNote": "Bleiben, weil ihre Notiz bleibt (.eml, Anhänge): {0}.",
   "import.undo.confirm": "Import zurücknehmen",
   "import.undo.done": "Import zurückgenommen: {0} Notizen und {1} weitere Dateien entfernt, {2} Notizen wiederhergestellt.",
-  "import.undo.leftover": "{0} Dateien wurden seit dem Import geändert und blieben, wie sie sind.",
+  "import.undo.leftover": "{0} Dateien blieben, wie sie sind (seit dem Import geändert oder zu einer Notiz gehörig, die bleibt).",
   "import.undo.failed": "{0} Dateien ließen sich nicht zurücknehmen: {1}",
   "pseudonymize.reason.not-ready": "Das Plugin pseudonymizer ist noch nicht bereit.",
   "pseudonymize.reason.deferred": "Die Mail hat Stellen, die der Pseudonymizer erst von dir prüfen lassen will.",

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.127.0, src/apps/mailstone/core/merge/merge.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.127.1, src/apps/mailstone/core/merge/merge.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { parseFrontmatter, serializeFrontmatter, type FmValue } from "../../../../kit/frontmatter";
 import { patchFrontmatter, type FmLiteral, type FrontmatterPatchResult } from "../../../../kit/frontmatter-patch";
 import type { FmVal } from "../mirror/profile";

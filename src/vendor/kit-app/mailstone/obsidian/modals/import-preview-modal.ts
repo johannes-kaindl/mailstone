@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.127.0, src/apps/mailstone/obsidian/modals/import-preview-modal.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.127.1, src/apps/mailstone/obsidian/modals/import-preview-modal.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die Vorschau vor dem `.eml`-Import: eine Plan-Karte (Kit `plan-card`) mit Neu, Aktualisiert, Uebersprungen (mit Grund), Zurueckgestellt und
 // Unlesbar, darunter Abbrechen und Importieren nach der Confirm-Grammatik (UI-STANDARD § 2). Sie zeigt nur den Plan; geschrieben wird erst
 // nach dem Bestaetigen (`obsidian/import-eml.ts`).
@@ -8,6 +8,7 @@ import { renderPlanCard, type PlanCardGroup, type PlanCardModel, type PlanCardRo
 import type { NotePlan } from "../../core/mirror/plan";
 import { writeCount, type ImportPlan, type ImportPlanItem } from "../import-eml";
 import { noMailText } from "../transform-text";
+import { IMPORT_RUNS_KEPT } from "../import-runs";
 
 /** Bis so viele Zeilen steht eine Gruppe offen: bei einem grossen Import bleibt die Karte so auf einen Blick lesbar. */
 const OPEN_UP_TO = 20;
@@ -29,7 +30,7 @@ export function importPreviewModel(plan: ImportPlan, undoName: string): PlanCard
   const writes = writeCount(plan);
   return {
     heading: t("import.preview.heading", plan.folder),
-    ...(writes === 0 ? { reasons: [t("import.preview.nothing")] } : { notes: [t("import.preview.undoNote", undoName)] }),
+    ...(writes === 0 ? { reasons: [t("import.preview.nothing")] } : { notes: [t("import.preview.undoNote", undoName, IMPORT_RUNS_KEPT)] }),
     unchanged: { count: unchanged, text: (n) => t("import.preview.unchanged", n) },
     groups: [
       ...group("create", "import.preview.create", of("create").map((it, i) => rowOf(it, i, fromSource(it)))),
