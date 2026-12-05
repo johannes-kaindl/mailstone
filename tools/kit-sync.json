@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.117.0"
+      "ref": "0.126.0"
     },
     "code-kit": {
-      "ref": "0.97.0"
+      "ref": "0.105.0"
     }
   },
   "targets": [
@@ -33,8 +33,8 @@
         "bytes-equal",
         "frontmatter-field",
         "settings_schema",
-        {"name": "is-record", "ref": "0.103.0"},
-        {"name": "cli-contract", "ref": "0.103.0"},
+        "is-record",
+        "cli-contract",
         "num",
         "data-url",
         "typed-emitter",
@@ -86,7 +86,7 @@
       "from": "src/testing",
       "modules": [
         "kit-css",
-        {"name": "obsidian-mock", "ref": "0.121.0"},
+        "obsidian-mock",
         "window-timers"
       ]
     },
@@ -132,7 +132,7 @@
       "modules": [
         "pick-note",
         "safe-file-name",
-        {"name": "cli-actions", "ref": "0.121.0"}
+        "cli-actions"
       ],
       "rewrite": [
         [
