@@ -130,6 +130,7 @@ const NAMEN = {
   V34: "V34 Verbindungstest: falsches Passwort und fehlender Ordner werden in der Zeile benannt",
   V35: "V35 Verbindungstest: toter Port ergibt zwei Fehlerzeilen ohne Passwort",
   V36: "V36 Befehlsvorschau zeigt den Feld-Diff, Abbrechen schreibt nichts, Ausführen setzt das Feld",
+  V37: "V37 Ein von zwei Importen genutzter Anhang bleibt, solange die zweite Notiz bleibt; ohne sie geht er",
 } as const;
 type PunktId = keyof typeof NAMEN;
 const bilanz = createBilanz({ punkte: Object.values(NAMEN) });
@@ -1486,6 +1487,7 @@ async function emlImport(cdp: Cdp): Promise<void> {
 
     await befehlsvorschau(cdp);
     await emlViele(cdp);
+    await geteilterAnhang(cdp);
   } finally {
     await evaluieren(cdp, `${weg} app.vault.setConfig("trashOption", ${JSON.stringify(papierkorb ?? "system")}); return true;`).catch(() => undefined);
     await ende.schliesse();
@@ -1528,6 +1530,68 @@ async function befehlsvorschau(cdp: Cdp): Promise<void> {
   // Zurueck auf einen leeren Zielordner: die folgenden Punkte zaehlen Notizen.
   await evaluieren(cdp, `const f = app.vault.getFolderByPath(${JSON.stringify(EML_ZIEL)}); if (f) await app.vault.delete(f, true); return true;`);
   await warte(800);
+}
+
+/** V37: zwei Importe nutzen denselben Anhang. Bleibt die zweite Notiz, bleibt die Datei auch beim Zuruecknehmen des ersten Imports; Gegenprobe
+ *  im selben Punkt: zeigt niemand mehr auf sie, geht sie (der Link-Index des echten Obsidian ist also vollstaendig genug, um das zu sagen). */
+async function geteilterAnhang(cdp: Cdp): Promise<void> {
+  const datei = "gui-smoke-geteilt.pdf";
+  const ordner = [`${EML_WURZEL}/geteilt-1`, `${EML_WURZEL}/geteilt-2`];
+  const mail = (n: number): string =>
+    `From: a@example.org\r\nTo: b@example.org\r\nSubject: Geteilt ${String(n)}\r\nDate: Tue, 19 Aug 2026 16:00:00 +0200\r\nMessage-ID: <geteilt-${String(n)}@example.org>\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary="b"\r\n\r\n--b\r\nContent-Type: text/plain\r\n\r\nText ${String(n)}\r\n--b\r\nContent-Type: application/pdf; name="${datei}"\r\nContent-Disposition: attachment; filename="${datei}"\r\nContent-Transfer-Encoding: base64\r\n\r\nQUJD\r\n--b--\r\n`;
+  const anhaenge = (): Promise<string[]> => evaluieren<string[]>(cdp, `return app.vault.getFiles().filter((f) => f.name === ${JSON.stringify(datei)}).map((f) => f.path);`);
+  const leeren = `for (const f of app.vault.getFiles().filter((x) => x.name === ${JSON.stringify(datei)})) await app.vault.delete(f);
+    const z = app.vault.getFolderByPath(${JSON.stringify(EML_ZIEL)}); if (z) await app.vault.delete(z, true);
+    const d = app.vault.configDir + "/plugins/${PLUGIN_ID}/snapshots/by-run"; if (await app.vault.adapter.exists(d)) await app.vault.adapter.rmdir(d, true);`;
+  const importieren = async (n: number): Promise<boolean> => {
+    await clearNotices(cdp);
+    await importStarten(cdp, ordner[n - 1]!);
+    if ((await vorschau(cdp)) === null) return false;
+    await dialogKnopf(cdp, "Import");
+    const da = (await warteNotizen(cdp, n, 15_000)) === true;
+    await warteMeldung(cdp, "Undo last .eml import");
+    await warte(2000);
+    return da;
+  };
+  const zuruecknehmen = async (): Promise<string | null> => {
+    await clearNotices(cdp);
+    const frage = await ruecknahmeFragen(cdp);
+    if (frage === null) return null;
+    await bild(cdp, "ruecknahme-geteilt");
+    await dialogKnopf(cdp, "Undo import");
+    await warteMeldung(cdp, "Import undone");
+    await warte(1500);
+    return frage;
+  };
+  const vorher = await evaluieren<boolean>(cdp, `const p = app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}]; const v = p.settings.profile.saveAttachments;
+    p.settings.profile = { ...p.settings.profile, saveAttachments: true };
+    ${leeren}
+    for (const o of ${JSON.stringify(ordner)}) await app.vault.createFolder(o);
+    await app.vault.create(${JSON.stringify(`${ordner[0]!}/a.eml`)}, ${JSON.stringify(mail(1))});
+    await app.vault.create(${JSON.stringify(`${ordner[1]!}/b.eml`)}, ${JSON.stringify(mail(2))});
+    return v === true;`);
+  try {
+    if (!(await importieren(1)) || !(await importieren(2))) { pruefe("V37", false, `Import nicht gelaufen — ${await meldungen(cdp)}`); return; }
+    const geteilt = await anhaenge();
+    const zwei = (await zielNotizen(cdp)).find((x) => x.includes("Geteilt 2"))!;
+    await evaluieren(cdp, `const f = app.vault.getAbstractFileByPath(${JSON.stringify(zwei)}); await app.vault.modify(f, (await app.vault.read(f)) + "\nvon Hand\n"); return true;`);
+    await warte(2000);
+    const frage = await zuruecknehmen();
+    const bleibt = await anhaenge();
+    const restNotizen = await zielNotizen(cdp);
+    // Gegenprobe: ohne die zweite Notiz zeigt niemand mehr auf die Datei, dann geht sie mit ihrem Import.
+    await evaluieren(cdp, `${leeren} return true;`);
+    await warte(1000);
+    if (!(await importieren(1))) { pruefe("V37", false, "Gegenprobe: Import nicht gelaufen"); return; }
+    const frei = await zuruecknehmen();
+    const nachFrei = await anhaenge();
+    pruefe("V37",
+      geteilt.length === 1 && frage !== null && frage.includes("still links them") && frage.includes(datei) && bleibt.length === 1 && restNotizen.length === 1 && restNotizen[0] === zwei &&
+        frei !== null && !frei.includes("still links them") && nachFrei.length === 0,
+      `Anhang nach zwei Importen: ${String(geteilt.length)}; Rückfrage nennt ihn unter „bleiben“: ${String(frage?.includes("still links them"))}; danach Anhang ${String(bleibt.length)}, Notizen ${JSON.stringify(restNotizen)}; Gegenprobe ohne zweite Notiz: Anhang ${String(nachFrei.length)}, Hinweis „noch verlinkt“: ${String(frei?.includes("still links them"))}`);
+  } finally {
+    await evaluieren(cdp, `${leeren} const p = app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}]; p.settings.profile = { ...p.settings.profile, saveAttachments: ${String(vorher)} }; return true;`).catch(() => undefined);
+  }
 }
 
 /** V32: ein Ordner mit 500 Mails. Gemessen werden Zeit bis zur Vorschau, das Aufklappen der grossen Gruppe, Import und Ruecknahme. */

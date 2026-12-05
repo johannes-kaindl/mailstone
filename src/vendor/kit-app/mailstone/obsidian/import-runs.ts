@@ -3,6 +3,7 @@
 // Import zuruecknimmt. Angelegtes geht in den Papierkorb (wie in den Vault-Einstellungen), Aktualisiertes bekommt seinen Inhalt von vorher, die
 // Zonen-Pruefsumme dazu. Eine Datei, die seit dem Import geaendert wurde, bleibt unberuehrt und wird genannt. Eine Mail wird als Gruppe
 // behandelt: bleibt ihre Notiz (geaendert, nicht pruefbar, verschoben oder vom Nutzer geloescht), bleiben auch ihre `.eml` und Anhaenge.
+// Darueber hinaus geht eine solche Datei nur, wenn keine Notiz, die bleibt, sie einbettet oder verlinkt (`stillLinked`).
 import type { App } from "obsidian";
 import { listRuns, restoreRun, startRunSnapshot, type RestoreRunResult, type RunHandle, type RunInfo } from "../../../kit-obsidian/run-snapshot";
 import type { ConfirmOptions } from "../../../kit-obsidian/confirm";
@@ -58,9 +59,13 @@ export interface ImportUndo {
   kept: string[];
   /** `.eml` und Anhaenge, die bleiben, weil ihre Notiz bleibt. */
   keptWithNote: string[];
+  /** `.eml` und Anhaenge, die bleiben, weil eine bleibende Notiz oder ein Canvas auf sie zeigt, oder weil sich das nicht sicher sagen laesst. */
+  keptLinked: string[];
 }
 
 const isNote = (path: string): boolean => path.toLowerCase().endsWith(".md");
+/** `.eml` oder Anhang (auch ein Anhang namens `*.md`), also keine Notiz des Imports. */
+const isFile = (path: string, grouped: ReadonlySet<string>): boolean => grouped.has(path) || !isNote(path);
 const folderOf = (meta: Record<string, unknown> | undefined): string => (typeof meta?.["folder"] === "string" ? meta["folder"] : "");
 
 const groupsOf = (meta: Record<string, unknown> | undefined): MailFiles[] =>
@@ -77,14 +82,39 @@ function noteLets(manifest: RunManifest, note: string, steps: readonly RunRestor
   return step.decision === "done" && manifest.entries.find((e) => e.path === note)?.afterAbsent === true;
 }
 
-function describe(manifest: RunManifest, steps: readonly RunRestoreStep[]): Pick<ImportUndo, "removeNotes" | "removeFiles" | "restoreNotes" | "kept" | "keptWithNote"> {
+/** Welche der `files` noch gebraucht werden: eine bleibende Notiz bettet sie ein oder verlinkt sie (`metadataCache.resolvedLinks`, auch Notizen,
+ *  die nie zu einem Import gehoerten), oder ein Canvas nennt ihren Namen. `leaving`: Notizen, die im selben Zug gehen, zaehlen nicht. Fehlt auch
+ *  nur einer bleibenden Notiz der Eintrag im Index (oder der Index ganz) oder ist ein Canvas nicht lesbar, ist nichts sicher: dann bleiben alle. */
+async function stillLinked(app: App, files: readonly string[], leaving: ReadonlySet<string>): Promise<Set<string>> {
+  const held = new Set<string>();
+  if (files.length === 0) return held;
+  const index = app.metadataCache.resolvedLinks as Record<string, Record<string, number> | undefined> | undefined;
+  for (const note of app.vault.getMarkdownFiles()) {
+    if (leaving.has(note.path)) continue;
+    const targets = index?.[note.path];
+    if (!targets) return new Set(files);
+    for (const f of files) if (f !== note.path && Object.prototype.hasOwnProperty.call(targets, f)) held.add(f);
+  }
+  for (const canvas of app.vault.getFiles().filter((f) => f.extension === "canvas")) {
+    let text: string;
+    try { text = await app.vault.cachedRead(canvas); }
+    catch { return new Set(files); }
+    for (const f of files) if (text.includes(f.slice(f.lastIndexOf("/") + 1))) held.add(f);
+  }
+  return held;
+}
+
+type Described = Pick<ImportUndo, "removeNotes" | "removeFiles" | "restoreNotes" | "kept" | "keptWithNote">;
+
+function describe(manifest: RunManifest, steps: readonly RunRestoreStep[]): Described {
+  const grouped = new Set(groupsOf(manifest.meta).flatMap((g) => g.files));
   const held = new Set(groupsOf(manifest.meta).filter((g) => !noteLets(manifest, g.note, steps, (s) => isRestorable(s))).flatMap((g) => g.files));
   const out = { removeNotes: [] as string[], removeFiles: [] as string[], restoreNotes: [] as string[], kept: [] as string[], keptWithNote: [] as string[] };
   for (const s of steps) {
     if (s.decision === "done") continue;
     if (!isRestorable(s)) { out.kept.push(s.path); continue; }
     if (held.has(s.path)) { out.keptWithNote.push(s.path); continue; }
-    if (s.actions.some((a) => a.op === "delete")) (isNote(s.path) ? out.removeNotes : out.removeFiles).push(s.path);
+    if (s.actions.some((a) => a.op === "delete")) (isFile(s.path, grouped) ? out.removeFiles : out.removeNotes).push(s.path);
     else out.restoreNotes.push(s.path);
   }
   return out;
@@ -96,7 +126,9 @@ export async function findImportToUndo(app: App, pluginId: string): Promise<Impo
   for (const run of runs) {
     if (run.manifest.origin !== IMPORT_ORIGIN) continue;
     const { steps } = await restoreRun(app, { pluginId, id: run.id, dryRun: true });
-    const d = describe(run.manifest, steps);
+    const planned = describe(run.manifest, steps);
+    const linked = await stillLinked(app, planned.removeFiles, new Set(planned.removeNotes));
+    const d = { ...planned, removeFiles: planned.removeFiles.filter((p) => !linked.has(p)), keptLinked: planned.removeFiles.filter((p) => linked.has(p)) };
     if (d.removeNotes.length + d.removeFiles.length + d.restoreNotes.length === 0) continue;
     return { runId: run.id, at: run.manifest.at, folder: folderOf(run.manifest.meta), ...d };
   }
@@ -109,7 +141,7 @@ export interface UndoResult {
   removedNotes: number;
   removedFiles: number;
   restoredNotes: number;
-  /** Alles, was liegen blieb: seit dem Import geaendert oder zu einer Notiz gehoerig, die bleibt. */
+  /** Alles, was liegen blieb: seit dem Import geaendert, zu einer Notiz gehoerig, die bleibt, oder noch verlinkt. */
   kept: string[];
   failed: { path: string; message: string }[];
 }
@@ -122,7 +154,8 @@ const hashesBefore = (meta: Record<string, unknown> | undefined): HashBefore[] =
     : [];
 
 /** Holt einen Import zurueck. Ohne Freigabe: nur Dateien, die noch genau das enthalten, was der Import hinterlassen hat. Zuerst die Notizen,
- *  danach `.eml` und Anhaenge nur der Notizen, die wirklich gegangen sind: aendert sich eine Notiz noch waehrend des Laufs, bleiben ihre Dateien. */
+ *  danach `.eml` und Anhaenge nur der Notizen, die wirklich gegangen sind: aendert sich eine Notiz noch waehrend des Laufs, bleiben ihre Dateien.
+ *  Und davon nur, was nach dem Zuruecknehmen der Notizen niemand mehr verlinkt (`stillLinked`, neu geprueft, nicht aus der Vorschau). */
 export async function undoImport(app: App, pluginId: string, undo: ImportUndo, hashes: UndoHashStore): Promise<UndoResult> {
   const { runs } = await listRuns(app, { pluginId });
   const run = runs.find((r) => r.id === undo.runId);
@@ -130,11 +163,16 @@ export async function undoImport(app: App, pluginId: string, undo: ImportUndo, h
   const { manifest } = run;
   const groups = groupsOf(manifest.meta);
   const grouped = new Set(groups.flatMap((g) => g.files));
-  const first = await restoreRun(app, { pluginId, id: undo.runId, only: manifest.entries.map((e) => e.path).filter((p) => !grouped.has(p)) });
+  const paths = manifest.entries.map((e) => e.path);
+  const first = await restoreRun(app, { pluginId, id: undo.runId, only: paths.filter((p) => !isFile(p, grouped)) });
   const gone = new Set(first.restored);
-  const free = new Set(groups.filter((g) => noteLets(manifest, g.note, first.steps, (s) => gone.has(s.path))).flatMap((g) => g.files));
+  const bound = new Set(groups.filter((g) => !noteLets(manifest, g.note, first.steps, (s) => gone.has(s.path))).flatMap((g) => g.files));
+  const files = paths.filter((p) => isFile(p, grouped));
+  const left = new Set(first.steps.filter((s) => gone.has(s.path) && s.actions.some((a) => a.op === "delete")).map((s) => s.path));
+  const linked = await stillLinked(app, files.filter((p) => !bound.has(p) && app.vault.getAbstractFileByPath(p) !== null), left);
+  const free = new Set(files.filter((p) => !bound.has(p) && !linked.has(p)));
   const second = await restoreRun(app, { pluginId, id: undo.runId, only: [...free] });
-  const held: RestoreRunResult = await restoreRun(app, { pluginId, id: undo.runId, only: [...grouped].filter((p) => !free.has(p)), dryRun: true });
+  const held: RestoreRunResult = await restoreRun(app, { pluginId, id: undo.runId, only: files.filter((p) => !free.has(p)), dryRun: true });
   const restored = [...first.restored, ...second.restored];
   const done = new Set(restored);
   for (const h of hashesBefore(manifest.meta)) {
@@ -146,7 +184,7 @@ export async function undoImport(app: App, pluginId: string, undo: ImportUndo, h
   const deleted = steps.filter((s) => s.actions.some((a) => a.op === "delete")).map((s) => s.path);
   return {
     restored: restored.length,
-    removedNotes: deleted.filter(isNote).length, removedFiles: deleted.filter((p) => !isNote(p)).length, restoredNotes: steps.length - deleted.length,
+    removedNotes: deleted.filter((p) => !isFile(p, grouped)).length, removedFiles: deleted.filter((p) => isFile(p, grouped)).length, restoredNotes: steps.length - deleted.length,
     kept: [...first.refused, ...second.refused].map((x) => x.path).concat(held.steps.filter((s) => s.decision !== "done").map((s) => s.path)),
     failed: [...first.failed, ...second.failed],
   };
@@ -179,7 +217,7 @@ export async function runImportUndo(deps: ImportUndoDeps): Promise<void> {
       t("import.undo.remove", undo.removeNotes.length, undo.removeFiles.length),
       t("import.undo.restore", undo.restoreNotes.length),
     ];
-    for (const [key, paths] of [["import.undo.kept", undo.kept], ["import.undo.keptWithNote", undo.keptWithNote]] as const) {
+    for (const [key, paths] of [["import.undo.kept", undo.kept], ["import.undo.keptWithNote", undo.keptWithNote], ["import.undo.keptLinked", undo.keptLinked]] as const) {
       if (paths.length === 0) continue;
       lines.push(t(key, paths.length));
       lines.push(...paths.slice(0, KEPT_LINES));
