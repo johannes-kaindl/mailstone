@@ -260,6 +260,10 @@ button.okit-hub-more.is-hidden { display: none; }
 .okit-diff-table th,
 .okit-diff-table td { text-align: left; vertical-align: top; padding: var(--size-4-1) var(--size-4-2); border-bottom: 1px solid var(--background-modifier-border); overflow-wrap: anywhere; }
 .okit-diff-table th { color: var(--text-muted); font-weight: var(--font-medium); }
+/* Ohne feste Anteile schrumpft die Tabelle die kurzen Spalten auf einzelne Buchstaben, sobald eine Zelle einen langen Wert trägt. */
+.okit-diff-table th:not(:first-child) { width: 40%; }
+.okit-diff-table th:first-child,
+.okit-diff-table td:first-child { overflow-wrap: break-word; }
 .okit-diff-hint { color: var(--text-muted); }
 .okit-diff-error { color: var(--text-error); }
 
