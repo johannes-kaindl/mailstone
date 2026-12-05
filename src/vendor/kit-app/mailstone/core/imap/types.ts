@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.126.0, src/apps/mailstone/core/imap/types.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.127.0, src/apps/mailstone/core/imap/types.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { NET_ERROR_CODES } from "../net/types";
 
 /** Liste zuerst, Typ daraus — s. NET_ERROR_CODES. Der Spread haelt die Schichtung: ein neuer

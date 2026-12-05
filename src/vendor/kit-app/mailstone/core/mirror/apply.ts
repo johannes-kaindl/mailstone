@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.126.0, src/apps/mailstone/core/mirror/apply.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.127.0, src/apps/mailstone/core/mirror/apply.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Server-Stand x Vault-Stand -> NotePlan[]. Der Sync legt Neues an und setzt mail_state; er
 // rendert nie eine bestehende Notiz neu (Spec § 2.2, Merge-Regel 5) — deshalb geht hier
 // ausnahmslos allowUpdate: false an planMailNote.

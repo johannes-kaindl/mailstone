@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.126.0, src/apps/mailstone/core/commands/schema.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.127.0, src/apps/mailstone/core/commands/schema.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // uebernommen aus calendar-notes/src/core/commands/schema.ts, 2026-08-30
 // Mini-JSON-Schema: flache Untermenge fuer Kommando-Eingaben. Drei Abweichungen von der
 // Vorlage: (a) Fehlertexte englisch, weil mailstones core durchgehend sprachfrei ist;

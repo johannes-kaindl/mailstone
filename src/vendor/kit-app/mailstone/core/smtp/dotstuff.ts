@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.126.0, src/apps/mailstone/core/smtp/dotstuff.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.127.0, src/apps/mailstone/core/smtp/dotstuff.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // SMTP-Dot-Stuffing (RFC 5321 §4.5.2): jede Nachrichtenzeile, die mit "." beginnt, bekommt einen
 // zusaetzlichen "." vorangestellt — sonst liest der Server sie als Ende-Marker (eine einzelne Zeile
 // mit nur ".") und bricht die DATA-Uebertragung vorzeitig ab. Operiert auf Bytes statt auf Text: die

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.126.0, src/apps/mailstone/obsidian/views/inbox-host.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.127.0, src/apps/mailstone/obsidian/views/inbox-host.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { Account } from "../../core/settings";
 import type { Unsubscribe } from "../../core/sync/events";
 import { buildInboxViewModel, type InboxRow, type InboxViewModel } from "../../core/view/inbox-vm";

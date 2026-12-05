@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.126.0, src/apps/mailstone/core/commands/rerender.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.127.0, src/apps/mailstone/core/commands/rerender.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { blockHeadingOf, mergeNote } from "../merge/merge";
 import { renderMessageBlock } from "../render/body";
 import { buildDerivedFrontmatter } from "../render/frontmatter";

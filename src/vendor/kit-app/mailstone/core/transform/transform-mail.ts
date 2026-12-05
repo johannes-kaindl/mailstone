@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.126.0, src/apps/mailstone/core/transform/transform-mail.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.127.0, src/apps/mailstone/core/transform/transform-mail.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die eine Transformationsfunktion fuer A5 (Schritt 3): eine Mail geht durch den Pseudonymizer, bevor sie geschrieben wird.
 //
 // Rein: der Port `(req) => Promise<PortOutcome>` kommt hinein, die obsidian-Schicht bindet ihn an `pseudonymizeFor(app, mode, req)`

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.126.0, src/apps/mailstone/core/commands/execute.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.127.0, src/apps/mailstone/core/commands/execute.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { BusyGuard } from "../../../../code-kit/busy-guard";
 import type { PlanExecutor } from "../mirror/execute";
 import type { NotePlan } from "../mirror/plan";

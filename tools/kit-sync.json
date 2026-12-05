@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "7acd6e6"
+      "ref": "0.127.0"
     },
     "code-kit": {
-      "ref": "0.105.0"
+      "ref": "0.106.0"
     }
   },
   "targets": [

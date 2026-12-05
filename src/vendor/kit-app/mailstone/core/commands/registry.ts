@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.126.0, src/apps/mailstone/core/commands/registry.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.127.0, src/apps/mailstone/core/commands/registry.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // uebernommen aus calendar-notes/src/core/commands/registry.ts, 2026-08-30
 // Kommandos registrieren sich als Arrays (keine Seiteneffekte beim Import); der Aufrufer
 // (src/main.ts oder ein Test) baut das Register per ensureDefaultCommands() auf.

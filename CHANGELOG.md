@@ -5,10 +5,18 @@ All notable changes to this project are documented here. The format follows [Kee
 ## [Unreleased]
 
 ### Changed
+
 - The plugin’s code now lives in the shared library obsidian-kit (app `mailstone`) and is vendored from there. Nothing changes in how the plugin behaves.
+- Kit pins move to obsidian-kit 0.127.0 and code-kit 0.106.0.
+
+## [0.18.0] — 2026-12-05
 
 ### Added
 - **Commands for Obsidian’s command line interface** (see *Command line* in the README): `mailstone:status`, the previews `mailstone:relink`, `mailstone:remove-eml` and `mailstone:stop-following` (applying stays in the app), and `mailstone:revoke-sender`, which takes back a plugin’s permission to send without asking. None of them contacts a mail server or sends a mail.
+
+### Changed
+
+- Updated the shared building blocks (obsidian-kit 0.126.0, code-kit 0.105.0), including the shared command line binding.
 
 ## [0.17.1] — 2026-12-03
 

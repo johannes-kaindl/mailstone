@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.126.0, src/apps/mailstone/core/commands/mail-commands.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.127.0, src/apps/mailstone/core/commands/mail-commands.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { ALIGN_THREAD_FIELDS_COMMAND } from "./align-thread-fields";
 import { CREATE_TASK_COMMAND } from "./create-task";
 import { EXTRACT_ATTACHMENT_COMMAND } from "./extract";
