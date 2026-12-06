@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.130.0, src/apps/mailstone/core/commands/create-task.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.136.0, src/apps/mailstone/core/commands/create-task.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { fmKeyFor } from "../mirror/profile";
 import { validateInput, type ObjectSchema } from "./schema";
 import type { CommandContext, CommandDescriptor, CommandProbe, PlanResult } from "./types";

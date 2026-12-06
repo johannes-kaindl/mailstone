@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.130.0, src/apps/mailstone/obsidian/command-i18n.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.136.0, src/apps/mailstone/obsidian/command-i18n.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // uebernommen aus calendar-notes/src/obsidian/command-i18n.ts, 2026-08-30
 import { tOr } from "../../../code-kit/i18n";
 import type { FieldSchema } from "../core/commands/schema";

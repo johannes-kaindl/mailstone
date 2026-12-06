@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.130.0, src/apps/mailstone/core/mime/build.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.136.0, src/apps/mailstone/core/mime/build.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { encodeHeaderWord, foldHeader } from "./headers";
 import { isAddress, type OutgoingMessage, type Sender } from "../send/outgoing";
 import { sha256HexUtf8 } from "../../../../code-kit/sha256";

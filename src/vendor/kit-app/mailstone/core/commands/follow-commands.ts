@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.130.0, src/apps/mailstone/core/commands/follow-commands.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.136.0, src/apps/mailstone/core/commands/follow-commands.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // „Diesem Vorgang nicht mehr folgen“ / „wieder folgen“ (A1, Welle 36). Die Markierung steht an der Wurzel-Notiz des
 // Vorgangs (`followField: false`), gilt aber, sobald irgendein Mitglied sie traegt (W37); „wieder folgen“ raeumt sie an allen Mitgliedern ab; sie wirkt auf „Folge-Mails anzeigen“ (der Vorgang wird ausgeblendet) und auf
 // „Vorgängen folgen“ (Kontoeinstellung: der Sync kopiert für ihn keine Folge-Mails mehr in den Allowlist-Ordner).

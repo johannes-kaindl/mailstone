@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.130.0, src/apps/mailstone/core/inbox/create-task-flow.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.136.0, src/apps/mailstone/core/inbox/create-task-flow.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { adoptMessage, type InboxActionCode, type InboxActionDeps, type InboxActionRequest } from "./actions";
 
 /**

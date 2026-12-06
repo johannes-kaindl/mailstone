@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.130.0, src/apps/mailstone/core/smtp/client.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.136.0, src/apps/mailstone/core/smtp/client.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // SMTP-Client als Zustandsautomat ueber SocketTransport (RFC 5321): Greeting -> EHLO -> optional
 // STARTTLS -> AUTH PLAIN -> MAIL FROM -> RCPT TO (je Empfaenger) -> DATA -> QUIT. Kein Node-/
 // Obsidian-Import hier (siehe scripts/check-pure.mjs) — der Transport ist die einzige Aussenwelt.

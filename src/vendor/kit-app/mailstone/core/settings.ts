@@ -1,6 +1,6 @@
-// vendored from obsidian-kit@0.130.0, src/apps/mailstone/core/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.136.0, src/apps/mailstone/core/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { slugify } from "../../../code-kit/slug";
-import { mergeSettings } from "../../../code-kit/settings";
+import { adoptRenamedKey, mergeSettings } from "../../../code-kit/settings";
 import { secretIdFor as kitSecretIdFor } from "../../../code-kit/secrets";
 import { defaultMailProfile, isPseudonymizeMode, type FmVal, type MailProfile } from "./mirror/profile";
 import type { TlsMode } from "./net/types";
@@ -32,7 +32,7 @@ export interface Account {
 // Die Zusatzfelder fuer neue Mail-Notizen stehen seit 0.16 in `profile.onCreate` (eine Liste fuer ein Ding, Entscheidung 2026-11-25,
 // Teil 2 in Welle 39). Das fruehere `taskPreset` gibt es nur noch als Altwert in einer data.json: `loadSettings` mischt es in onCreate
 // und laesst den Schluessel fallen (`migrateTaskPreset`).
-export interface MailstoneSettings { schemaVersion: 1; language: "auto" | "en" | "de"; accounts: Account[]; profile: MailProfile; onCreateAllowedValues: string[]; debugLog: boolean; openViewOnStartup: boolean; trustedSenders: TrustedSender[];
+export interface MailstoneSettings { schemaVersion: 1; accounts: Account[]; profile: MailProfile; onCreateAllowedValues: string[]; debugLog: boolean; openSidebarOnStartup: boolean; trustedSenders: TrustedSender[];
   /** Eintrag in der Statusleiste (Standard an; UI-STANDARD § 8). */
   showStatusBar: boolean }
 
@@ -135,10 +135,10 @@ function repairAccount(raw: unknown): Account {
   };
 }
 
-// openViewOnStartup: Default AUS — ein Plugin, das sich beim Start ungefragt in die
+// openSidebarOnStartup (bis 0.x `openViewOnStartup`, `loadSettings` übernimmt den alten Wert): Default AUS — ein Plugin, das sich beim Start ungefragt in die
 // Seitenleiste draengt, ist ein Aergernis (REGISTRY: Opt-in-Gate fuer Startup-Seiteneffekt,
 // n=2 in vim-dojo und kuro-gamification).
-export const DEFAULT_SETTINGS: MailstoneSettings = { schemaVersion: 1, language: "auto", accounts: [], profile: defaultMailProfile(), onCreateAllowedValues: ["mail"], debugLog: false, openViewOnStartup: false, trustedSenders: [], showStatusBar: true };
+export const DEFAULT_SETTINGS: MailstoneSettings = { schemaVersion: 1, accounts: [], profile: defaultMailProfile(), onCreateAllowedValues: ["mail"], debugLog: false, openSidebarOnStartup: false, trustedSenders: [], showStatusBar: true };
 
 /** Das Feld in `profile.onCreate`, das `onCreateAllowedValues` bewacht: die Kategorie der Notiz (`mail`, `task` …). Alle anderen
  *  Felder in onCreate sind Freitext des Nutzers (die Zusatzfelder aus dem Einstellungs-Tab) und werden nicht gegen die Liste geprueft;
@@ -235,8 +235,19 @@ function repairOnCreate(onCreateRoh: Record<string, unknown> | undefined, catego
   return out;
 }
 
-export function loadSettings(raw: unknown): MailstoneSettings {
+/** Trägt die gespeicherten Einstellungen noch Schlüssel aus der Zeit vor der Einstellungs-Angleichung (Runde 2): `openViewOnStartup` (heißt jetzt
+ *  `openSidebarOnStartup`) oder die gespeicherte Sprache (D1: die Sprache folgt Obsidian)? Dann speichert der Aufrufer einmal. */
+export function hasLegacySettings(raw: unknown): boolean {
+  return isPlainObject(raw) && (Object.prototype.hasOwnProperty.call(raw, "openViewOnStartup") || Object.prototype.hasOwnProperty.call(raw, "language"));
+}
+
+export function loadSettings(rawStored: unknown): MailstoneSettings {
+  // D2: `openViewOnStartup` → `openSidebarOnStartup` am ROHEN Bestand (Kopie, der Aufrufer-Wert bleibt unberührt); ein schon gespeicherter neuer Wert gewinnt.
+  const raw = isPlainObject(rawStored) ? { ...rawStored } : rawStored;
+  adoptRenamedKey(raw, "openViewOnStartup", "openSidebarOnStartup");
   const s = mergeSettings(DEFAULT_SETTINGS, raw && typeof raw === "object" ? raw : {});
+  // D1: die gespeicherte Sprache fällt weg (mergeSettings übernähme jeden Rohschlüssel).
+  Reflect.deleteProperty(s, "language");
   s.accounts = (Array.isArray(s.accounts) ? s.accounts : []).map((a) => repairAccount(a));
   s.onCreateAllowedValues = repairOnCreateAllowedValues(isPlainObject(raw) ? raw.onCreateAllowedValues : undefined);
   s.trustedSenders = repairTrustedSenders(isPlainObject(raw) ? raw.trustedSenders : undefined);

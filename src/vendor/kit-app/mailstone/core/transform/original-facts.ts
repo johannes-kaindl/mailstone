@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.130.0, src/apps/mailstone/core/transform/original-facts.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.136.0, src/apps/mailstone/core/transform/original-facts.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Werte, die aus der ORIGINAL-Mail bestimmt werden, bevor ein Transformer sie veraendert (A5, Schritt 1, E18).
 //
 // Vorstufe fuer A5 (Anonymizer), verdrahtet mit dem Pseudonymizer-Aufruf: nach einer Pseudonymisierung stehen in `from`

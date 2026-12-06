@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.130.0, src/apps/mailstone/obsidian/modals/follow-ups-modal.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.136.0, src/apps/mailstone/obsidian/modals/follow-ups-modal.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { Modal, setIcon, type App } from "obsidian";
 import { t } from "../../../../code-kit/i18n";
 import type { FollowRunProblem, FollowRunResult } from "../../core/thread/follow-run";

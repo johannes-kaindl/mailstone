@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.130.0, src/apps/mailstone/obsidian/views/cockpit-host.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.136.0, src/apps/mailstone/obsidian/views/cockpit-host.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { Account } from "../../core/settings";
 import type { Unsubscribe } from "../../core/sync/events";
 import { nextDueAt as berechneFaelligkeit, type RunState } from "../../core/sync/run-state";

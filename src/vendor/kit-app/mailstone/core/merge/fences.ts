@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.130.0, src/apps/mailstone/core/merge/fences.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.136.0, src/apps/mailstone/core/merge/fences.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Muster urspruenglich aus calendar-notes/src/core/mirror/body.ts (2026-08-23); die Zonen-Zerlegung liegt seit Welle 24 im Kit (code-kit `marker-zone`).
 import { splitZone, wrapZone } from "../../../../code-kit/marker-zone";
 import { sha256HexUtf8 } from "../../../../code-kit/sha256";

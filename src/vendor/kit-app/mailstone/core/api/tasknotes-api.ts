@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.130.0, src/apps/mailstone/core/api/tasknotes-api.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.136.0, src/apps/mailstone/core/api/tasknotes-api.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // uebernommen aus tasknotes 4.12.5 (app.plugins.plugins.tasknotes.api), 2026-09-05
 // Nur die Teilmenge, die mailstone braucht. Nicht importiert, sondern kopiert: zwei
 // eigenstaendige Repos gehen kein Build-Coupling ein (PROF-OBS-09); die Versionsnummer

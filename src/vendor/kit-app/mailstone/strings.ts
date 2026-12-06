@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.130.0, src/apps/mailstone/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.136.0, src/apps/mailstone/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { defineStrings, pickLang, setLang } from "../../code-kit/i18n";
 
 export const en = {
@@ -67,7 +67,6 @@ export const en = {
   "settings.filename": "Filename template", "settings.filename.desc": "Placeholders: {date}, {time}, {slug}, {year}",
   "settings.help.name": "Help", "settings.help.desc": "Getting started, how-tos and troubleshooting",
   "settings.help.openDocs": "Open documentation", "settings.help.reportIssue": "Report an issue",
-  "settings.language": "Language", "settings.language.auto": "Automatic",
   "settings.yearSubfolder": "Subfolder per year",
   "settings.serverMarkers": "Take over star, replied and keywords",
   "settings.serverMarkers.desc": "Writes mail_flagged, mail_answered and mail_keywords into the mail notes and updates them on every sync. Read only: Mailstone never changes flags on the server. A field appears only once there is something to say. With pseudonymisation on, keywords are left out.",
@@ -196,6 +195,11 @@ export const en = {
   "settings.account.noSecret": "No password stored",
   "settings.debugLog": "Debug log",
   "settings.debugLog.desc": "Writes the IMAP/SMTP dialogue to the developer console. Passwords are masked. Off by default. A change takes effect after the plugin is reloaded (restart Obsidian).",
+  "settings.connection.notSet": "Not set up",
+  "settings.area.threads": "Threads and marks",
+  "settings.area.threads.desc": "Threads, follow-ups, task fields and server marks",
+  "settings.area.privacy": "Privacy",
+  "settings.area.privacy.desc": "Pseudonymising and trusted plugins",
   "settings.lastSync": "Sync status",
   "settings.lastSync.desktopOnly": "Synchronisation only works on the desktop.",
   "settings.lastSync.value": "Last successful sync: {0}",
@@ -360,9 +364,6 @@ export const en = {
   "inbox.actions.unsupported": "This server cannot move messages safely (no MOVE support).",
   "inbox.actions.busy": "Another operation is running.",
 
-  "settings.openViewOnStartup": "Open the panel at startup",
-  "settings.openViewOnStartup.desc": "Off by default. The panel stays reachable via the ribbon icon and the command palette.",
-
   // M5 § 5: taskPreset is not a task system — it is a set of extra frontmatter fields written
   // once, when a mail note is first created, so the note fits whatever schema the vault already
   // uses (e.g. for Obsidian Bases). Later syncs and updates never touch these fields again.
@@ -470,7 +471,6 @@ export const de: typeof en = {
   "settings.filename": "Dateinamen-Vorlage", "settings.filename.desc": "Platzhalter: {date}, {time}, {slug}, {year}",
   "settings.help.name": "Hilfe", "settings.help.desc": "Erste Schritte, Anleitungen und Fehlersuche",
   "settings.help.openDocs": "Dokumentation öffnen", "settings.help.reportIssue": "Problem melden",
-  "settings.language": "Sprache", "settings.language.auto": "Automatisch",
   "settings.yearSubfolder": "Unterordner je Jahr",
   "settings.serverMarkers": "Stern, beantwortet und Schlagwörter übernehmen",
   "settings.serverMarkers.desc": "Schreibt mail_flagged, mail_answered und mail_keywords in die Mail-Notizen und zieht sie bei jedem Abgleich nach. Nur lesend: Mailstone ändert nie Markierungen auf dem Server. Ein Feld entsteht erst, wenn es etwas zu sagen hat. Mit Pseudonymisierung bleiben die Schlagwörter weg.",
@@ -599,6 +599,11 @@ export const de: typeof en = {
   "settings.account.noSecret": "Kein Passwort hinterlegt",
   "settings.debugLog": "Debug-Protokoll",
   "settings.debugLog.desc": "Schreibt den IMAP-/SMTP-Dialog in die Entwicklerkonsole. Passwörter werden maskiert. Standardmäßig aus. Eine Änderung wirkt erst nach dem Neuladen des Plugins (Obsidian neu starten).",
+  "settings.connection.notSet": "Nicht eingerichtet",
+  "settings.area.threads": "Vorgänge und Markierungen",
+  "settings.area.threads.desc": "Vorgänge, Verfolgung, Aufgabenfelder und Server-Markierungen",
+  "settings.area.privacy": "Datenschutz",
+  "settings.area.privacy.desc": "Pseudonymisieren und vertraute Plugins",
   "settings.lastSync": "Sync-Stand",
   "settings.lastSync.desktopOnly": "Synchronisierung funktioniert nur am Desktop.",
   "settings.lastSync.value": "Letzter erfolgreicher Sync: {0}",
@@ -763,9 +768,6 @@ export const de: typeof en = {
   "inbox.actions.unsupported": "Dieser Server kann Nachrichten nicht sicher verschieben (kein MOVE).",
   "inbox.actions.busy": "Ein anderer Vorgang läuft gerade.",
 
-  "settings.openViewOnStartup": "Beim Start öffnen",
-  "settings.openViewOnStartup.desc": "Standardmäßig aus. Die Ansicht bleibt über das Ribbon-Symbol und die Befehlspalette erreichbar.",
-
   "settings.taskPreset": "Zusatzfelder für neue Mail-Notizen",
   "settings.taskPreset.desc": "Wird beim ERSTEN Anlegen einer Mail-Notiz einmalig ins Frontmatter geschrieben — zum Beispiel status: open. Bestehende Notizen werden dadurch nie verändert, und sobald die Notiz existiert, gehören die Felder dir: bearbeiten oder entfernen wie jedes andere Frontmatter-Feld. Ein Wert genau true oder false wird eine Checkbox (ein echter Wahrheitswert). Das Feld type ist die Kategorie der Notiz und nimmt nur einen Wert aus onCreateAllowedValues in der data.json des Plugins an (Vorgabe mail).",
   "settings.taskPreset.empty": "Keine Zusatzfelder.",
@@ -802,3 +804,5 @@ export const de: typeof en = {
 };
 
 export function initI18n(raw: string): void { defineStrings({ en, de }); setLang(pickLang(raw)); }
+/** Die Texte für `initPluginLanguage({ strings })` (D1: die Sprache folgt Obsidian). */
+export const STRINGS = { en, de };

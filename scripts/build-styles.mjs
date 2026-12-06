@@ -14,6 +14,7 @@ const SOURCES = [
   ["src/vendor/kit-obsidian/plan-card.ts", "PLAN_CARD_CSS"],
   ["src/vendor/kit-obsidian/field-diff-modal.ts", "FIELD_DIFF_CSS"],
   ["src/vendor/kit-obsidian/status-indicator.ts", "STATUS_INDICATOR_CSS"],
+  ["src/vendor/kit-obsidian/settings-overview.ts", "SETTINGS_OVERVIEW_CSS"],
 ];
 
 export function buildStyles() {

@@ -7,7 +7,7 @@ import { findVendoredCss, missingKitCss } from "./vendor/kit/kit-css";
 describe("Kit-CSS in styles.css", () => {
   const vendorDir = "src/vendor";
   it("der Waechter findet gevendorte Konstanten (sonst bewacht er nichts)", () => {
-    expect(findVendoredCss(vendorDir).map((c) => c.name).sort()).toEqual(["FIELD_DIFF_CSS", "HUB_CSS", "MAILSTONE_CSS", "PLAN_CARD_CSS", "SEGMENTED_CONTROL_CSS", "SETTING_BODY_HOST_CSS", "STATUS_INDICATOR_CSS"]);
+    expect(findVendoredCss(vendorDir).map((c) => c.name).sort()).toEqual(["FIELD_DIFF_CSS", "HUB_CSS", "MAILSTONE_CSS", "PLAN_CARD_CSS", "SEGMENTED_CONTROL_CSS", "SETTINGS_OVERVIEW_CSS", "SETTING_BODY_HOST_CSS", "STATUS_INDICATOR_CSS"]);
   });
   it("jede steht wortgleich in styles.css", () => {
     expect(missingKitCss(vendorDir, readFileSync("styles.css", "utf8"))).toEqual([]);

@@ -1,9 +1,8 @@
-// vendored from obsidian-kit@0.130.0, src/apps/mailstone/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.136.0, src/apps/mailstone/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import {
   Notice,
   Platform,
   PluginSettingTab,
-  getLanguage,
   type App,
   type Plugin,
   type Setting,
@@ -14,7 +13,6 @@ import {
 } from "obsidian";
 import { getLang, t } from "../../../code-kit/i18n";
 import { confirmAction, applyDestructive } from "../../../kit-obsidian/confirm";
-import { initI18n } from "../strings";
 import { newAccount, onCreateInvalidValues, uniqueAccountId, type Account, type MailstoneSettings } from "../core/settings";
 import type { SecretStore } from "../../../code-kit/secrets";
 import type { SocketTransport } from "../core/net/types";
@@ -25,7 +23,9 @@ import type { TrustedSender } from "../core/api/types";
 import { latestSuccessfulSyncAt, type RunState } from "../core/sync/run-state";
 import { AccountModal } from "./modals/account-modal";
 import { pluginName } from "./plugin-api";
-import { githubHelpUrls, helpSettingDefinition } from "../../../kit-obsidian/help-setting";
+import { githubHelpUrls } from "../../../kit-obsidian/help-setting";
+import { installSettingsOverviewRefresh, settingsOverviewDefinitions, type SettingsArea } from "../../../kit-obsidian/settings-overview";
+import { openSidebarOnStartupSettingDefinition } from "../../../kit-obsidian/sidebar-view";
 import { buildSegmentedControl } from "../../../kit-obsidian/segmented-control";
 import { effectiveSaveEml, isPseudonymizeMode, isPseudonymizing, type FmVal, type PseudonymizeMode } from "../core/mirror/profile";
 import { VAULT_TARGET, type CommandDescriptor } from "../core/commands/types";
@@ -70,6 +70,8 @@ export class MailstoneSettingTab extends PluginSettingTab {
     private readonly host: SettingsHost,
   ) {
     super(app, plugin);
+    // Kurzwert und Warnzeichen der Unterseiten ziehen nach, wenn ein gespeicherter Wert sie ändert.
+    installSettingsOverviewRefresh(this, () => this.areas());
   }
 
   /** Text fuer den Sync-Stand-Hinweis: Sync/Versand/Posteingang laufen nur am Desktop
@@ -109,9 +111,9 @@ export class MailstoneSettingTab extends PluginSettingTab {
 
   // ── Die eine Wahrheit ────────────────────────────────────────────────────
   getSettingDefinitions(): SettingDefinitionItem[] {
-    return [
-      // UI-STANDARD §8: die Hilfe-Zeile steht vor jeder anderen Zeile.
-      helpSettingDefinition({
+    return settingsOverviewDefinitions({
+      // UI-STANDARD §8: die Hilfe-Zeile steht vor jedem Bereich (die Übersicht setzt sie an den Anfang).
+      help: {
         ...githubHelpUrls("mailstone"),
         texts: {
           name: t("settings.help.name"),
@@ -119,61 +121,18 @@ export class MailstoneSettingTab extends PluginSettingTab {
           openDocs: t("settings.help.openDocs"),
           reportIssue: t("settings.help.reportIssue"),
         },
-      }),
-      {
-        name: t("settings.language"),
-        control: {
-          type: "dropdown",
-          key: "language",
-          options: { auto: t("settings.language.auto"), en: "English", de: "Deutsch" },
-        },
       },
-      // Nur auf Mobile: am Desktop zeigt das Cockpit den Sync-Stand je Konto schon live an
-      // (CockpitPanel), diese Zeile waere dort eine zweite Wahrheit desselben Werts.
-      ...(Platform.isMobile
-        ? [{ name: t("settings.lastSync"), desc: `${t("settings.lastSync.desktopOnly")} ${this.lastSyncDesc()}` }]
-        : []),
+      areas: this.areas(),
+      lang: getLang() === "de" ? "de" : "en",
+    });
+  }
+
+  /** Die Bereiche der Seite (Einstellungs-Angleichung Runde 2): Fachbereiche zuerst, dann fest Ablage · Darstellung · Verbindung · Erweitert. 25 Zeilen, also je Bereich eine Unterseite. */
+  private areas(): SettingsArea[] {
+    return [
       {
-        name: t("settings.folder"),
-        desc: t("settings.folder.desc"),
-        control: { type: "folder", key: "profile.folder", includeRoot: true },
-      },
-      {
-        name: t("settings.yearSubfolder"),
-        control: { type: "toggle", key: "profile.yearSubfolder" },
-      },
-      {
-        name: t("settings.filename"),
-        desc: t("settings.filename.desc"),
-        control: { type: "text", key: "profile.filename" },
-      },
-      {
-        name: t("settings.saveEml"),
-        desc: this.saveEmlDesc(),
-        control: { type: "toggle", key: "profile.saveEml" },
-      },
-      // Wie in der Palette nur, solange keine .eml mehr entsteht (`appliesTo` des Befehls).
-      ...(REMOVE_EML_COMMAND.appliesTo({ profile: this.host.settings.profile, target: VAULT_TARGET, frontmatter: {} }) ? [this.vaultCommandRow(REMOVE_EML_COMMAND)] : []),
-      {
-        name: t("settings.pseudonymize"),
-        desc: t("settings.pseudonymize.desc"),
-        render: (setting: Setting) => { this.renderPseudonymize(setting); },
-      },
-      {
-        name: t("settings.saveAttachments"),
-        desc: this.saveAttachmentsDesc(),
-        control: { type: "toggle", key: "profile.saveAttachments" },
-      },
-      {
-        name: t("settings.serverMarkers"),
-        desc: t("settings.serverMarkers.desc"),
-        control: { type: "toggle", key: "profile.serverMarkers" },
-      },
-      {
-        name: t("settings.keywordNames"),
-        desc: t("settings.keywordNames.desc"),
-        control: { type: "textarea", key: "profile.keywordNames" },
-      },
+        kind: "fach", name: t("settings.area.threads"), desc: t("settings.area.threads.desc"),
+        items: [
       {
         name: t("settings.threadField"),
         desc: t("settings.threadField.desc"),
@@ -196,11 +155,70 @@ export class MailstoneSettingTab extends PluginSettingTab {
       { name: t("settings.inheritFields"), desc: t("settings.inheritFields.desc") },
       this.inheritFieldsGroup(),
       ...this.inheritFieldHints().map((text) => ({ name: t("settings.threadHint"), desc: text })),
-      this.accountsGroup(),
       // SettingDefinitionList kennt keinen eigenen `desc` (nur `heading`) — die Erklaerung
       // steht deshalb als eigene Info-Zeile direkt davor, die Liste selbst bleibt ohne Heading.
       { name: t("settings.taskPreset"), desc: t("settings.taskPreset.desc") },
       this.taskPresetGroup(),
+      {
+        name: t("settings.serverMarkers"),
+        desc: t("settings.serverMarkers.desc"),
+        control: { type: "toggle", key: "profile.serverMarkers" },
+      },
+      {
+        name: t("settings.keywordNames"),
+        desc: t("settings.keywordNames.desc"),
+        control: { type: "textarea", key: "profile.keywordNames" },
+      },
+        ],
+      },
+      {
+        kind: "fach", name: t("settings.area.privacy"), desc: t("settings.area.privacy.desc"),
+        items: [
+      {
+        name: t("settings.pseudonymize"),
+        desc: t("settings.pseudonymize.desc"),
+        render: (setting: Setting) => { this.renderPseudonymize(setting); },
+      },
+      // SettingDefinitionList kennt keinen eigenen `desc` — dieselbe Loesung wie beim
+      // taskPreset direkt darueber: die Erklaerung steht als eigene Info-Zeile davor.
+      { name: t("settings.trusted"), desc: t("settings.trusted.desc") },
+      this.trustedSendersGroup(),
+        ],
+      },
+      {
+        kind: "storage",
+        items: [
+      {
+        name: t("settings.folder"),
+        desc: t("settings.folder.desc"),
+        control: { type: "folder", key: "profile.folder", includeRoot: true },
+      },
+      {
+        name: t("settings.yearSubfolder"),
+        control: { type: "toggle", key: "profile.yearSubfolder" },
+      },
+      {
+        name: t("settings.filename"),
+        desc: t("settings.filename.desc"),
+        control: { type: "text", key: "profile.filename" },
+      },
+      {
+        name: t("settings.saveEml"),
+        desc: this.saveEmlDesc(),
+        control: { type: "toggle", key: "profile.saveEml" },
+      },
+      // Wie in der Palette nur, solange keine .eml mehr entsteht (`appliesTo` des Befehls).
+      ...(REMOVE_EML_COMMAND.appliesTo({ profile: this.host.settings.profile, target: VAULT_TARGET, frontmatter: {} }) ? [this.vaultCommandRow(REMOVE_EML_COMMAND)] : []),
+      {
+        name: t("settings.saveAttachments"),
+        desc: this.saveAttachmentsDesc(),
+        control: { type: "toggle", key: "profile.saveAttachments" },
+      },
+        ],
+      },
+      {
+        kind: "appearance",
+        items: [
       statusBarSettingDefinition({
         value: statusBarEnabled(this.host.settings.showStatusBar),
         strings: { lang: getLang() },
@@ -210,20 +228,31 @@ export class MailstoneSettingTab extends PluginSettingTab {
           await this.host.saveSettings();
         },
       }),
-      {
-        name: t("settings.openViewOnStartup"),
-        desc: t("settings.openViewOnStartup.desc"),
-        control: { type: "toggle", key: "openViewOnStartup" },
+          // D2: die eine Zeile aus dem Kit; der Schlüssel `openViewOnStartup` heißt jetzt `openSidebarOnStartup` (Übernahme beim Laden, `loadSettings`).
+          openSidebarOnStartupSettingDefinition({ lang: getLang() === "de" ? "de" : "en" }),
+        ],
       },
+      {
+        kind: "connection",
+        // Ohne Konto meldet das Plugin an anderer Stelle „nicht eingerichtet“ (Cockpit, Postfach): hier steht dasselbe Warnzeichen am Bereich.
+        status: () => (this.host.settings.accounts.length === 0 ? "warning" : null),
+        displayValue: () => (this.host.settings.accounts.length === 0 ? t("settings.connection.notSet") : ""),
+        items: [
+      // Nur auf Mobile: am Desktop zeigt das Cockpit den Sync-Stand je Konto schon live an
+      // (CockpitPanel), diese Zeile waere dort eine zweite Wahrheit desselben Werts.
+      ...(Platform.isMobile
+        ? [{ name: t("settings.lastSync"), desc: `${t("settings.lastSync.desktopOnly")} ${this.lastSyncDesc()}` }]
+        : []),
+      this.accountsGroup(),
+        ],
+      },
+      { kind: "advanced", items: [
       {
         name: t("settings.debugLog"),
         desc: t("settings.debugLog.desc"),
         control: { type: "toggle", key: "debugLog" },
       },
-      // SettingDefinitionList kennt keinen eigenen `desc` — dieselbe Loesung wie beim
-      // taskPreset direkt darueber: die Erklaerung steht als eigene Info-Zeile davor.
-      { name: t("settings.trusted"), desc: t("settings.trusted.desc") },
-      this.trustedSendersGroup(),
+      ] },
     ];
   }
 
@@ -602,17 +631,6 @@ export class MailstoneSettingTab extends PluginSettingTab {
   private controls(): Record<string, { get: () => unknown; set: (value: unknown) => void }> {
     const s = this.host.settings;
     return {
-      language: {
-        get: () => s.language,
-        set: (value) => {
-          s.language = value as MailstoneSettings["language"];
-          // Sofort umschalten statt erst beim naechsten Start: Notices und UI-Texte greifen ab
-          // jetzt die neue Sprache. Ausgenommen sind Kommando-Namen (`this.addCommand({name})`) —
-          // Obsidian liest die nur einmal beim Registrieren im onload(); die bleiben bis zum
-          // naechsten Neustart/Reload auf der alten Sprache stehen, egal was hier passiert.
-          initI18n(s.language === "auto" ? getLanguage() : s.language);
-        },
-      },
       "profile.folder": {
         get: () => s.profile.folder,
         set: (value) => { s.profile.folder = typeof value === "string" ? value.trim() || "Mail" : "Mail"; },
@@ -660,9 +678,9 @@ export class MailstoneSettingTab extends PluginSettingTab {
           s.profile.filename = typeof value === "string" ? value.trim() || "{date}-{time}-{slug}" : "{date}-{time}-{slug}";
         },
       },
-      openViewOnStartup: {
-        get: () => s.openViewOnStartup,
-        set: (value) => { s.openViewOnStartup = Boolean(value); },
+      openSidebarOnStartup: {
+        get: () => s.openSidebarOnStartup,
+        set: (value) => { s.openSidebarOnStartup = Boolean(value); },
       },
       debugLog: {
         get: () => s.debugLog,

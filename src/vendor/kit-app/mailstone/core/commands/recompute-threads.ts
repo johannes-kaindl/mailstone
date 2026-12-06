@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.130.0, src/apps/mailstone/core/commands/recompute-threads.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.136.0, src/apps/mailstone/core/commands/recompute-threads.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { setFrontmatterFields } from "../merge/merge";
 import { wikilinkOf } from "../../../../kit/frontmatter";
 import type { NotePlan } from "../mirror/plan";

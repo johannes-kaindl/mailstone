@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.130.0, src/apps/mailstone/core/thread/follow-copy.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.136.0, src/apps/mailstone/core/thread/follow-copy.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Folge-Mails in den Allowlist-Ordner kopieren (A1, Welle 36, Uebernahme; Entscheidung Johannes 2026-11-18).
 // Ein Schritt VOR dem normalen Allowlist-Lauf eines Kontos, nur bei eingeschalteter Einstellung `sync.followThreads`:
 // die Mails aktiver Vorgaenge aus Posteingang und Gesendet kommen per `UID COPY` in den Allowlist-Ordner, der Sync-Lauf

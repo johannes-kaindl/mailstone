@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+
+- The settings page is now an overview with sections (Threads and marks, Privacy, Storage, Appearance, Connection, Advanced) and a help line on top. The language setting is gone (the plugin follows Obsidian's language); “Open view on startup” becomes “Open sidebar on startup” and your old value is carried over when the plugin loads.
+
 ## [0.19.0] — 2026-12-05
 
 ### Added

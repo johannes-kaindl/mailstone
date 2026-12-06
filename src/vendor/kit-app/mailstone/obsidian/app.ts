@@ -1,7 +1,8 @@
-// vendored from obsidian-kit@0.130.0, src/apps/mailstone/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-import { Notice, Platform, Plugin, SuggestModal, TFile, getLanguage, type App } from "obsidian";
-import { loadSettings, onCreateInvalidValues, ownAddressesOf, rawOnCreate, type Account, type MailstoneSettings } from "../core/settings";
-import { initI18n } from "../strings";
+// vendored from obsidian-kit@0.136.0, src/apps/mailstone/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+import { Notice, Platform, Plugin, SuggestModal, TFile, type App } from "obsidian";
+import { hasLegacySettings, loadSettings, onCreateInvalidValues, ownAddressesOf, rawOnCreate, type Account, type MailstoneSettings } from "../core/settings";
+import { STRINGS } from "../strings";
+import { initPluginLanguage } from "../../../kit-obsidian/plugin-language";
 import { getLang, t } from "../../../code-kit/i18n";
 import { MailstoneSettingTab } from "./settings-tab";
 import { createAttachmentResolver } from "./attachment-targets";
@@ -350,7 +351,7 @@ export class MailstoneApp {
     this.settings = loadSettings(rawSettings);
     this.zoneHashes = raw?.zoneHashes ?? {};
     this.runState = parseRunState(raw?.runState);
-    initI18n(this.settings.language === "auto" ? getLanguage() : this.settings.language);
+    initPluginLanguage({ strings: STRINGS }); // D1: die Sprache folgt Obsidian, keine eigene Wahl mehr
     // loadSettings setzt bei einer Kategorie (`type`) ausserhalb von onCreateAllowedValues nur `type` still auf
     // den Default zurueck (CORE-DATA-01 verbietet ein STILLES Verwerfen) — dieselbe Pruefung
     // hier NOCHMAL auf denselben Rohwert, weil `core/settings.ts` obsidian-frei bleibt (AGENTS.md)
@@ -393,6 +394,8 @@ export class MailstoneApp {
     this.wireApi();
 
     this.uidCache = createUidCache(raw?.uidCache);
+    // D1 und D2 (Einstellungs-Angleichung Runde 2): alte Schlüssel (`openViewOnStartup`, gespeicherte Sprache) sind beim Laden umgeschrieben, einmal speichern.
+    if (hasLegacySettings(rawSettings)) await this.saveSettings();
     const hashes = { get: (k: string) => this.zoneHashes[k] ?? null, set: (k: string, v: string) => { this.zoneHashes[k] = v; } };
     this.syncService = createSyncService({
       accounts: () => this.settings.accounts,
@@ -462,7 +465,7 @@ export class MailstoneApp {
     this.plugin.addCommand({ id: "open-cockpit", name: t("cmd.openCockpit.name"), callback: () => { void activateMailstoneView(this.plugin.app); } });
     // Auto-Oeffnen ist Opt-in, Default aus (REGISTRY: Opt-in-Gate fuer Startup-Seiteneffekt).
     this.plugin.app.workspace.onLayoutReady(() => {
-      if (this.settings.openViewOnStartup) void activateMailstoneView(this.plugin.app);
+      if (this.settings.openSidebarOnStartup) void activateMailstoneView(this.plugin.app);
     });
 
     // Ohne diesen Aufruf bliebe die Registry leer und jedes Kommando waere unauffindbar —

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.130.0, src/apps/mailstone/obsidian/calendar-notes-bridge.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.136.0, src/apps/mailstone/obsidian/calendar-notes-bridge.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Bruecke zu calendar-notes: registriert mailstone als MailTransport an dessen oeffentlicher
 // API. Nachbar-Plugin kann beim Start in beliebiger Reihenfolge laden oder zur Laufzeit
 // entladen werden — jede Lese-Operation greift deshalb frisch auf das Plugin-Register zu,

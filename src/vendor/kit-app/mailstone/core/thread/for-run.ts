@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.130.0, src/apps/mailstone/core/thread/for-run.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.136.0, src/apps/mailstone/core/thread/for-run.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die Anlage-Werte der neuen Notizen eines Laufs (Sync und Import), die am Vault-Stand haengen: der Vorgangswert (A3)
 // und die geerbten Felder (A2). Schlaegt die Bruecke von den geparsten Mails und den vorab vergebenen Pfaden
 // (`assignRunPaths`) zu `threadValuesForNew` und `inheritedForNew`.
