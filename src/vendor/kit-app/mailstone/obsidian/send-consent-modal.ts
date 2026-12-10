@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.136.0, src/apps/mailstone/obsidian/send-consent-modal.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.142.0, src/apps/mailstone/obsidian/send-consent-modal.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { App, ButtonComponent, DropdownComponent, Modal } from "obsidian";
 import { applyDestructive } from "../../../kit-obsidian/confirm";
 import type { ApiSendRequest } from "../core/api/types";

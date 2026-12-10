@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.136.0, src/apps/mailstone/core/mirror/relink-run.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.142.0, src/apps/mailstone/core/mirror/relink-run.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Nachverlinken nach einem Sync-Lauf (Vorspann zu A3, Welle 36; Entscheidung Johannes 2026-11-18).
 //
 // Merge-Regel 5 (Spec § 2.2) sagt: der Sync legt nur Neues an und setzt mail_state. Eine Ausnahme,

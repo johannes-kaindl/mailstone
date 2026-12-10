@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.136.0, src/apps/mailstone/core/mirror/plan.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.142.0, src/apps/mailstone/core/mirror/plan.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { ParsedMail } from "../mime/types";
 import { buildDerivedFrontmatter } from "../render/frontmatter";
 import { renderMessageBlock } from "../render/body";
@@ -34,7 +34,7 @@ export type NotePlan =
       mailId: string;
       /** `source-changed` und `target-exists` setzt nur der `.eml`-Import, wenn sich zwischen Vorschau und Bestaetigung etwas geaendert hat
        *  (`obsidian/import-eml.ts`): die Quelldatei, oder das Ziel einer neuen Notiz ist inzwischen belegt bzw. die Mail hat eine Notiz. */
-      reason: "unchanged" | "fences-missing" | "zone-edited" | "frontmatter-unparseable" | "missing-target" | "content-changed" | "source-changed" | "target-exists";
+      reason: "unchanged" | "fences-missing" | "zone-edited" | "frontmatter-unparseable" | "missing-target" | "content-changed" | "source-changed" | "target-exists" | "duplicate-in-folder";
     }
   | { kind: "setState"; path: string; mailId: string; state: "live" | "detached"; stateField: string }
   /** Die Mail liegt jetzt in einem anderen gespiegelten Serverordner: Herkunft (`source`) und Zustand `live` werden gesetzt, die

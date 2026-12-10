@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.136.0, src/apps/mailstone/obsidian/import-eml.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.142.0, src/apps/mailstone/obsidian/import-eml.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { normalizePath, TFile, type App } from "obsidian";
 import { isInFolder } from "../../../code-kit/folder-scope";
 import type { BusyGuard } from "../../../code-kit/busy-guard";
@@ -127,7 +127,10 @@ export async function planEmlImport(deps: ImportDeps, folder: string): Promise<I
       items.push({ source: f.path, mail, eml, existing });
     } catch (e) { errors.push({ path: f.path, message: errorMessage(e) }); }
   }
-  const fresh = items.filter((i) => !i.existing);
+  // Zwei Dateien derselben neuen Mail ergeben EINE Notiz: die erste zaehlt, jede weitere wird mit Grund uebersprungen.
+  const firstOf = new Map<string, (typeof items)[number]>();
+  for (const i of items) if (!i.existing && !firstOf.has(i.mail.id)) firstOf.set(i.mail.id, i);
+  const fresh = [...firstOf.values()];
   const run = assignRunPaths(profile, fresh.map((i) => i.mail), taken);
   const pathsOf = new Map(fresh.map((item, i) => [item, run.paths[i]!]));
   const linkFor = (id: string): string | null => run.targets.get(id) ?? index.get(id)?.path.replace(/\.md$/, "") ?? null;
@@ -147,6 +150,11 @@ export async function planEmlImport(deps: ImportDeps, folder: string): Promise<I
   const afterUpdate = new Map<string, string>();
   for (const item of items) {
     const { mail, eml, existing } = item;
+    const first = existing ? undefined : firstOf.get(mail.id)!;
+    if (first && first !== item) {
+      planned.push({ source: item.source, plan: { kind: "skip", path: pathsOf.get(first)!.path, mailId: mail.id, reason: "duplicate-in-folder" } });
+      continue;
+    }
     // Der Import ist der ausdrueckliche Wunsch des Nutzers — hier darf eine bestehende
     // Notiz aktualisiert werden (der Sync in M3 uebergibt allowUpdate: false).
     const paths = pathsOf.get(item);

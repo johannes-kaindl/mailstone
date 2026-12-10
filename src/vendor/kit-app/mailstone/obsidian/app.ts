@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.136.0, src/apps/mailstone/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.142.0, src/apps/mailstone/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { Notice, Platform, Plugin, SuggestModal, TFile, type App } from "obsidian";
 import { hasLegacySettings, loadSettings, onCreateInvalidValues, ownAddressesOf, rawOnCreate, type Account, type MailstoneSettings } from "../core/settings";
 import { STRINGS } from "../strings";
@@ -32,6 +32,8 @@ import { createBusyGuard } from "../../../code-kit/busy-guard";
 import { createEmitter, type Emitter, type SyncEmitter } from "../core/sync/events";
 import { createUidCache, type UidCacheStore, type UidCacheData } from "../core/sync/uid-cache";
 import { recordRun, parseRunState, type RunState } from "../core/sync/run-state";
+import { errorMessage } from "../../../code-kit/error-message";
+import { isPlainObject } from "../../../code-kit/settings_schema";
 import { vaultRelinkDeps } from "./relink-run";
 import { threadNotes } from "./thread-index";
 import { openFollowUps } from "./follow-ups";
@@ -638,6 +640,28 @@ export class MailstoneApp {
     // die niemand mehr beantworten kann, gehoert weg.
     closeOpenSendConsent();
     this.bridge?.unregister();
+  }
+
+  /** Obsidian ruft das, wenn `data.json` von aussen geschrieben wurde (Obsidian Sync vom anderen Geraet). Ohne Neuladen schriebe der naechste
+   *  Sync-Takt den Stand aus dem Speicher darueber, und die Aenderung vom anderen Geraet (Konto, Regel, vertrauter Absender) waere weg.
+   *  Pruefsummen werden vereinigt (aussen gewinnt), je Konto gilt der juengere Lauf; der UID-Cache ist nur Beschleunigung und bleibt. Eine
+   *  unlesbare oder halbe Datei aendert nichts. */
+  async onExternalSettingsChange(): Promise<void> {
+    let raw: Partial<PersistedState> | null;
+    try {
+      raw = (await this.plugin.loadData()) as Partial<PersistedState> | null;
+    } catch (e) {
+      console.warn("[mailstone] data.json changed on disk but could not be read", errorMessage(e));
+      return;
+    }
+    if (!raw || !isPlainObject(raw.settings)) return;
+    // Dieselben Objekte weiterverwenden: Einstellungs-Tab und Dienste halten die Referenz.
+    Object.assign(this.settings, loadSettings(raw.settings));
+    Object.assign(this.zoneHashes, raw.zoneHashes ?? {});
+    const runs: RunState = { ...this.runState };
+    for (const [id, run] of Object.entries(parseRunState(raw.runState))) if (run.at > (runs[id]?.at ?? -Infinity)) runs[id] = run;
+    this.runState = runs;
+    this.cockpitChanged.emit("changed", undefined);
   }
 
   /** Schreibt nur bei tatsaechlicher Aenderung — s. createPersister. */

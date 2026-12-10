@@ -561,7 +561,7 @@ async function v1_sichtbarBeimErstoeffnen(cdp: Cdp): Promise<void> {
     `return { leaves: app.workspace.getLeavesOfType(${JSON.stringify(VIEW_TYPE)}).length,
               eingeklappt: !!app.workspace.rightSplit.collapsed };`,
   );
-  // Zugleich die erste Hälfte des Startup-Gates: mit `openViewOnStartup: false` bleibt zu.
+  // Zugleich die erste Hälfte des Startup-Gates: mit `openSidebarOnStartup: false` bleibt zu.
   pruefe("V5a",
     vorher.leaves === 0 && vorher.eingeklappt,
     `Leaves ${String(vorher.leaves)}, rechte Leiste eingeklappt: ${String(vorher.eingeklappt)}`,
@@ -649,7 +649,7 @@ async function startupGateSetzen(cdp: Cdp, an: boolean): Promise<void> {
   await evaluieren(
     cdp,
     `const p = app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}];
-     p.settings.openViewOnStartup = ${String(an)};
+     p.settings.openSidebarOnStartup = ${String(an)};
      await p.saveSettings();
      return true;`,
   );
@@ -1693,7 +1693,8 @@ async function verbindungstest(cdp: Cdp, opts: { imapPort: number; smtpPort: num
     return null;
   };
   try {
-    const offen = await suche<boolean>(`const z = [...document.querySelectorAll(".setting-item")].find((x) => x.querySelector(".setting-item-name")?.textContent === "GUI-Smoke Probe"); const b = z && [...z.querySelectorAll("button")].find((x) => x.textContent === "Edit"); if (!b) return null; b.click(); return true;`, 8000);
+    // Die Kontenliste liegt auf der Unterseite „Connection“: erst dorthin, solange die Zeile des Kontos noch nicht da ist.
+    const offen = await suche<boolean>(`const zeile = (n) => [...document.querySelectorAll(".setting-item")].find((x) => x.querySelector(".setting-item-name")?.textContent === n); const z = zeile("GUI-Smoke Probe"); const b = z && [...z.querySelectorAll("button")].find((x) => x.textContent === "Edit"); if (b) { b.click(); return true; } document.querySelectorAll(".setting-item.mod-navigable").forEach((e) => { if (e.querySelector(".setting-item-name")?.textContent === "Connection") e.click(); }); return null;`, 8000);
     if (!offen) {
       for (const wo of ziele) console.log(`  Probe: kein „Edit“ — Knöpfe: ${String(await wo.evaluate(`[...document.querySelectorAll("button")].map((b) => b.textContent || b.getAttribute("aria-label")).slice(0, 40).join("|")`).catch((e: unknown) => String(e)))}`);
       return null;

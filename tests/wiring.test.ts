@@ -38,7 +38,7 @@ describe("MailstonePlugin (Verdrahtung)", () => {
   it("meldet die CLI-Aktionen an und antwortet auf status nach Vertrag", async () => {
     const plugin = await loaded();
     expect(Object.keys((plugin as unknown as { cliHandlers: object }).cliHandlers)).toEqual(
-      ["status", "relink", "remove-eml", "stop-following", "revoke-sender"].map((a) => `mailstone:${a}`),
+      ["status", "relink", "remove-eml", "stop-following", "resume-following", "recompute-threads", "align-thread-fields", "revoke-sender"].map((a) => `mailstone:${a}`),
     );
     expect(validateCliStatus(JSON.parse(await runCli(plugin as never, "mailstone:status", { format: "json" })))).toEqual([]);
   });

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.136.0, src/apps/mailstone/core/thread/group.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.142.0, src/apps/mailstone/core/thread/group.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Gruppierung der Mail-Notizen eines Vaults zu Vorgaengen (A3/A1, Welle 36) — rein, ohne Vault.
 //
 // Verbunden sind zwei Mails, wenn eine die andere in `in_reply_to` oder `references` nennt oder beide dieselbe

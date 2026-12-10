@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.136.0, src/apps/mailstone/core/api/calendar-notes-transport.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.142.0, src/apps/mailstone/core/api/calendar-notes-transport.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // uebernommen (Typen kopiert) aus calendar-notes/src/core/api/types.ts + src/core/commands/imip.ts, 2026-08-23
 // Rueckgabetyp von registerMailTransport 2026-08-23 verschaerft auf { ok: true } | { error: string },
 // passend zu calendar-notes/src/core/api/types.ts (dortiger Vertrag lehnt z. B. mit

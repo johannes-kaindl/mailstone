@@ -1,61 +1,22 @@
-// vendored from obsidian-kit@0.136.0, src/apps/mailstone/core/imap/commands.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.142.0, src/apps/mailstone/core/imap/commands.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Bausteine fuer IMAP-Kommandozeilen: Ordnernamen-Kodierung (modified UTF-7, RFC 3501 § 5.1.3),
 // Quoting und der CR/LF-Riegel. Alles, was aus den Settings kommt, laeuft hier durch — eine
 // Kommandozeile darf nie durch einen Ordnernamen zu zwei Zeilen werden (vgl. STARTTLS-
 // Injektionsschutz aus dem M2-Final-Review).
-import { bytesToBase64 } from "../../../../code-kit/data-url";
+import { encodeMailbox as encodeMailboxName } from "../../../../code-kit/imap-mailbox";
 import { NetError } from "../net/types";
+
+export { decodeMailbox } from "../../../../code-kit/imap-mailbox";
 
 export function assertNoCrlf(value: string, what: string): void {
   if (/[\r\n]/.test(value)) throw new NetError("protocol", `${what} enthaelt Zeilenumbrueche`);
 }
 
-/** Base64 der UTF-16BE-Bytes, wie modified UTF-7 es verlangt — mit "," statt "/" und ohne "=". */
-function b64Utf16(s: string): string {
-  const bytes: number[] = [];
-  for (const ch of s) {
-    const cp = ch.codePointAt(0) ?? 0;
-    if (cp > 0xffff) {
-      const v = cp - 0x10000;
-      const hi = 0xd800 + (v >> 10);
-      const lo = 0xdc00 + (v & 0x3ff);
-      bytes.push(hi >> 8, hi & 0xff, lo >> 8, lo & 0xff);
-    } else {
-      bytes.push(cp >> 8, cp & 0xff);
-    }
-  }
-  return bytesToBase64(new Uint8Array(bytes)).replace(/=+$/, "").replace(/\//g, ",");
-}
-
+/** Der Ordnername auf der Leitung. Die Kodierung steht in code-kit; der CR/LF-Riegel bleibt hier, weil er die Kommandozeile
+ *  schuetzt und nicht Teil der Kodierung ist. */
 export function encodeMailbox(name: string): string {
   assertNoCrlf(name, "Ordnername");
-  let out = "";
-  let buf = "";
-  const flush = (): void => {
-    if (buf) { out += `&${b64Utf16(buf)}-`; buf = ""; }
-  };
-  for (const ch of name) {
-    const cp = ch.codePointAt(0) ?? 0;
-    if (ch === "&") { flush(); out += "&-"; continue; }
-    if (cp >= 0x20 && cp <= 0x7e) { flush(); out += ch; continue; }
-    buf += ch;
-  }
-  flush();
-  return out;
-}
-
-/** Die Rueckrichtung von {@link encodeMailbox}, fuer die Namen aus `LIST` (RFC 3501 § 5.1.3). Eine Folge, die kein gueltiges
- *  modified UTF-7 ist (kein Base64, ungerade Bytezahl), bleibt stehen, wie der Server sie schrieb; geworfen wird nie. */
-export function decodeMailbox(wire: string): string {
-  return wire.replace(/&([^-]*)-/g, (whole: string, b64: string) => {
-    if (b64 === "") return "&";
-    if (!/^[A-Za-z0-9+,]+$/.test(b64) || b64.length % 4 === 1) return whole;
-    const bin = atob(b64.replace(/,/g, "/"));
-    if (bin.length % 2 !== 0) return whole;
-    let out = "";
-    for (let i = 0; i < bin.length; i += 2) out += String.fromCharCode((bin.charCodeAt(i) << 8) | bin.charCodeAt(i + 1));
-    return out;
-  });
+  return encodeMailboxName(name);
 }
 
 export function quoteArg(value: string): string {

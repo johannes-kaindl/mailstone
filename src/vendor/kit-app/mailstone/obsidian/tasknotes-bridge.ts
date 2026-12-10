@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.136.0, src/apps/mailstone/obsidian/tasknotes-bridge.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.142.0, src/apps/mailstone/obsidian/tasknotes-bridge.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Bruecke zu TaskNotes. Muster: src/obsidian/calendar-notes-bridge.ts (koda-agent/
 // src/obsidian/retrieval.ts als Ursprung). Bei JEDEM Aufruf frisch lesen — das
 // Nachbarplugin kann mitten in der Sitzung deaktiviert werden.

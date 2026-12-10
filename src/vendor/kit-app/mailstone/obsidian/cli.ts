@@ -1,14 +1,16 @@
-// vendored from obsidian-kit@0.136.0, src/apps/mailstone/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.142.0, src/apps/mailstone/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // The plugin's actions at the Obsidian CLI (`mailstone:<name>`), under the contract of the kit (`cli-actions`).
 // Each action translates parameters into the call the surface makes and the result into an answer: the note commands are planned by
 // `planCommand` (the same way the palette command takes before it shows its preview), the revocation is the one of the settings
 // button. Nothing here contacts a mail server, sends a mail or reads a password. The answers are English and do not go through i18n.
 import type { App } from "obsidian";
-import type { CliAction, CliCall } from "../../../kit-obsidian/cli-actions";
+import { cliMarkdownFile, type CliAction, type CliCall } from "../../../kit-obsidian/cli-actions";
 import { CliActionError, cliNumberParam, cliStateText, type CliOutcome } from "../../../code-kit/cli-contract";
 import { forgetSender } from "../core/api/trust";
 import type { TrustedSender } from "../core/api/types";
-import { STOP_FOLLOWING_COMMAND } from "../core/commands/follow-commands";
+import { ALIGN_THREAD_FIELDS_COMMAND } from "../core/commands/align-thread-fields";
+import { RESUME_FOLLOWING_COMMAND, STOP_FOLLOWING_COMMAND } from "../core/commands/follow-commands";
+import { RECOMPUTE_THREADS_COMMAND } from "../core/commands/recompute-threads";
 import { RELINK_COMMAND } from "../core/commands/relink";
 import { REMOVE_EML_COMMAND } from "../core/commands/remove-eml";
 import type { CommandDescriptor, ContextErrorCode, MailCommandPlan } from "../core/commands/types";
@@ -77,6 +79,10 @@ function noPlan(descriptor: CommandDescriptor, code: ContextErrorCode, about: st
         : new CliActionError("refused", `${about} is not a mail note`, "Name a note that carries the message id field of Mailstone.");
     case "error.command.follow-field-off":
       return new CliActionError("refused", "the follow field is off in the settings", "Set a usable field name for it in the plugin.");
+    case "error.command.thread-field-off":
+      return new CliActionError("refused", "the thread field is off in the settings", "Set a field name for it in the plugin.");
+    case "error.command.inherit-fields-off":
+      return new CliActionError("refused", "no field is listed to be passed on in a thread", "List the fields in the plugin settings.");
     case "fences-missing":
       return new CliActionError("refused", "a note of the thread has no managed message section; nothing is planned", "Restore the mailstone markers in that note.");
     case "frontmatter-unparseable":
@@ -111,8 +117,7 @@ export function planOutcome(plan: MailCommandPlan, about: string, limit: number)
 async function preview(host: MailCliHost, descriptor: CommandDescriptor, call: CliCall): Promise<CliOutcome> {
   const limit = cliNumberParam(call.values, "limit", { fallback: DEFAULT_LIMIT, min: 1, max: MAX_LIMIT, whole: true });
   const target = call.target;
-  const file = target?.kind === "file" ? target.file : null;
-  if (file && file.extension !== "md") throw new CliActionError("usage", `${file.path} is not a Markdown note`, "Give a note (.md).");
+  const file = target?.kind === "file" ? cliMarkdownFile(target.file) : null;
   const about = file ? file.path : "the whole vault";
   // These commands have no input fields: nothing is ever asked, and a form that appeared would count as cancelled.
   const planned = await planCommand(host.commandDeps(), descriptor, file, () => Promise.resolve(null));
@@ -183,6 +188,23 @@ export function mailCliActions(host: MailCliHost): CliAction[] {
       description: "What \"Stop following this thread\" would change for the thread of a mail note.",
       scope: ["path", "file"],
       writesTo: { description: "The first mail note of the thread of the named note, which may be another note; mail notes are created in the mail folder of the settings.", state: "mail_folder" },
+    }),
+    reviewed(host, RESUME_FOLLOWING_COMMAND, {
+      name: "resume-following",
+      description: "What \"Follow this thread again\" would change for the thread of a mail note.",
+      scope: ["path", "file"],
+      writesTo: { description: "The first mail note of the thread of the named note, which may be another note; mail notes are created in the mail folder of the settings.", state: "mail_folder" },
+    }),
+    reviewed(host, RECOMPUTE_THREADS_COMMAND, {
+      name: "recompute-threads",
+      description: "Which thread links \"Recompute threads\" would set, across all mail notes.",
+      scope: ["all"],
+    }),
+    reviewed(host, ALIGN_THREAD_FIELDS_COMMAND, {
+      name: "align-thread-fields",
+      description: "What \"Align fields in thread\" would copy from the first mail of the thread of a mail note into its other notes.",
+      scope: ["path", "file"],
+      writesTo: { description: "The other mail notes of the thread of the named note; mail notes are created in the mail folder of the settings.", state: "mail_folder" },
     }),
     {
       name: "revoke-sender",

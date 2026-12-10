@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.136.0, src/apps/mailstone/core/thread/follow.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.142.0, src/apps/mailstone/core/thread/follow.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Mails auf dem Server finden, die zu einem Vorgang im Vault gehoeren, aber noch keine Notiz haben
 // (A1, Welle 36, gemeinsamer Lesepfad). Rein lesend und ohne Schreibzugriff: examine, search since,
 // BODY.PEEK-Koepfe. Die Zuordnung (`threadOf`) laeuft ueber die Header, dann ueber die Kennung im Betreff.

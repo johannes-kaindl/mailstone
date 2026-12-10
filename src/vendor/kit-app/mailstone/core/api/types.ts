@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.136.0, src/apps/mailstone/core/api/types.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.142.0, src/apps/mailstone/core/api/types.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Version des oeffentlichen Vertrags. Steht von Anfang an (nachtraeglich nicht bruchfrei
  *  einfuehrbar); die Stabilitaetszusage gilt erst ab dem zweiten Konsumenten. */
 export const MAILSTONE_API_VERSION = 1;

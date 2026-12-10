@@ -1,16 +1,16 @@
-// vendored from obsidian-kit@0.136.0, src/apps/mailstone/obsidian/import-runs.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.142.0, src/apps/mailstone/obsidian/import-runs.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Der Rueckholweg des `.eml`-Imports: je Lauf ein Schnappschuss (Kit `run-snapshot`) unter dem Plugin-Ordner, und der Befehl, der den juengsten
 // Import zuruecknimmt. Angelegtes geht in den Papierkorb (wie in den Vault-Einstellungen), Aktualisiertes bekommt seinen Inhalt von vorher, die
 // Zonen-Pruefsumme dazu. Eine Datei, die seit dem Import geaendert wurde, bleibt unberuehrt und wird genannt. Eine Mail wird als Gruppe
 // behandelt: bleibt ihre Notiz (geaendert, nicht pruefbar, verschoben oder vom Nutzer geloescht), bleiben auch ihre `.eml` und Anhaenge.
 // Darueber hinaus geht eine solche Datei nur, wenn keine Notiz, die bleibt, sie einbettet oder verlinkt (`stillLinked`).
-import type { App } from "obsidian";
+import type { App, TFile } from "obsidian";
 import { listRuns, restoreRun, startRunSnapshot, type RestoreRunResult, type RunHandle, type RunInfo } from "../../../kit-obsidian/run-snapshot";
 import type { ConfirmOptions } from "../../../kit-obsidian/confirm";
 import { isRestorable, type RunManifest, type RunRestoreStep } from "../../../code-kit/run-manifest";
 import type { BusyGuard } from "../../../code-kit/busy-guard";
 import { isRecord } from "../../../code-kit/is-record";
-import { t } from "../../../code-kit/i18n";
+import { t, tn } from "../../../code-kit/i18n";
 import { localDate, localTime } from "../../../code-kit/local-stamp";
 import { errorMessage } from "../../../code-kit/error-message";
 import type { NotePlan } from "../core/mirror/plan";
@@ -83,24 +83,36 @@ function noteLets(manifest: RunManifest, note: string, steps: readonly RunRestor
   return manifest.entries.find((e) => e.path === note)?.afterAbsent === true || removed(step);
 }
 
+/** Vorlauf vor dem Lauf, ab dem eine Aenderungszeit als „seit dem Import“ gilt (Uhren zweier Geraete gehen nicht gleich). */
+const CLOCK_SLACK_MS = 60_000;
+
 /** Welche der `files` noch gebraucht werden: eine bleibende Notiz bettet sie ein oder verlinkt sie (`metadataCache.resolvedLinks`, auch Notizen,
- *  die nie zu einem Import gehoerten), oder ein Canvas nennt ihren Namen. `leaving`: Notizen, die im selben Zug gehen, zaehlen nicht. Fehlt auch
- *  nur einer bleibenden Notiz der Eintrag im Index (oder der Index ganz) oder ist ein Canvas nicht lesbar, ist nichts sicher: dann bleiben alle. */
-async function stillLinked(app: App, files: readonly string[], leaving: ReadonlySet<string>): Promise<Set<string>> {
+ *  die nie zu einem Import gehoerten), oder ein Canvas nennt ihren Namen. Der Index haengt dem Schreiben hinterher und fuehrt keine HTML-Verweise:
+ *  eine Notiz, die seit dem Import (`since`) geschrieben wurde, wird deshalb zusaetzlich gelesen, der Dateiname im Text genuegt. `leaving`: Notizen,
+ *  die im selben Zug gehen, zaehlen nicht. Fehlt auch nur einer bleibenden Notiz der Eintrag im Index (oder der Index ganz) oder ist eine zu lesende
+ *  Datei nicht lesbar, ist nichts sicher: dann bleiben alle. */
+async function stillLinked(app: App, files: readonly string[], leaving: ReadonlySet<string>, since: number): Promise<Set<string>> {
   const held = new Set<string>();
   if (files.length === 0) return held;
   const index = app.metadataCache.resolvedLinks as Record<string, Record<string, number> | undefined> | undefined;
+  /** Dateien, deren Text zaehlt, nicht nur ihr Index-Eintrag. */
+  const toRead: TFile[] = app.vault.getFiles().filter((f) => f.extension === "canvas");
   for (const note of app.vault.getMarkdownFiles()) {
     if (leaving.has(note.path)) continue;
     const targets = index?.[note.path];
     if (!targets) return new Set(files);
     for (const f of files) if (f !== note.path && Object.prototype.hasOwnProperty.call(targets, f)) held.add(f);
+    // Eine unbekannte Aenderungszeit zaehlt als neu.
+    if (!(note.stat.mtime < since - CLOCK_SLACK_MS)) toRead.push(note);
   }
-  for (const canvas of app.vault.getFiles().filter((f) => f.extension === "canvas")) {
+  for (const file of toRead) {
     let text: string;
-    try { text = await app.vault.cachedRead(canvas); }
+    try { text = await app.vault.cachedRead(file); }
     catch { return new Set(files); }
-    for (const f of files) if (text.includes(f.slice(f.lastIndexOf("/") + 1))) held.add(f);
+    for (const f of files) {
+      const name = f.slice(f.lastIndexOf("/") + 1);
+      if (f !== file.path && (text.includes(name) || text.includes(encodeURI(name)))) held.add(f);
+    }
   }
   return held;
 }
@@ -128,7 +140,7 @@ export async function findImportToUndo(app: App, pluginId: string): Promise<Impo
     if (run.manifest.origin !== IMPORT_ORIGIN) continue;
     const { steps } = await restoreRun(app, { pluginId, id: run.id, dryRun: true });
     const planned = describe(run.manifest, steps);
-    const linked = await stillLinked(app, planned.removeFiles, new Set(planned.removeNotes));
+    const linked = await stillLinked(app, planned.removeFiles, new Set(planned.removeNotes), Date.parse(run.manifest.at));
     const d = { ...planned, removeFiles: planned.removeFiles.filter((p) => !linked.has(p)), keptLinked: planned.removeFiles.filter((p) => linked.has(p)) };
     if (d.removeNotes.length + d.removeFiles.length + d.restoreNotes.length === 0) continue;
     return { runId: run.id, at: run.manifest.at, folder: folderOf(run.manifest.meta), ...d };
@@ -170,7 +182,7 @@ export async function undoImport(app: App, pluginId: string, undo: ImportUndo, h
   const bound = new Set(groups.filter((g) => !noteLets(manifest, g.note, first.steps, (s) => gone.has(s.path))).flatMap((g) => g.files));
   const files = paths.filter((p) => isFile(p, grouped));
   const left = new Set(first.steps.filter((s) => gone.has(s.path) && s.actions.some((a) => a.op === "delete")).map((s) => s.path));
-  const linked = await stillLinked(app, files.filter((p) => !bound.has(p) && app.vault.getAbstractFileByPath(p) !== null), left);
+  const linked = await stillLinked(app, files.filter((p) => !bound.has(p) && app.vault.getAbstractFileByPath(p) !== null), left, Date.parse(manifest.at));
   const free = new Set(files.filter((p) => !bound.has(p) && !linked.has(p)));
   const second = await restoreRun(app, { pluginId, id: undo.runId, only: [...free] });
   const held: RestoreRunResult = await restoreRun(app, { pluginId, id: undo.runId, only: files.filter((p) => !free.has(p)), dryRun: true });
@@ -206,6 +218,9 @@ export interface ImportUndoDeps {
 /** Zeilen der Vorschau im Rueckfrage-Dialog: so viele unberuehrte Pfade werden genannt. */
 const KEPT_LINES = 5;
 
+/** Der Schluessel mit Zaehlform fuer den `Notifier`, der Schluessel statt Text nimmt (Regel wie Kit `tn`). */
+const plural = (base: string, n: number): string => `${base}.${n === 1 ? "one" : "many"}`;
+
 /** Der Befehl „Letzten .eml-Import zuruecknehmen“: Vorschau, Rueckfrage, Zurueckholen, Meldung. */
 export async function runImportUndo(deps: ImportUndoDeps): Promise<void> {
   if (deps.busy && !deps.busy.tryAcquire()) { deps.notify.error("error.command.busy"); return; }
@@ -215,7 +230,7 @@ export async function runImportUndo(deps: ImportUndoDeps): Promise<void> {
     const at = new Date(undo.at);
     const lines = [
       t("import.undo.from", undo.folder, `${localDate(at)} ${localTime(at)}`),
-      t("import.undo.remove", undo.removeNotes.length, undo.removeFiles.length),
+      t("import.undo.remove", tn("import.count.notes", undo.removeNotes.length), tn("import.count.files", undo.removeFiles.length)),
       t("import.undo.restore", undo.restoreNotes.length),
     ];
     for (const [key, paths] of [["import.undo.kept", undo.kept], ["import.undo.keptWithNote", undo.keptWithNote], ["import.undo.keptLinked", undo.keptLinked]] as const) {
@@ -228,11 +243,11 @@ export async function runImportUndo(deps: ImportUndoDeps): Promise<void> {
     if (!go) return;
     try {
       const r = await undoImport(deps.app, deps.pluginId, undo, deps.hashes);
-      deps.notify.info("import.undo.done", r.removedNotes, r.removedFiles, r.restoredNotes);
-      if (r.kept.length > 0) deps.notify.error("import.undo.leftover", r.kept.length);
-      if (r.failed.length > 0) deps.notify.error("import.undo.failed", r.failed.length, r.failed[0]!.message);
+      deps.notify.info("import.undo.done", tn("import.count.notes", r.removedNotes), tn("import.count.files", r.removedFiles), r.restoredNotes);
+      if (r.kept.length > 0) deps.notify.error(plural("import.undo.leftover", r.kept.length), r.kept.length);
+      if (r.failed.length > 0) deps.notify.error(plural("import.undo.failed", r.failed.length), r.failed.length, r.failed[0]!.message);
     } catch (e) {
-      deps.notify.error("import.undo.failed", 1, errorMessage(e));
+      deps.notify.error("import.undo.failed.one", 1, errorMessage(e));
     } finally {
       await deps.save();
     }

@@ -1,9 +1,9 @@
-// vendored from obsidian-kit@0.136.0, src/apps/mailstone/obsidian/modals/account-modal.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.142.0, src/apps/mailstone/obsidian/modals/account-modal.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Konto-Editor: feste Felder statt Schema-Formular (Muster fuer das Layout, nicht fuer die
 // Deklarativitaet: `SchemaFormModal` aus calendar-notes) — ein imperatives Modal ist hier zulaessig,
 // die `settings-tab/prefer-setting-definitions`-Regel des Store-Scanners betrifft nur den Settings-
 // TAB (getSettingDefinitions), nicht Modals.
-import { ButtonComponent, Modal, Notice, SecretComponent, Setting, type App } from "obsidian";
+import { ButtonComponent, Modal, Notice, SecretComponent, Setting, type App, Platform } from "obsidian";
 import type { Account, Identity } from "../../core/settings";
 import type { SecretStore } from "../../../../code-kit/secrets";
 import { isAddress } from "../../core/send/outgoing";
@@ -141,6 +141,9 @@ export class AccountModal extends Modal {
       new Setting(this.contentEl).setName(t("settings.threadHint")).setDesc(t("settings.account.sync.follow.fieldOff"));
     }
 
+    // Am Telefon gibt es keine Sockets: ein Knopf dort meldete bei jedem Konto „nicht erreichbar“.
+    if (Platform.isMobile) new Setting(this.contentEl).setName(t("settings.account.test")).setDesc(t("settings.account.test.desktopOnly"));
+
     const probeHost = this.contentEl.createDiv({ cls: "mailstone-probe", attr: { role: "status", "aria-live": "polite" } });
     this.probeParts = null;
     if (this.probe) this.drawProbe(probeHost);
@@ -148,7 +151,7 @@ export class AccountModal extends Modal {
 
     const btns = this.contentEl.createDiv({ cls: "modal-button-container" });
     new ButtonComponent(btns).setButtonText(t("form.cancel")).onClick(() => this.close());
-    new ButtonComponent(btns).setButtonText(t("settings.account.test")).onClick(() => void this.testConnection());
+    if (!Platform.isMobile) new ButtonComponent(btns).setButtonText(t("settings.account.test")).onClick(() => void this.testConnection());
     new ButtonComponent(btns)
       .setButtonText(t("form.submit"))
       .setCta()

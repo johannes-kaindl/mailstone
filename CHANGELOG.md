@@ -4,6 +4,22 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- Three new CLI previews: `resume-following`, `recompute-threads` and `align-thread-fields`.
+
+### Changed
+
+- On mobile, the account dialog no longer shows the connection-test button.
+- Kit pins move to obsidian-kit 0.142.0 and code-kit 0.119.0.
+
+### Fixed
+
+- Settings synced from another device are no longer overwritten.
+- Undoing an `.eml` import keeps attachments that newer notes still reference.
+- Duplicate `.eml` files become one note.
+- Mailbox lists with many "&" no longer stall the app.
+
 ## [0.20.0] — 2026-12-06
 
 ### Changed
