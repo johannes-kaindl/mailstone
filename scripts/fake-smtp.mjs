@@ -6,7 +6,7 @@
 // core/smtp/client.ts, core/send/service.ts isLoopback der App).
 //
 // Start: `node scripts/fake-smtp.mjs` (Port 2525, override per PORT env fuer parallele Laeufe
-// im GUI-Smoke). Jede empfangene Nachricht landet als `.fake-smtp/<n>.eml` im CWD und
+// im GUI-Smoke oder Integrationstest). Jede empfangene Nachricht landet als `.fake-smtp/<n>.eml` im CWD und
 // wird mit einer Protokollzeile auf stdout quittiert.
 import net from "node:net";
 import { mkdirSync, writeFileSync } from "node:fs";

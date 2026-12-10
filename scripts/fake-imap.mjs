@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Fake-IMAP-Server fuer den GUI-Smoke (die Integrationstests der App im Kit tragen eine Kopie) — spricht nur das Subset, das core/imap/client.ts
+// Fake-IMAP-Server fuer den GUI-Smoke des Plugins und die Integrationstests der App im Kit (zwei byte-gleiche Kopien) — spricht nur das Subset, das core/imap/client.ts
 // benutzt: CAPABILITY, AUTHENTICATE PLAIN, LIST, EXAMINE, SELECT, UID STORE (nur Messung), UID SEARCH ALL, UID SEARCH HEADER MESSAGE-ID, UID FETCH
 // (Header/Body), UID MOVE, UID COPY, LOGOUT. Kein TLS, bindet ausschliesslich an 127.0.0.1. Nie fuer
 // echte Postfaecher gedacht.
