@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.142.0, src/apps/mailstone/core/sync/events.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/apps/mailstone/core/sync/events.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Kopierfamilie mit calendar-notes (Divergenz 2026-11-25): der Emitter kommt seit Welle 39 aus code-kit `typed-emitter`
 // (`createEmitter`), hier bleiben nur die Payload-Typen. Ein werfender Listener stoppt weder die anderen noch den Aufrufer
 // (SyncService, executeCommandPlan) — dieselbe Regel wie in der frueheren eigenen Fassung (Fix-Runde 1, Punkt 1).

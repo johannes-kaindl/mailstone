@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.142.0, src/apps/mailstone/obsidian/command-flow.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/apps/mailstone/obsidian/command-flow.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { TFile, normalizePath, type App } from "obsidian";
 import { parseEml } from "../core/mime/parse";
 import { emlPathFor, verifyEml } from "../core/commands/eml";
@@ -94,17 +94,18 @@ function anhangzugriffErlaubt(descriptor: CommandDescriptor): void {
   if (!descriptor.needs?.attachments) throw new Error(`${descriptor.id}: needs.attachments nicht deklariert`);
 }
 
-/** Die Mail zu einer Notiz: die .eml am Konventionspfad, wenn sie da ist, zu dieser Mail gehoert
+/** Die Original-Mail zu einer Notiz, noch NICHT pseudonymisiert: die .eml am Konventionspfad, wenn sie da ist, zu dieser Mail gehoert
  *  und sich lesen laesst; sonst das Original vom Server (A6). Die geholten Bytes werden nie in
  *  den Vault geschrieben. Ist die lokale .eml da, aber nicht brauchbar (`eml-mismatch`,
  *  `eml-unparseable`), und der Server liefert auch nichts oder kann nicht gefragt werden, bleibt
- *  es bei der lokalen Meldung; Busy und Netzfehler gehen vor, sie sind behebbar. */
-async function loadOriginal(
-  deps: CommandFlowDeps,
+ *  es bei der lokalen Meldung; Busy und Netzfehler gehen vor, sie sind behebbar.
+ *  Das Ergebnis ist Klartext: wer es schreibt, schickt es vorher durch den Pseudonymizer. */
+export async function loadRawOriginal(
+  deps: Pick<CommandFlowDeps, "app" | "fetchOriginal">,
   profile: MailProfile,
   file: TFile,
   target: MailTarget,
-): Promise<{ ok: true; mail: ParsedMail; facts?: OriginalFacts } | ContextFailure> {
+): Promise<{ ok: true; mail: ParsedMail } | ContextFailure> {
   const { app } = deps;
   let local: CommandErrorCode | null = null;
   const emlFile = app.vault.getFileByPath(normalizePath(emlPathFor(profile, file.path)));
@@ -118,7 +119,7 @@ async function loadOriginal(
     } catch {
       local = "eml-unparseable";
     }
-    if (usable) return transformed(deps, profile, usable);
+    if (usable) return { ok: true, mail: usable };
   }
   if (!deps.fetchOriginal) return { ok: false, code: local ?? "original-desktop-only" };
   const r = await deps.fetchOriginal({ mailId: target.mailId, source: target.source });
@@ -139,7 +140,18 @@ async function loadOriginal(
     return { ok: false, code: "eml-unparseable" };
   }
   const check = verifyEml(parsed, target.mailId);
-  return check.ok ? transformed(deps, profile, parsed) : { ok: false, code: check.code };
+  return check.ok ? { ok: true, mail: parsed } : { ok: false, code: check.code };
+}
+
+/** Die Mail zu einer Notiz, wie ein Kommando sie bekommt: das Original (`loadRawOriginal`), durch den Pseudonymizer. */
+async function loadOriginal(
+  deps: CommandFlowDeps,
+  profile: MailProfile,
+  file: TFile,
+  target: MailTarget,
+): Promise<{ ok: true; mail: ParsedMail; facts?: OriginalFacts } | ContextFailure> {
+  const raw = await loadRawOriginal(deps, profile, file, target);
+  return raw.ok ? transformed(deps, profile, raw.mail) : raw;
 }
 
 /** Pseudonymisieren (A5): nach jedem `parseEml` und der Pruefung gegen die Notiz geht die Mail durch denselben Transformer wie im Sync

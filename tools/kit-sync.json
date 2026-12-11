@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.142.0"
+      "ref": "0.149.0"
     },
     "code-kit": {
-      "ref": "0.119.0"
+      "ref": "0.123.0"
     }
   },
   "targets": [
@@ -47,8 +47,19 @@
         "rotation",
         "fnv1a",
         "fence-body",
-        "imap-mailbox"
+        "imap-mailbox",
+        "cooperative-yield",
+        "run-state"
       ]
+    },
+    {
+      "dir": "src/vendor/code-kit/web",
+      "source": "code-kit",
+      "from": "src/ts/web",
+      "modules": [
+        "macrotask-pause"
+      ],
+      "vendorJson": "src/vendor/code-kit"
     },
     {
       "dir": "src/vendor/kit",
@@ -69,7 +80,8 @@
         "vault-write-guard",
         "block-writer",
         "note-edit",
-        "link-retarget"
+        "link-retarget",
+        "drawpad-provider"
       ],
       "rewrite": [
         [
@@ -117,9 +129,17 @@
         "path-reservation",
         "write-ports",
         "plugin-language",
-        "settings-overview"
+        "settings-overview",
+        "pseudonymizer-batch",
+        "run-restore-modal",
+        "snapshot-strings",
+        "export-progress"
       ],
       "rewrite": [
+        [
+          "../vendor/code-kit/web/",
+          "../code-kit/web/"
+        ],
         [
           "../vendor/code-kit/pure/",
           "../code-kit/"

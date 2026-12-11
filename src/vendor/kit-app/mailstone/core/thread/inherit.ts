@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.142.0, src/apps/mailstone/core/thread/inherit.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/apps/mailstone/core/thread/inherit.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Felder im Vorgang erben (A2, Welle 36): eine NEUE Notiz uebernimmt die eingestellten Frontmatter-Schluessel
 // unveraendert von ihrer Vorgaengerin (`predecessorOf`, dieselbe Wahl wie beim Vorgangswert, E24). Die Vorgaengerin
 // darf eine Notiz desselben Laufs sein; dann gilt deren geerbter Wert. Keine Gruppierung, kein Blick auf die Wurzel.

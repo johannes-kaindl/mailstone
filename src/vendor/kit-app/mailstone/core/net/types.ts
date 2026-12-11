@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.142.0, src/apps/mailstone/core/net/types.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/apps/mailstone/core/net/types.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Transport-Vertrag fuer IMAP/SMTP-Verbindungen. Keine Implementierung hier — die Obsidian-/Node-
 // gebundenen Adapter (echter Socket, Fake fuer Tests) implementieren dieses Interface ausserhalb von
 // core/, damit core/ selbst frei von obsidian-/node-Imports bleibt (siehe scripts/check-pure.mjs).

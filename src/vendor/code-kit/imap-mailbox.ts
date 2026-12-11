@@ -1,4 +1,4 @@
-// vendored from code-kit@0.119.0, src/ts/pure/imap-mailbox.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.123.0, src/ts/pure/imap-mailbox.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** IMAP mailbox names in modified UTF-7 (RFC 3501 § 5.1.3): `Entwürfe` ↔ `Entw&APw-rfe`. The wire form is printable ASCII; everything else travels as
  *  Base64 of UTF-16BE between `&` and `-`, with `,` for `/` and no padding, and a literal `&` is `&-`.
  *

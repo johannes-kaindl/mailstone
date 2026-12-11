@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.142.0, src/apps/mailstone/obsidian/import-runs.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/apps/mailstone/obsidian/import-runs.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Der Rueckholweg des `.eml`-Imports: je Lauf ein Schnappschuss (Kit `run-snapshot`) unter dem Plugin-Ordner, und der Befehl, der den juengsten
 // Import zuruecknimmt. Angelegtes geht in den Papierkorb (wie in den Vault-Einstellungen), Aktualisiertes bekommt seinen Inhalt von vorher, die
 // Zonen-Pruefsumme dazu. Eine Datei, die seit dem Import geaendert wurde, bleibt unberuehrt und wird genannt. Eine Mail wird als Gruppe
@@ -22,7 +22,13 @@ export const IMPORT_ORIGIN = "eml-import";
 /** So viele juengste Importe behaelt das Ausduennen immer, auch wenn die Staffelung sie wegraeumte (Kit `run-snapshot`, Option `keep`). */
 export const IMPORT_RUNS_KEPT = 10;
 
-const keepImports = (runs: readonly RunInfo[]): string[] => runs.filter((r) => r.manifest.origin === IMPORT_ORIGIN).slice(0, IMPORT_RUNS_KEPT).map((r) => r.id);
+/** Herkunft der Laeufe von „Bestehende Mail-Notizen pseudonymisieren“ (`backlog-runs.ts`). */
+export const BACKLOG_ORIGIN = "pseudonymize-backlog";
+
+/** Das Ausduennen laeuft ueber alle Laeufe des Plugins: jeder Aufrufer behaelt deshalb die juengsten BEIDER Sorten, sonst raeumte ein Import die
+ *  Sicherung einer Pseudonymisierung weg (und umgekehrt). */
+export const keepUserRuns = (runs: readonly RunInfo[]): string[] =>
+  [IMPORT_ORIGIN, BACKLOG_ORIGIN].flatMap((origin) => runs.filter((r) => r.manifest.origin === origin).slice(0, IMPORT_RUNS_KEPT).map((r) => r.id));
 
 /** Je Notiz des Laufs die Pruefsumme von vorher (`null`: es gab keine). */
 interface HashBefore { path: string; mailId: string; before: string | null }
@@ -40,7 +46,7 @@ const pathsOf = (p: NotePlan): string[] => {
 export async function openImportRun(app: App, pluginId: string, folder: string, plans: readonly NotePlan[], hashes: ZoneHashStore): Promise<RunHandle> {
   const before: HashBefore[] = plans.flatMap((p) => (p.kind === "create" || p.kind === "update" ? [{ path: p.path, mailId: p.mailId, before: hashes.get(p.mailId) }] : []));
   const groups: MailFiles[] = plans.flatMap((p) => (p.kind === "create" ? [{ note: p.path, files: pathsOf(p).filter((x) => x !== p.path) }] : [])).filter((g) => g.files.length > 0);
-  const run = await startRunSnapshot(app, { pluginId, origin: IMPORT_ORIGIN, meta: { folder, hashes: before, groups }, keep: keepImports });
+  const run = await startRunSnapshot(app, { pluginId, origin: IMPORT_ORIGIN, meta: { folder, hashes: before, groups }, keep: keepUserRuns });
   await run.capture(plans.flatMap(pathsOf));
   return run;
 }

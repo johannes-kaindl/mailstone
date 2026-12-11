@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.142.0, src/apps/mailstone/core/view/inbox-vm.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/apps/mailstone/core/view/inbox-vm.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { ImapHeaderRow } from "../imap/client";
 import { normalizeMessageId } from "../mime/headers";
 import { parseEml } from "../mime/parse";

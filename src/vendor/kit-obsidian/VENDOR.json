@@ -1,7 +1,7 @@
 {
   "source": "obsidian-kit",
-  "version": "0.142.0",
-  "sha": "13b618f",
-  "vendored": "settings_walker.ts, folder-suggest.ts, confirm.ts, hub.ts, secrets.ts, help-setting.ts, status-bar-item.ts, setting-body-host.ts, plugin-api.ts, capability-apis.ts, pseudonymizer-call.ts, pseudonymizer-call-strings.ts, segmented-control.ts, vault-folder.ts, resolve-link.ts, open-note.ts, plugin-settings.ts, sidebar-view.ts, pick-note.ts, safe-file-name.ts, cli-actions.ts, plan-card.ts, field-diff-modal.ts, status-indicator.ts, run-snapshot.ts, non-utf8-linkers.ts, file-snapshot.ts, path-reservation.ts, write-ports.ts, plugin-language.ts, settings-overview.ts",
+  "version": "0.149.0",
+  "sha": "8848174",
+  "vendored": "settings_walker.ts, folder-suggest.ts, confirm.ts, hub.ts, secrets.ts, help-setting.ts, status-bar-item.ts, setting-body-host.ts, plugin-api.ts, capability-apis.ts, pseudonymizer-call.ts, pseudonymizer-call-strings.ts, segmented-control.ts, vault-folder.ts, resolve-link.ts, open-note.ts, plugin-settings.ts, sidebar-view.ts, pick-note.ts, safe-file-name.ts, cli-actions.ts, plan-card.ts, field-diff-modal.ts, status-indicator.ts, run-snapshot.ts, non-utf8-linkers.ts, file-snapshot.ts, path-reservation.ts, write-ports.ts, plugin-language.ts, settings-overview.ts, pseudonymizer-batch.ts, run-restore-modal.ts, snapshot-strings.ts, export-progress.ts",
   "license": "AGPL-3.0-or-later"
 }

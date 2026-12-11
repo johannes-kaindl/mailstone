@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.142.0, src/apps/mailstone/core/transform/transform-mail.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/apps/mailstone/core/transform/transform-mail.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die eine Transformationsfunktion fuer A5 (Schritt 3): eine Mail geht durch den Pseudonymizer, bevor sie geschrieben wird.
 //
 // Rein: der Port `(req) => Promise<PortOutcome>` kommt hinein, die obsidian-Schicht bindet ihn an `pseudonymizeFor(app, mode, req)`
@@ -108,20 +108,35 @@ export function rebuildMail(mail: ParsedMail, result: TransformResult): ParsedMa
   };
 }
 
+/** Die Anfrage an den Pseudonymizer fuer eine Original-Mail, samt den Fakten des Originals. Die Fakten entstehen hier, also VOR dem Port: danach stehen
+ *  in from/subject Platzhalter (E18). Gemeinsam fuer den Einzelweg (`transformWith`) und den Stapel ueber den Bestand (`obsidian/pseudonymize-backlog.ts`). */
+export function transformRequestFor(mail: ParsedMail, profile: MailProfile, interactive: boolean): { req: TransformRequest; facts: OriginalFacts } {
+  const facts = originalFactsOf(mail, profile);
+  const req: TransformRequest = {
+    caller: TRANSFORM_CALLER, documentKey: mail.id, interactive,
+    ...(mail.subject !== "" ? { title: mail.subject } : {}),
+    parts: partsOf(mail), entities: entitiesOf(mail), keep: keepOf(profile, facts),
+  };
+  return { req, facts };
+}
+
+/** Wendet die Antwort des Pseudonymizers auf die Original-Mail an und prueft den Riegel: fehlt ein Teil oder hat sich ein gesperrtes Feld
+ *  geaendert, gibt es keine Mail. */
+export function applyTransformResult(mail: ParsedMail, result: TransformResult, facts: OriginalFacts, rebuild: Rebuild = rebuildMail): TransformOutcome {
+  const transformed = rebuild(mail, result);
+  if (transformed === null) return { kind: "error", reason: "incomplete", message: "Das Ergebnis des Pseudonymisierers enthält nicht jeden gesendeten Teil." };
+  const locked = lockedFieldsChanged(mail, transformed);
+  if (locked.length > 0) return { kind: "error", reason: "locked-fields", message: `Der Pseudonymisierer hat gesperrte Felder verändert: ${locked.join(", ")}.` };
+  return { kind: "mail", mail: transformed, facts };
+}
+
 /** Wie `transformMail`, mit austauschbarem Wiederaufbau: so erreicht ein Test den Riegel, den der echte Wiederaufbau nie ausloest. */
 export async function transformWith(
   mail: ParsedMail, profile: MailProfile, port: TransformPort, opts: { interactive: boolean }, rebuild: Rebuild,
 ): Promise<TransformOutcome> {
-  // VOR dem Port: danach stehen in from/subject Platzhalter (E18).
-  const facts = originalFactsOf(mail, profile);
-  const plain: TransformOutcome = { kind: "mail", mail, facts };
-  if (profile.pseudonymize === "off") return plain;
+  if (profile.pseudonymize === "off") return { kind: "mail", mail, facts: originalFactsOf(mail, profile) };
 
-  const req: TransformRequest = {
-    caller: TRANSFORM_CALLER, documentKey: mail.id, interactive: opts.interactive,
-    ...(mail.subject !== "" ? { title: mail.subject } : {}),
-    parts: partsOf(mail), entities: entitiesOf(mail), keep: keepOf(profile, facts),
-  };
+  const { req, facts } = transformRequestFor(mail, profile, opts.interactive);
   let out: PortOutcome;
   try {
     out = await port(req);
@@ -129,17 +144,12 @@ export async function transformWith(
     return { kind: "error", reason: "threw", message: errorMessage(e) };
   }
   switch (out.kind) {
-    case "plain": return plain;
+    case "plain": return { kind: "mail", mail, facts };
     case "wait": return { kind: "wait", reason: out.reason, message: out.message };
     case "error": return { kind: "error", reason: out.reason, message: out.message };
-    case "pseudonymized": break;
+    case "pseudonymized": return applyTransformResult(mail, out.result, facts, rebuild);
     default: return { kind: "error", reason: "unknown-outcome", message: "Unbekannte Antwort des Pseudonymisierers." };
   }
-  const transformed = rebuild(mail, out.result);
-  if (transformed === null) return { kind: "error", reason: "incomplete", message: "Das Ergebnis des Pseudonymisierers enthält nicht jeden gesendeten Teil." };
-  const locked = lockedFieldsChanged(mail, transformed);
-  if (locked.length > 0) return { kind: "error", reason: "locked-fields", message: `Der Pseudonymisierer hat gesperrte Felder verändert: ${locked.join(", ")}.` };
-  return { kind: "mail", mail: transformed, facts };
 }
 
 /** Schickt `mail` durch den Pseudonymizer (siehe Kopf). Bei `profile.pseudonymize === "off"` wird der Port nicht gerufen. */

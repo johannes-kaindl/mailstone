@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.142.0, src/apps/mailstone/core/thread/field.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/apps/mailstone/core/thread/field.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Prueft die Einstellungen der Feldnamen des Vorgangs (A3, E7): `threadField` (Link auf die Wurzel) und `followField`
 // (Markierung „diesem Vorgang nicht mehr folgen“, A1). Ein Name darf in `data.json` stehen, wie er ist (die
 // Einstellung zeigt den Hinweis); wirksam ist er nur, wenn er taugt — sonst ist die Regel aus. Ein verwalteter

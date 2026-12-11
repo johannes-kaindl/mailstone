@@ -667,14 +667,18 @@ async function v6_registerUeberlebtNeustart(cdp: Cdp, datenDatei: string): Promi
   const aufPlatte = JSON.parse(readFileSync(datenDatei, "utf8")) as Record<string, unknown>;
   const schluessel = Object.keys(aufPlatte);
   const nebeneinander = ["settings", "zoneHashes", "uidCache", "runState"].every((k) => schluessel.includes(k));
+  // Hat sich nur der Zeitpunkt des Abgleichs geändert, schreibt die App höchstens stündlich: nach dem
+  // Neustart gilt der Stand der Datei, und der darf bis zu eine Stunde hinter dem Speicher liegen.
+  const platte = (aufPlatte.runState as Record<string, { at?: number }> | undefined)?.[SMOKE_ACCOUNT_ID]?.at ?? null;
+  const imFenster = platte !== null && platte <= vorher && vorher - platte < 60 * 60_000;
 
   await neuLaden(cdp, "v6");
   const nachher = await laufStand(cdp);
   pruefe("V6",
-    nachher === vorher && nebeneinander,
-    nachher !== vorher
-      ? `Zeitstempel ${String(vorher)} → ${String(nachher)} — Register nicht wiederhergestellt`
-      : `Zeitstempel ${String(vorher)} identisch; data.json führt ${schluessel.join(", ")}`,
+    nachher === platte && imFenster && nebeneinander,
+    nachher !== platte || !imFenster
+      ? `Speicher ${String(vorher)}, Datei ${String(platte)}, nach Neustart ${String(nachher)} — Register nicht wiederhergestellt`
+      : `Zeitstempel der Datei ${String(platte)} wiederhergestellt (${String(vorher - platte)} ms hinter dem Speicher); data.json führt ${schluessel.join(", ")}`,
   );
 }
 

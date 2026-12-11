@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.142.0, src/apps/mailstone/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/apps/mailstone/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { Notice, Platform, Plugin, SuggestModal, TFile, type App } from "obsidian";
 import { hasLegacySettings, loadSettings, onCreateInvalidValues, ownAddressesOf, rawOnCreate, type Account, type MailstoneSettings } from "../core/settings";
 import { STRINGS } from "../strings";
@@ -8,6 +8,11 @@ import { MailstoneSettingTab } from "./settings-tab";
 import { createAttachmentResolver } from "./attachment-targets";
 import { runEmlImport } from "./import-eml";
 import { runImportUndo } from "./import-runs";
+import { backupFolder, runBacklogDiscard, runBacklogUndo } from "./backlog-runs";
+import { reviewPendingBacklog, runPseudonymizeBacklog, type BacklogDeps, type BacklogOutcome } from "./pseudonymize-backlog";
+import { noticeProgress } from "./backlog-progress";
+import { BacklogPreviewModal } from "./modals/backlog-preview-modal";
+import { pseudonymizePort as batchPort } from "../../../kit-obsidian/pseudonymizer-batch";
 import { ImportPreviewModal } from "./modals/import-preview-modal";
 import { noticeNotifier, type Notifier } from "./notifier";
 import { safeFileName } from "../../../kit-obsidian/safe-file-name";
@@ -28,7 +33,7 @@ import { buildMailTransport, createCalendarNotesBridge, type CalendarNotesBridge
 import { DEFAULT_KEYWORD_NAMES } from "../core/mirror/markers";
 import { createSyncService, type SyncService, type SyncRunResult } from "../core/sync/service";
 import { dueAccounts, TICK_MS } from "../core/sync/schedule";
-import { createBusyGuard } from "../../../code-kit/busy-guard";
+import { createBusyGuard, type BusyGuard } from "../../../code-kit/busy-guard";
 import { createEmitter, type Emitter, type SyncEmitter } from "../core/sync/events";
 import { createUidCache, type UidCacheStore, type UidCacheData } from "../core/sync/uid-cache";
 import { recordRun, parseRunState, type RunState } from "../core/sync/run-state";
@@ -174,16 +179,27 @@ export function syncTargets(accounts: readonly Account[], only?: readonly string
  *  irgendwo zu setzen vergessen wird, verliert Daten still. Der Stand gilt erst NACH erfolgreichem
  *  Schreiben als geschrieben — sonst wuerde eine Aenderung, deren Schreibvorgang scheiterte, beim
  *  naechsten Aufruf uebersprungen. Rueckgabe sagt, ob geschrieben wurde (fuer Tests). */
-export function createPersister<T>(save: (state: T) => Promise<void>): (state: T) => Promise<boolean> {
+export function createPersister<T>(save: (state: T) => Promise<void>, rarely?: { without: (state: T) => unknown; everyMs: number }): (state: T) => Promise<boolean> {
   let last: string | null = null;
+  let lastRest: string | null = null;
+  let lastAt = 0;
   return async (state: T): Promise<boolean> => {
     const serialised = JSON.stringify(state);
     if (serialised === last) return false;
+    const rest = rarely ? JSON.stringify(rarely.without(state)) : null;
+    // Hat sich nur geaendert, was `without` weglaesst, genuegt ein Schreiben je `everyMs`.
+    if (rarely && rest === lastRest && Date.now() - lastAt < rarely.everyMs) return false;
     await save(state);
     last = serialised;
+    lastRest = rest;
+    lastAt = Date.now();
     return true;
   };
 }
+
+/** So selten schreibt ein Sync-Takt die data.json, wenn sich nur der Zeitpunkt des letzten Abgleichs geaendert hat (Entscheidung 2026-12-10): jedes
+ *  Schreiben geht per Obsidian Sync an alle Geraete. Der Zeitpunkt bleibt in der Datei, weil das Mobilgeraet ihn dort liest. */
+export const RUN_STAMP_WRITE_MS = 60 * 60_000;
 
 /**
  * Faengt einen werfenden `runCommand()` ab. Der Aufrufer in `onload` startet ihn ueber
@@ -305,6 +321,8 @@ export class MailstoneApp {
   uidCache!: UidCacheStore;
   status!: StatusBarItemHandle;
   readonly busy = createBusyGuard();
+  /** Notizen, die beim Stapel ueber den Bestand auf das Pruefenster warten (nur diese Sitzung). */
+  private readonly backlogPending = new Set<string>();
   /** Zuletzt gemeldeter Stand ausgelassener Abloesungen — Wiederholungssperre im stillen Lauf. */
   private lastDetachSkipped: number | null = null;
   readonly syncEvents: SyncEmitter = createEmitter();
@@ -567,6 +585,31 @@ export class MailstoneApp {
         }
       },
     });
+    // Der Bestand: nur bei eingeschaltetem Schalter in der Palette; das Zuruecknehmen steht immer da, auch nach dem Ausschalten.
+    this.plugin.addCommand(this.backlogCommand(notify));
+    this.plugin.addCommand({
+      id: "undo-pseudonymize-existing-mails",
+      name: t("cmd.undoBacklog.name"),
+      callback: () => void runBacklogUndo({
+        app: this.plugin.app,
+        pluginId: this.plugin.manifest.id,
+        busy: this.busy,
+        hashes: { set: (k, v) => { this.zoneHashes[k] = v; }, delete: (k) => { delete this.zoneHashes[k]; } },
+        notify,
+        save: () => this.saveSettings(),
+      }),
+    });
+    this.plugin.addCommand({
+      id: "discard-pseudonymize-backups",
+      name: t("cmd.discardBacklog.name"),
+      callback: () => void runBacklogDiscard({
+        app: this.plugin.app,
+        pluginId: this.plugin.manifest.id,
+        busy: this.busy,
+        confirm: (opts) => confirmAction(this.plugin.app, opts),
+        notify,
+      }),
+    });
     this.plugin.addCommand({
       id: "undo-eml-import",
       name: t("cmd.undoImport.name"),
@@ -644,7 +687,8 @@ export class MailstoneApp {
 
   /** Obsidian ruft das, wenn `data.json` von aussen geschrieben wurde (Obsidian Sync vom anderen Geraet). Ohne Neuladen schriebe der naechste
    *  Sync-Takt den Stand aus dem Speicher darueber, und die Aenderung vom anderen Geraet (Konto, Regel, vertrauter Absender) waere weg.
-   *  Pruefsummen werden vereinigt (aussen gewinnt), je Konto gilt der juengere Lauf; der UID-Cache ist nur Beschleunigung und bleibt. Eine
+   *  Pruefsummen werden vereinigt (aussen gewinnt; eine dort fehlende bleibt, denn „dort geloescht“ und „dort nie angekommen“ sehen gleich aus, und
+   *  eine zu Unrecht verworfene naehme der Zone den Schutz vor dem Ueberschreiben, eine zu Unrecht behaltene laesst sie nur stehen), je Konto gilt der juengere Lauf; der UID-Cache ist nur Beschleunigung und bleibt. Eine
    *  unlesbare oder halbe Datei aendert nichts. */
   async onExternalSettingsChange(): Promise<void> {
     let raw: Partial<PersistedState> | null;
@@ -665,7 +709,10 @@ export class MailstoneApp {
   }
 
   /** Schreibt nur bei tatsaechlicher Aenderung — s. createPersister. */
-  private readonly persist = createPersister<PersistedState>((state) => this.plugin.saveData(state));
+  private readonly persist = createPersister<PersistedState>((state) => this.plugin.saveData(state), {
+    without: (s) => ({ ...s, runState: Object.fromEntries(Object.entries(s.runState).map(([id, run]) => [id, { ...run, at: 0 }])) }),
+    everyMs: RUN_STAMP_WRITE_MS,
+  });
 
   async saveSettings(): Promise<void> {
     // uidCache.data() liefert die interne Referenz, keine Kopie — hier nur lesen, nie
@@ -825,7 +872,7 @@ export class MailstoneApp {
   /** Die Deps des Kommando-Ablaufs. Der Abruf des Originals vom Server (A6) braucht die
    *  Socket-Schicht und steht deshalb nur am Desktop bereit; auf Mobile fehlt die Dep, und
    *  buildContext meldet `original-desktop-only`. Lesende Sitzung (`imapConnect`), nie schreibend. */
-  private commandFlowDeps(): CommandFlowDeps {
+  private commandFlowDeps(fetchGuard: BusyGuard = this.busy): CommandFlowDeps {
     const secrets = obsidianSecretStore(this.plugin.app);
     return {
       app: this.plugin.app,
@@ -848,7 +895,7 @@ export class MailstoneApp {
               ...(isLoopback(acc.imap.host) ? { allowInsecureAuth: true } : {}),
             });
           },
-          busy: this.busy,
+          busy: fetchGuard,
         }, req),
       } : {}),
     };
@@ -958,6 +1005,64 @@ export class MailstoneApp {
     }
   }
 
+  /** Die Deps des Stapels ueber den Bestand. `fetchOriginal` bekommt einen eigenen Guard: den des Plugins haelt der Lauf selbst. */
+  private backlogDeps(notify: Notifier): BacklogDeps {
+    const { fetchOriginal } = this.commandFlowDeps(createBusyGuard());
+    return {
+      app: this.plugin.app,
+      pluginId: this.plugin.manifest.id,
+      profile: () => this.commandProfile(),
+      hashes: { ...this.hashStore(), delete: (k) => { delete this.zoneHashes[k]; } },
+      now: () => new Date(),
+      port: batchPort(this.plugin.app, this.settings.profile.pseudonymize, { strings: { lang: getLang() } }),
+      ...(fetchOriginal ? { fetchOriginal } : {}),
+      busy: this.busy,
+      pending: this.backlogPending,
+      notify,
+      confirmPreview: (preview) => new BacklogPreviewModal(this.plugin.app, preview, {
+        removeEml: t("cmd.mail.removeEml.title"),
+        undo: t("cmd.undoBacklog.name"),
+        discard: t("cmd.discardBacklog.name"),
+        folder: backupFolder(this.plugin.app, this.plugin.manifest.id),
+      }).confirm(),
+      confirmReview: (count) => confirmAction(this.plugin.app, { title: t("backlog.review.title"), message: t("backlog.review.ask", count), confirmLabel: t("backlog.review.now"), cancelLabel: t("backlog.review.later") }),
+      progress: noticeProgress,
+      save: () => this.saveSettings(),
+      // „Wartende Mails pruefen“ gibt es nur am Desktop; mobil nimmt ein neuer Lauf die Wartenden wieder auf.
+      laterCommand: t(networkFeaturesAvailable() ? "cmd.checkWaiting.name" : "cmd.pseudonymizeExisting.name"),
+    };
+  }
+
+  /** Ein Durchgang ueber den Bestand; ein Wurf wird eine Meldung. Protokolliert wird nur die Art des Fehlers: sein Text kann Mailinhalt tragen. */
+  private async runBacklog(run: () => Promise<BacklogOutcome>, notify: Notifier): Promise<void> {
+    try {
+      await run();
+    } catch (e) {
+      console.warn("[mailstone] pseudonymize backlog failed:", e instanceof Error ? e.constructor.name : typeof e);
+      notify.error("backlog.failed", t("cmd.undoBacklog.name"));
+    }
+  }
+
+  private backlogCommand(notify: Notifier): { id: string; name: string; checkCallback: (checking: boolean) => boolean } {
+    return {
+      id: "pseudonymize-existing-mails",
+      name: t("cmd.pseudonymizeExisting.name"),
+      checkCallback: (checking: boolean): boolean => {
+        if (this.settings.profile.pseudonymize === "off") return false;
+        if (!checking) void this.runBacklog(() => runPseudonymizeBacklog(this.backlogDeps(notify)), notify);
+        return true;
+      },
+    };
+  }
+
+  /** „Wartende Mails pruefen“: erst die auf dem Server (Sync mit Prueffenster), dann die vorgemerkten Notizen des Bestands. */
+  private async checkWaiting(notify: Notifier): Promise<void> {
+    const synced = await this.runSync(notify, false, undefined, true);
+    // Ist der Guard belegt, hat der Sync das schon gemeldet; der Bestand saehe denselben Guard und meldete es noch einmal.
+    if (synced.some((r) => !r.ok && r.code === "busy")) return;
+    if (this.backlogPending.size > 0) await this.runBacklog(() => reviewPendingBacklog(this.backlogDeps(notify)), notify);
+  }
+
   /** Der Befehl „Wartende Mails pruefen“ (A5, Schritt 4b): derselbe Lauf wie „Synchronisieren“ (gleicher Busy-Guard, dieselbe Notice), aber
    *  mit `interactive: true`, damit der Pseudonymizer das Pruefenster fuer die wartenden Mails oeffnen darf. Der Wecker und der normale Befehl
    *  fragen nie. Als Methode statt im onload(), damit der Befehl testbar ist. */
@@ -967,7 +1072,7 @@ export class MailstoneApp {
       name: t("cmd.checkWaiting.name"),
       checkCallback: (checking: boolean): boolean => {
         if (!waitingCheckAvailable(this.settings.profile.pseudonymize)) return false;
-        if (!checking) void this.runSync(notify, false, undefined, true);
+        if (!checking) void this.checkWaiting(notify);
         return true;
       },
     };

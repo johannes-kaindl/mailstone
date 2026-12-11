@@ -4,6 +4,21 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- New command “Pseudonymize existing mail notes” (listed while Pseudonymize is not Off): it checks all mail notes, shows a preview with counts and then rebuilds them through the pseudonymizer. A safety copy is taken before each write, and “Undo last retroactive pseudonymization” restores the notes you have not changed since. Notes edited by hand and notes without an original are skipped; stored `.eml` files stay.
+- New command “Delete plain-text backups of the pseudonymization”: it asks first and then removes the safety copies; those runs can no longer be undone.
+- The help line at the top of the settings has a “Request a feature” button that opens a new issue on GitHub.
+
+### Changed
+
+- `data.json` is written at most once an hour when only the time of the last sync changed.
+- Kit pins move to obsidian-kit 0.149.0 and code-kit 0.123.0.
+
+### Security
+
+- The check of your expression for the thread token in the subject is stricter: some expressions that could run very long (a group repeated a fixed number of times, or parentheses inside a character class) were accepted before and are now ignored until you rewrite them.
+
 ## [0.21.0] — 2026-12-10
 
 ### Added

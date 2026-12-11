@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.142.0, src/apps/mailstone/core/commands/reply.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/apps/mailstone/core/commands/reply.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { addressOf } from "../mime/headers";
 import { fmKeyFor } from "../mirror/profile";
 import { restoreFormatted, restoreText } from "../transform/restore";

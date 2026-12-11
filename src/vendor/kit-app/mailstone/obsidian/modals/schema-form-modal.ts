@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.142.0, src/apps/mailstone/obsidian/modals/schema-form-modal.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/apps/mailstone/obsidian/modals/schema-form-modal.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { ButtonComponent, Modal, Setting, type App } from "obsidian";
 import { t } from "../../../../code-kit/i18n";
 import { scalarToString } from "../../../../code-kit/string-list";

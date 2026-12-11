@@ -1,7 +1,7 @@
 {
   "source": "obsidian-kit",
-  "version": "0.142.0",
-  "sha": "13b618f",
-  "vendored": "frontmatter.ts, frontmatter-patch.ts, vault-path.ts, pseudonymizer-source.ts, image-gen-provider.ts, ocr-provider.ts, describe-provider.ts, link-target.ts, vault-crews-source.ts, filename-sanitizer-source.ts, plugin-id.ts, vault-write-guard.ts, block-writer.ts, note-edit.ts, link-retarget.ts",
+  "version": "0.149.0",
+  "sha": "8848174",
+  "vendored": "frontmatter.ts, frontmatter-patch.ts, vault-path.ts, pseudonymizer-source.ts, image-gen-provider.ts, ocr-provider.ts, describe-provider.ts, link-target.ts, vault-crews-source.ts, filename-sanitizer-source.ts, plugin-id.ts, vault-write-guard.ts, block-writer.ts, note-edit.ts, link-retarget.ts, drawpad-provider.ts",
   "license": "AGPL-3.0-or-later"
 }

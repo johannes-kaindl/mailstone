@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.142.0, src/apps/mailstone/obsidian/transform-text.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/apps/mailstone/obsidian/transform-text.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { getLang, t } from "../../../code-kit/i18n";
 import { resolvePseudonymizerCallStrings } from "../../../kit-obsidian/pseudonymizer-call-strings";
 import type { NoMailOutcome } from "../core/transform/transform-mail";
@@ -20,6 +20,16 @@ export function noMailText(out: NoMailOutcome): string {
   const key = `pseudonymize.reason.${out.reason}`;
   const text = t(key);
   return text === key ? out.message : text;
+}
+
+/** Warum der Stapel ueber den Bestand angehalten hat, in der Oberflaechensprache. */
+export function backlogStopText(reason: string): string {
+  if (isKitReason(reason)) return kitReasonText(reason);
+  if (reason === "off") return t("backlog.stop.off");
+  if (reason === "source-failed") return t("backlog.stop.source-failed");
+  const key = `pseudonymize.reason.${reason}`;
+  const text = t(key);
+  return text === key ? t("pseudonymize.reason.error") : text;
 }
 
 /** Der Text zu einer gescheiterten Rueckwandlung (A5, Schritt 5), in der Oberflaechensprache: Art und Anzahl, nie ein Klartext und nie ein Platzhalter.
