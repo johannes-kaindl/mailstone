@@ -1,7 +1,7 @@
 {
   "id": "mailstone",
   "name": "Mailstone",
-  "version": "0.21.0",
+  "version": "0.22.0",
   "minAppVersion": "1.15.1",
   "description": "Mail as vault notes: a server-side folder decides what becomes a note. Sends iMIP invitations for calendar-notes.",
   "author": "Johannes Kaindl",

@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.22.0] — 2026-12-11
+
 ### Added
 
 - New command “Pseudonymize existing mail notes” (listed while Pseudonymize is not Off): it checks all mail notes, shows a preview with counts and then rebuilds them through the pseudonymizer. A safety copy is taken before each write, and “Undo last retroactive pseudonymization” restores the notes you have not changed since. Notes edited by hand and notes without an original are skipped; stored `.eml` files stay.
