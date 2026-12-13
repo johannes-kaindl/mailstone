@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.22.1] — 2026-12-13
+
 ### Fixed
 
 - The test mail to yourself now sends after you pick a sender; undoing a retroactive pseudonymization no longer gets stuck on an unfinished run and shows the notes it leaves alone.
