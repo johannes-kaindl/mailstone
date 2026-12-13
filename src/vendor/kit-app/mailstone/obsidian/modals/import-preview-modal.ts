@@ -1,8 +1,9 @@
-// vendored from obsidian-kit@0.149.0, src/apps/mailstone/obsidian/modals/import-preview-modal.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.152.0, src/apps/mailstone/obsidian/modals/import-preview-modal.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die Vorschau vor dem `.eml`-Import: eine Plan-Karte (Kit `plan-card`) mit Neu, Aktualisiert, Uebersprungen (mit Grund), Zurueckgestellt und
 // Unlesbar, darunter Abbrechen und Importieren nach der Confirm-Grammatik (UI-STANDARD § 2). Sie zeigt nur den Plan; geschrieben wird erst
 // nach dem Bestaetigen (`obsidian/import-eml.ts`).
-import { ButtonComponent, Modal, type App } from "obsidian";
+import type { App } from "obsidian";
+import { askChoice } from "../../../../kit-obsidian/choice-modal";
 import { t } from "../../../../code-kit/i18n";
 import { renderPlanCard, type PlanCardGroup, type PlanCardModel, type PlanCardRow } from "../../../../kit-obsidian/plan-card";
 import type { NotePlan } from "../../core/mirror/plan";
@@ -42,43 +43,17 @@ export function importPreviewModel(plan: ImportPlan, undoName: string): PlanCard
   };
 }
 
-/** Zeigt den Plan; `confirm()` liefert true nur, wenn der Mensch „Importieren“ waehlt. Gibt es nichts zu schreiben, gibt es nur „Schliessen“. */
-export class ImportPreviewModal extends Modal {
-  private settled = false;
-  private resolveFn: (v: boolean) => void = () => undefined;
-
-  constructor(app: App, private readonly plan: ImportPlan, private readonly undoName: string) {
-    super(app);
-  }
-
-  confirm(): Promise<boolean> {
-    return new Promise((resolve) => {
-      this.resolveFn = resolve;
-      this.open();
-    });
-  }
-
-  onOpen(): void {
-    this.titleEl.setText(t("import.preview.title"));
-    this.contentEl.addClass("mailstone-import-preview");
-    renderPlanCard(this.contentEl.createDiv({ cls: "mailstone-import-body" }), importPreviewModel(this.plan, this.undoName), { moreText: (n) => t("import.preview.more", n) });
-    const btns = this.contentEl.createDiv({ cls: "modal-button-container" });
-    if (writeCount(this.plan) === 0) {
-      new ButtonComponent(btns).setButtonText(t("import.close")).onClick(() => { this.close(); });
-      return;
-    }
-    new ButtonComponent(btns).setButtonText(t("import.cancel")).onClick(() => { this.close(); });
-    new ButtonComponent(btns).setButtonText(t("import.confirm")).setCta().onClick(() => { this.settle(true); this.close(); });
-  }
-
-  onClose(): void {
-    this.contentEl.empty();
-    this.settle(false);
-  }
-
-  private settle(v: boolean): void {
-    if (this.settled) return;
-    this.settled = true;
-    this.resolveFn(v);
-  }
+/** Zeigt den Plan; true nur, wenn der Mensch „Importieren“ waehlt. Gibt es nichts zu schreiben, gibt es nur „Schliessen“. */
+export async function confirmImportPlan(app: App, plan: ImportPlan, undoName: string): Promise<boolean> {
+  const writes = writeCount(plan) > 0;
+  const choice = await askChoice<"import">(app, {
+    title: t("import.preview.title"),
+    options: writes ? [{ value: "import", label: t("import.confirm"), cta: true }] : [],
+    cancelLabel: writes ? t("import.cancel") : t("import.close"),
+    render: (contentEl) => {
+      contentEl.addClass("mailstone-import-preview");
+      renderPlanCard(contentEl.createDiv({ cls: "mailstone-import-body" }), importPreviewModel(plan, undoName), { moreText: (n) => t("import.preview.more", n) });
+    },
+  });
+  return choice === "import";
 }

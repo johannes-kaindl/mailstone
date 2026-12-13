@@ -1,5 +1,5 @@
-// vendored from obsidian-kit@0.149.0, src/apps/mailstone/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-import { Notice, Platform, Plugin, SuggestModal, TFile, type App } from "obsidian";
+// vendored from obsidian-kit@0.152.0, src/apps/mailstone/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+import { Notice, Platform, Plugin, TFile } from "obsidian";
 import { hasLegacySettings, loadSettings, onCreateInvalidValues, ownAddressesOf, rawOnCreate, type Account, type MailstoneSettings } from "../core/settings";
 import { STRINGS } from "../strings";
 import { initPluginLanguage } from "../../../kit-obsidian/plugin-language";
@@ -13,10 +13,10 @@ import { reviewPendingBacklog, runPseudonymizeBacklog, type BacklogDeps, type Ba
 import { noticeProgress } from "./backlog-progress";
 import { BacklogPreviewModal } from "./modals/backlog-preview-modal";
 import { pseudonymizePort as batchPort } from "../../../kit-obsidian/pseudonymizer-batch";
-import { ImportPreviewModal } from "./modals/import-preview-modal";
+import { confirmImportPlan } from "./modals/import-preview-modal";
 import { noticeNotifier, type Notifier } from "./notifier";
 import { safeFileName } from "../../../kit-obsidian/safe-file-name";
-import { pickFolder } from "../../../kit-obsidian/pick-note";
+import { pickFolder, pickItem } from "../../../kit-obsidian/pick-note";
 import { openPluginSettings } from "../../../kit-obsidian/plugin-settings";
 import { obsidianSecretStore } from "../../../kit-obsidian/secrets";
 import { nodeSocketTransport } from "./tls-transport";
@@ -74,53 +74,6 @@ import { mailCliActions, mailCliState, type MailCliHost } from "./cli";
 // runState ist Laufzeitzustand wie zoneHashes und uidCache, keine Einstellung — s.
 // Task-Brief M5: bewusst NICHT in MailstoneSettings.
 interface PersistedState { settings: MailstoneSettings; zoneHashes: Record<string, string>; uidCache: UidCacheData; runState: RunState }
-
-interface TransportRow { id: string; address: string; label: string }
-
-/** Waehlt Konto+Identitaet fuer "Test-Mail an mich": Suchfeld ueber alle
- *  `transportAccounts()`-Zeilen (Konto x Identitaet), abgebrochen (Escape/Klick daneben)
- *  liefert `null` statt eine Ausnahme zu werfen. */
-class TransportPickerModal extends SuggestModal<TransportRow> {
-  private settled = false;
-  private resolveFn: (row: TransportRow | null) => void = () => undefined;
-
-  constructor(
-    app: App,
-    private readonly rows: TransportRow[],
-  ) {
-    super(app);
-  }
-
-  getSuggestions(query: string): TransportRow[] {
-    const q = query.toLowerCase();
-    return this.rows.filter((r) => r.label.toLowerCase().includes(q) || r.address.toLowerCase().includes(q));
-  }
-
-  renderSuggestion(row: TransportRow, el: HTMLElement): void {
-    el.setText(row.label);
-  }
-
-  onChooseSuggestion(row: TransportRow): void {
-    this.settle(row);
-  }
-
-  onClose(): void {
-    this.settle(null);
-  }
-
-  private settle(row: TransportRow | null): void {
-    if (this.settled) return;
-    this.settled = true;
-    this.resolveFn(row);
-  }
-
-  pick(): Promise<TransportRow | null> {
-    return new Promise((resolve) => {
-      this.resolveFn = resolve;
-      this.open();
-    });
-  }
-}
 
 /** Text fuer die Statusleiste, wenn ein Sync-Lauf zuende ist, aber KEIN Konto erfolgreich war.
  *  Das `"synced"`-Event (das den Status im Normalfall auf `status.sync.idle` zurueckstellt)
@@ -315,6 +268,8 @@ export class MailstoneApp {
   zoneHashes: Record<string, string> = {};
   runState: RunState = {};
   private lastRun: Record<string, number> = {};
+  /** Sicherungslaeufe, die diese Sitzung beim Zuruecknehmen zurueckstellt (s. backlog-runs.ts). */
+  private readonly skippedUndoRuns = new Set<string>();
   sendService!: SendService;
   bridge!: CalendarNotesBridge;
   syncService!: SyncService;
@@ -567,7 +522,7 @@ export class MailstoneApp {
             },
             folder,
             // Vorschau und Rueckfrage (Spec W41 D, Entscheidung 6): geschrieben wird erst nach dem Bestaetigen, mit Sicherung davor.
-            { pluginId: this.plugin.manifest.id, confirm: async (plan) => { ran = await new ImportPreviewModal(this.plugin.app, plan, t("cmd.undoImport.name")).confirm(); return ran; } },
+            { pluginId: this.plugin.manifest.id, confirm: async (plan) => { ran = await confirmImportPlan(this.plugin.app, plan, t("cmd.undoImport.name")); return ran; } },
           );
           if (r.busy) { notify.error("error.command.busy"); return; }
           if (r.cancelled) return;
@@ -591,6 +546,7 @@ export class MailstoneApp {
       id: "undo-pseudonymize-existing-mails",
       name: t("cmd.undoBacklog.name"),
       callback: () => void runBacklogUndo({
+        skippedRuns: this.skippedUndoRuns,
         app: this.plugin.app,
         pluginId: this.plugin.manifest.id,
         busy: this.busy,
@@ -1141,7 +1097,15 @@ export class MailstoneApp {
       identityId = identity.id;
     } else {
       const rows = transportAccounts(withIdentities);
-      const picked = await new TransportPickerModal(this.plugin.app, rows).pick();
+      // Teilstring ueber Name und Adresse (eigener Filter statt unscharfer Suche); Abbruch = null.
+      const picked = await pickItem(this.plugin.app, {
+        items: (query) => {
+          const q = query.toLowerCase();
+          return rows.filter((r) => r.label.toLowerCase().includes(q) || r.address.toLowerCase().includes(q));
+        },
+        itemText: (row) => row.label,
+        placeholder: t("sendTest.pick.placeholder"),
+      });
       if (!picked) return;
       const split = splitTransportId(picked.id);
       if (!split) return;

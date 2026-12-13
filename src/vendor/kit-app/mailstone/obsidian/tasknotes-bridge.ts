@@ -1,17 +1,12 @@
-// vendored from obsidian-kit@0.149.0, src/apps/mailstone/obsidian/tasknotes-bridge.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.152.0, src/apps/mailstone/obsidian/tasknotes-bridge.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Bruecke zu TaskNotes. Muster: src/obsidian/calendar-notes-bridge.ts (koda-agent/
 // src/obsidian/retrieval.ts als Ursprung). Bei JEDEM Aufruf frisch lesen — das
 // Nachbarplugin kann mitten in der Sitzung deaktiviert werden.
 import type { App } from "obsidian";
+import { readPluginApi } from "../../../kit-obsidian/plugin-api";
 import { TASKNOTES_API_VERSION, type TaskNotesApiSubset, type TaskNotesTaskInput } from "../core/api/tasknotes-api";
 
 const PLUGIN_ID = "tasknotes";
-
-/** `app.plugins` ist nicht Teil der offiziellen Obsidian-Typen — lokal nachgebildet, nur so
- *  weit wie hier gebraucht. */
-interface AppWithPlugins {
-  plugins?: { plugins?: Record<string, { api?: unknown } | undefined> };
-}
 
 function isTaskNotesApi(v: unknown): v is TaskNotesApiSubset {
   if (v === null || typeof v !== "object") return false;
@@ -32,8 +27,7 @@ function isTaskNotesApi(v: unknown): v is TaskNotesApiSubset {
 
 /** Defensives Lesen der fremden API. `null` heisst: Faehigkeit nicht anbieten. */
 export function readTaskNotesApi(app: App): TaskNotesApiSubset | null {
-  const api = (app as unknown as AppWithPlugins).plugins?.plugins?.[PLUGIN_ID]?.api;
-  return isTaskNotesApi(api) ? api : null;
+  return readPluginApi(app, PLUGIN_ID, isTaskNotesApi);
 }
 
 /** Baut die Eingabe fuer `tasks.create` aus dem Plan (Feldnamen aus der Messung, Spec § 8.1):

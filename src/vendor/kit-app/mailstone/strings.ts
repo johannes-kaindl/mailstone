@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.149.0, src/apps/mailstone/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.152.0, src/apps/mailstone/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { defineStrings, pickLang, setLang } from "../../code-kit/i18n";
 
 export const en = {
@@ -6,6 +6,7 @@ export const en = {
   "cmd.undoImport.name": "Undo last .eml import",
   "cmd.sendTest.name": "Send a test mail to myself",
   "notice.sendTest.ok": "Test mail sent (message id {0}).",
+  "sendTest.pick.placeholder": "Pick a sender…",
   "error.send.no-accounts": "No account with a sending identity is set up yet.",
   "import.done": "Imported {0} mails ({1} updated, {2} skipped, {3} errors)",
   "import.errors": "{0} mails could not be written",
@@ -471,12 +472,15 @@ export const en = {
   "backlog.discard.failed": "Backups that could not be deleted: {0}. Their folders are still in the plugin folder.",
   "backlog.undo.done": "Notes restored: {0}.",
   "backlog.undo.left": "Notes left as they are (changed since, moved or not restorable): {0}.",
+  "backlog.undo.locked": "changed since the run, moved or not restorable — stays as it is",
+  "backlog.undo.older": "Nothing restored. Run the command again to get the run before this one.",
 };
 export const de: typeof en = {
   "cmd.importEml.name": ".eml-Dateien aus einem Vault-Ordner importieren",
   "cmd.undoImport.name": "Letzten .eml-Import zurücknehmen",
   "cmd.sendTest.name": "Test-Mail an mich selbst senden",
   "notice.sendTest.ok": "Test-Mail gesendet (Message-ID {0}).",
+  "sendTest.pick.placeholder": "Absender wählen …",
   "error.send.no-accounts": "Es ist noch kein Konto mit einer Absender-Identität eingerichtet.",
   "import.done": "{0} Mails importiert ({1} aktualisiert, {2} übersprungen, {3} Fehler)",
   "import.errors": "{0} Mails konnten nicht geschrieben werden",
@@ -935,6 +939,8 @@ export const de: typeof en = {
   "backlog.discard.failed": "Sicherungen, die sich nicht löschen ließen: {0}. Ihre Ordner liegen noch im Plugin-Ordner.",
   "backlog.undo.done": "Wiederhergestellte Notizen: {0}.",
   "backlog.undo.left": "Notizen, die bleiben, wie sie sind (seither geändert, verschoben oder nicht wiederherstellbar): {0}.",
+  "backlog.undo.locked": "seit dem Lauf geändert, verschoben oder nicht wiederherstellbar — bleibt, wie sie ist",
+  "backlog.undo.older": "Nichts zurückgeholt. Der Befehl noch einmal bietet den Lauf davor an.",
 };
 
 export function initI18n(raw: string): void { defineStrings({ en, de }); setLang(pickLang(raw)); }

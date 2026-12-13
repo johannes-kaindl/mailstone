@@ -1,6 +1,7 @@
-// vendored from obsidian-kit@0.149.0, src/apps/mailstone/core/commands/relink.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.152.0, src/apps/mailstone/core/commands/relink.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { mergeFrontmatterOnly } from "../merge/merge";
 import { wikilinkOf } from "../../../../kit/frontmatter";
+import { parseLinkTarget } from "../../../../kit/link-target";
 import { fmKeyFor, type FmVal } from "../mirror/profile";
 import { show } from "./diff";
 import { keepZoneHash } from "./zone";
@@ -15,7 +16,7 @@ import { EMPTY_SCHEMA, type CommandContext, type CommandDescriptor, type Command
  *  Felder aus der .eml neu ab und ersetzt einen Wikilink auf eine geloeschte Notiz wieder
  *  durch die rohe ID. Wer eines von beiden aendert, liest zuerst das andere. */
 function isWikilink(v: string): boolean {
-  return v.startsWith("[[") && v.endsWith("]]");
+  return parseLinkTarget(v)?.syntax === "wikilink";
 }
 
 export function relinkOne(value: string, linkFor: (id: string) => string | null): string {

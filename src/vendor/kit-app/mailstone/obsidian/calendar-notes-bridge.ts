@@ -1,9 +1,10 @@
-// vendored from obsidian-kit@0.149.0, src/apps/mailstone/obsidian/calendar-notes-bridge.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.152.0, src/apps/mailstone/obsidian/calendar-notes-bridge.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Bruecke zu calendar-notes: registriert mailstone als MailTransport an dessen oeffentlicher
 // API. Nachbar-Plugin kann beim Start in beliebiger Reihenfolge laden oder zur Laufzeit
 // entladen werden — jede Lese-Operation greift deshalb frisch auf das Plugin-Register zu,
 // nichts wird gecacht (Muster koda-agent/src/obsidian/retrieval.ts).
 import type { App } from "obsidian";
+import { readPluginApi } from "../../../kit-obsidian/plugin-api";
 import type { Account } from "../core/settings";
 import type { SendService } from "../core/send/service";
 import { imipToOutgoing, transportAccounts } from "../core/send/imip";
@@ -17,11 +18,6 @@ import {
 const PLUGIN_ID = "calendar-notes";
 const TRANSPORT_ID = "mailstone";
 
-/** `app.plugins` ist nicht Teil der offiziellen Obsidian-Typen — lokal nachgebildet, nur so
- *  weit wie hier gebraucht. */
-interface AppWithPlugins {
-  plugins?: { plugins?: Record<string, { api?: unknown } | undefined> };
-}
 
 function isCalendarNotesApi(v: unknown): v is CalendarNotesApiSubset {
   if (v === null || typeof v !== "object") return false;
@@ -43,8 +39,7 @@ function isCalendarNotesApi(v: unknown): v is CalendarNotesApiSubset {
  * oder fremdes Objekt unter demselben Schluessel darf nicht durchrutschen.
  */
 export function readCalendarNotesApi(app: App): CalendarNotesApiSubset | null {
-  const api = (app as unknown as AppWithPlugins).plugins?.plugins?.[PLUGIN_ID]?.api;
-  return isCalendarNotesApi(api) ? api : null;
+  return readPluginApi(app, PLUGIN_ID, isCalendarNotesApi);
 }
 
 export interface MailTransportDeps {

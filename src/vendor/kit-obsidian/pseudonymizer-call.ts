@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.149.0, src/obsidian/pseudonymizer-call.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.152.0, src/obsidian/pseudonymizer-call.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Der Verbraucher-Aufruf der Pseudonymisierungs-API (Welle 36, kp1b, Teil B; Bestellung 14 der Design-Linie pseudonymizer, Spec 2026-11-18 § 8.7).
 //
 // Wer Text hinausgibt oder schreibt (mailstone, koda-agent, ein Export), ruft `pseudonymizeFor` vor dem Schreiben und `restoreFor` vor dem Anzeigen oder Senden. Beide kapseln den Schalter
@@ -38,6 +38,8 @@ import { resolvePseudonymizerCallStrings, type PseudonymizerCallStringsOverride 
 
 /** Der Schalter des Verbrauchers: Aus, Wenn verfügbar, Verlangt. */
 export type PseudonymizeMode = "off" | "if-available" | "required";
+/** Die Stellungen des Schalters in Anzeigereihenfolge (Auswahlliste, Prüfung gespeicherter Werte). */
+export const PSEUDONYMIZE_MODES: readonly PseudonymizeMode[] = ["off", "if-available", "required"];
 
 export type PseudonymizeOutcome =
   | { kind: "pseudonymized"; result: TransformResult }

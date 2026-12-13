@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.149.0, src/apps/mailstone/obsidian/backlog-progress.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.152.0, src/apps/mailstone/obsidian/backlog-progress.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Der Fortschritts-Hinweis mit „Abbrechen“ fuer den Stapel ueber den Bestand: Kit `export-progress` mit eigenen Texten (die Vorgaben sagen „Exporting…“),
 // der Klick wird zum `AbortSignal` des Stapels.
 import { obsidianProgressPorts, startExportProgress, type ExportProgressPorts } from "../../../kit-obsidian/export-progress";

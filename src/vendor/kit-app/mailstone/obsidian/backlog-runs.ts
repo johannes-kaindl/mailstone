@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.149.0, src/apps/mailstone/obsidian/backlog-runs.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.152.0, src/apps/mailstone/obsidian/backlog-runs.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Sicherung und Rueckweg von „Bestehende Mail-Notizen pseudonymisieren“: ein Schnappschuss je Lauf (Kit `run-snapshot`) unter dem Plugin-Ordner, jede
 // Notiz wird VOR dem Schreiben aufgenommen (blockweise, ein Manifest-Schreibvorgang je Block). Die Sicherung ist Klartext, das sagt die Vorschau. Zurueck geht es mit dem Dialog des Kits
 // (`restoreRunInteractive`), angeboten werden nur Notizen, die noch genau so aussehen, wie der Lauf sie hinterlassen hat (oder deren Lauf nie
@@ -49,15 +49,19 @@ export function createBacklogSnapshot(app: App, pluginId: string, hashes: readon
 
 const OFFERED: ReadonlySet<string> = new Set(["restore", "unverified"]);
 
-/** Der juengste Lauf, an dem sich noch etwas zuruecknehmen laesst. Liest nur. */
-export async function findBacklogRunToUndo(app: App, pluginId: string): Promise<RunInfo | null> {
+/** Der juengste Lauf, an dem sich noch etwas zuruecknehmen laesst. `skip` sind Laeufe, die diese Sitzung zuruecksetzt (abgebrochen, ohne dass
+ *  etwas angehakt war); bleibt sonst keiner, ist der juengste von ihnen doch wieder dran. Liest nur. */
+export async function findBacklogRunToUndo(app: App, pluginId: string, skip: ReadonlySet<string> = new Set()): Promise<RunInfo | null> {
   const { runs } = await listRuns(app, { pluginId });
+  let skipped: RunInfo | null = null;
   for (const run of runs) {
     if (run.manifest.origin !== BACKLOG_ORIGIN) continue;
     const { steps } = await restoreRun(app, { pluginId, id: run.id, dryRun: true });
-    if (steps.some((s) => OFFERED.has(s.decision))) return run;
+    if (!steps.some((s) => OFFERED.has(s.decision))) continue;
+    if (!skip.has(run.id)) return run;
+    skipped ??= run;
   }
-  return null;
+  return skipped;
 }
 
 const hashesOf = (meta: Record<string, unknown> | undefined): BacklogHash[] =>
@@ -75,27 +79,43 @@ export interface BacklogUndoDeps {
   save: () => Promise<void>;
   /** Ersetzt den Dialog (Tests). */
   confirm?: (rows: RunRestoreRow[]) => Promise<Set<string> | null>;
+  /** Die in dieser Sitzung zurueckgesetzten Laeufe (gehoert der App-Instanz). */
+  skippedRuns?: Set<string>;
 }
 
 /** Der Befehl „Letzte nachtraegliche Pseudonymisierung zuruecknehmen“. */
 export async function runBacklogUndo(deps: BacklogUndoDeps): Promise<void> {
   if (!deps.busy.tryAcquire()) { deps.notify.error("error.command.busy"); return; }
   try {
-    const run = await findBacklogRunToUndo(deps.app, deps.pluginId);
+    const skipped = deps.skippedRuns ?? new Set<string>();
+    const run = await findBacklogRunToUndo(deps.app, deps.pluginId, skipped);
     if (!run) { deps.notify.info("backlog.undo.none"); return; }
     const lang = getLang() === "de" ? "de" : "en";
-    const ask = deps.confirm ?? ((rows: RunRestoreRow[]) => openRunRestoreModal(deps.app, rows, { strings: { lang } }));
+    // Nicht angebotene Zeilen stehen gesperrt mit im Dialog (Kit-Zustand „blocked“, ohne Haken); der Text nennt die Gruende dieses Laufs.
+    const ask = deps.confirm ?? ((rows: RunRestoreRow[]) => openRunRestoreModal(deps.app, rows, { strings: { lang, state: { blocked: t("backlog.undo.locked") } } }));
     let notOffered = 0;
+    /** Abgebrochen, und von Haus aus war nichts angehakt: dieser Lauf soll den aelteren nicht verdecken. */
+    let nothingTicked = false;
     const outcome = await restoreRunInteractive(deps.app, {
       pluginId: deps.pluginId, id: run.id, keep: keepUserRuns, notify: false, strings: { lang },
-      confirm: (rows) => {
-        const offered = rows.filter((r) => OFFERED.has(r.decision));
-        notOffered = rows.length - offered.length;
-        return ask(offered);
+      confirm: async (rows) => {
+        const offered = new Set(rows.filter((r) => OFFERED.has(r.decision)).map((r) => r.path));
+        notOffered = rows.length - offered.size;
+        const chosen = await ask(rows.map((r) => (offered.has(r.path) ? r : { path: r.path, decision: "blocked" as const, checked: false })));
+        nothingTicked = chosen === null && !rows.some((r) => offered.has(r.path) && r.checked);
+        // Die Antwort zaehlt nur fuer angebotene Zeilen: eine gesperrte wird nie ueberschrieben.
+        return chosen && new Set([...chosen].filter((path) => offered.has(path)));
       },
     });
     // Abbruch oder ein Fehler, den der Kit-Dialog schon gemeldet hat.
-    if (outcome.status !== "restored") return;
+    if (outcome.status !== "restored") {
+      if (outcome.status === "cancelled" && nothingTicked) {
+        skipped.add(run.id);
+        const older = await findBacklogRunToUndo(deps.app, deps.pluginId, skipped);
+        if (older && older.id !== run.id) deps.notify.info("backlog.undo.older");
+      }
+      return;
+    }
     const done = new Set(outcome.restored);
     for (const h of hashesOf(run.manifest.meta)) {
       if (!done.has(h.path)) continue;

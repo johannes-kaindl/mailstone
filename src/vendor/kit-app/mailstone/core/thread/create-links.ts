@@ -1,8 +1,9 @@
-// vendored from obsidian-kit@0.149.0, src/apps/mailstone/core/thread/create-links.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.152.0, src/apps/mailstone/core/thread/create-links.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Der Vorgangswert NEUER Notizen beim Anlegen (E24, Welle 36). Keine volle Gruppierung: die neue
 // Notiz uebernimmt den Wert ihrer Vorgaengerin; hat die Vorgaengerin keinen, ist sie die Wurzel; ohne
 // Vorgaengerin ist die neue Notiz ihre eigene Wurzel. Die volle Gruppierung (`group.ts`) laeuft nur im
 // Befehl „Vorgaenge neu berechnen“. Die Vorgaengerin darf eine Notiz desselben Laufs sein.
+import { parseLinkTarget } from "../../../../kit/link-target";
 import { wikilinkOf } from "../../../../kit/frontmatter";
 import type { Dated } from "./order";
 import { buildPredecessorLookup, predecessorOf, type PredecessorMail } from "./predecessor";
@@ -24,7 +25,7 @@ export interface NewThreadMail extends PredecessorMail {
   path: string;
 }
 
-const isWikilink = (v: string): boolean => /^\[\[.+\]\]$/.test(v.trim());
+const isWikilink = (v: string): boolean => parseLinkTarget(v)?.syntax === "wikilink";
 
 /** Mail-ID der neuen Notiz -> Vorgangswert (`[[Pfad der Wurzel]]`). Eine Mail, deren Wurzelpfad sich nicht als
  *  Wikilink schreiben laesst, fehlt in der Antwort (ein Link auf die falsche Notiz waere schlimmer als keiner). */
