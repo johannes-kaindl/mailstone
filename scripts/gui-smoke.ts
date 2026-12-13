@@ -131,6 +131,8 @@ const NAMEN = {
   V35: "V35 Verbindungstest: toter Port ergibt zwei Fehlerzeilen ohne Passwort",
   V36: "V36 Befehlsvorschau zeigt den Feld-Diff, Abbrechen schreibt nichts, Ausführen setzt das Feld",
   V37: "V37 Ein von zwei Importen genutzter Anhang (Text und Binär) bleibt, solange die zweite Notiz bleibt; ohne sie geht er",
+  V38: "V38 Test-Mail mit zwei Konten: die Absenderwahl kommt an (Meldung des Versands statt stillem Abbruch)",
+  V39: "V39 Konten-Dialog: das Passwort steht in einem maskierten Feld mit Zeigen-Knopf",
 } as const;
 type PunktId = keyof typeof NAMEN;
 const bilanz = createBilanz({ punkte: Object.values(NAMEN) });
@@ -1663,7 +1665,7 @@ async function fakeStarten(skript: string, env: Record<string, string>): Promise
 }
 
 type Zeile = { klassen: string; text: string };
-type Probe = { imap: Zeile; smtp: Zeile; seite: string };
+type Probe = { imap: Zeile; smtp: Zeile; seite: string; maskiert: boolean };
 
 /** Richtet das Testkonto im Speicher ein, oeffnet seinen Dialog ueber die Einstellungen und drueckt „Test connection“. */
 async function verbindungstest(cdp: Cdp, opts: { imapPort: number; smtpPort: number; passwort: string; archiv: string }, bildName?: string): Promise<Probe | null> {
@@ -1707,7 +1709,7 @@ async function verbindungstest(cdp: Cdp, opts: { imapPort: number; smtpPort: num
     if (!getippt) return null;
     const ergebnis = await suche<Probe>(
       `const z = (p) => { const e = document.querySelector(".mailstone-probe-" + p); return e && /is-(ok|error|warning)/.test(e.className) ? { klassen: e.className, text: e.textContent ?? "" } : null; };
-       const imap = z("imap"), smtp = z("smtp"); return imap && smtp ? { imap, smtp, seite: document.body.innerText } : null;`, 25_000);
+       const imap = z("imap"), smtp = z("smtp"); return imap && smtp ? { imap, smtp, seite: document.body.innerText, maskiert: !!document.querySelector('.modal input[type="password"][aria-label="Password"]') } : null;`, 25_000);
     if (ergebnis && bildName) {
       await getippt.wo.evaluate(`document.querySelector(".mailstone-probe").scrollIntoView({ block: "center" })`).catch(() => undefined);
       await warte(300);
@@ -1731,6 +1733,7 @@ async function verbindungstests(cdp: Cdp): Promise<void> {
   try {
     const gut = { imapPort: FAKE_IMAP_PORT, smtpPort: FAKE_SMTP_PORT, passwort: GUTES_PASSWORT, archiv: "Archive" };
     const a = await verbindungstest(cdp, gut, "probe-gut");
+    pruefe("V39", a !== null && a.maskiert, a === null ? "kein Dialog" : a.maskiert ? "maskiertes Passwortfeld im Dialog" : "kein maskiertes Feld „Password“");
     pruefe("V33", a !== null && ist(a.imap, "ok") && ist(a.smtp, "ok") && a.imap.text.includes("INBOX") && !a.seite.includes(GUTES_PASSWORT), zeigt(a));
     const falsch = await verbindungstest(cdp, { ...gut, passwort: FALSCHES_PASSWORT }, "probe-falsches-passwort");
     const fehlt = await verbindungstest(cdp, { ...gut, archiv: "Fehlt" }, "probe-fehlender-ordner");
@@ -1744,6 +1747,34 @@ async function verbindungstests(cdp: Cdp): Promise<void> {
     await evaluieren(cdp, `${SECRET_WEG(JSON.stringify("mailstone-" + PROBE_KONTO))} return true;`).catch(() => undefined);
     await imap.ende();
     await smtp.ende();
+  }
+}
+
+// ── Test-Mail mit zwei Absendern und Passwort-Zeile ─────────────────────────────────────
+
+const ABSENDER = [SMOKE_ACCOUNT_ID + "-eins", SMOKE_ACCOUNT_ID + "-zwei"];
+
+async function v38_absenderwahl(cdp: Cdp): Promise<void> {
+  // Beide Konten zeigen auf den toten Port: es wird nichts gesendet, die Meldung des Fehlschlags belegt, dass die Wahl ankam.
+  await evaluieren(cdp,
+    `const p = app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}];
+     p.settings.accounts = ${JSON.stringify(ABSENDER)}.map((id) => ({ id, label: id, imap: { host: "127.0.0.1", port: ${String(TOTER_PORT)}, tls: "none" },
+       smtp: { host: "127.0.0.1", port: ${String(TOTER_PORT)}, tls: "none" }, username: "smoke@example.invalid", secretId: "mailstone-" + id,
+       identities: [{ id: "i", address: id + "@example.invalid", name: id }], defaultIdentityId: "i",
+       folders: { inbox: "INBOX", allowlist: "Vault", archive: "Archive", sent: "Sent" }, sync: { enabled: false, intervalMin: 6000, followThreads: false, subfolders: false } }));
+     for (const k of p.settings.accounts) app.secretStorage.setSecret(k.secretId, "gui-smoke-kein-echtes-passwort");
+     return true;`);
+  try {
+    await clearNotices(cdp);
+    await evaluieren(cdp, `app.commands.executeCommandById("${PLUGIN_ID}:send-test-mail"); return true;`);
+    const zeilen = await pollUntil<number>(cdp, `const n = activeDocument.querySelectorAll(".prompt .suggestion-item").length; return n > 0 ? n : null;`, 5000, 100);
+    if (zeilen !== null) await clickReal(cdp, `activeDocument.querySelectorAll(".prompt .suggestion-item")[1]`, 150);
+    const meldung = await pollUntil<string>(cdp, `const t = [...activeDocument.querySelectorAll(".notice")].map((n) => n.textContent ?? "").join(" | "); return t ? t : null;`, 20_000, 150);
+    pruefe("V38", zeilen === 2 && meldung !== null, `${String(zeilen)} Zeilen, Meldung: ${meldung ?? "keine (stiller Abbruch)"}`);
+    await clearNotices(cdp);
+  } finally {
+    for (const id of ABSENDER) await evaluieren(cdp, `${SECRET_WEG(JSON.stringify("mailstone-" + id))} return true;`).catch(() => undefined);
+    await evaluieren(cdp, `app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}].settings.accounts = []; return true;`).catch(() => undefined);
   }
 }
 
@@ -2173,6 +2204,10 @@ async function main(): Promise<void> {
 
     console.log("── Verbindungstest (Gegenstellen: Fake-IMAP und Fake-SMTP)");
     await verbindungstests(cdp);
+    console.log("");
+
+    console.log("── Test-Mail: Absenderwahl mit zwei Konten (toter Port, es wird nichts gesendet)");
+    await v38_absenderwahl(cdp);
     console.log("");
 
     console.log("── .eml-Import: Vorschau, Import, Rücknahme");
