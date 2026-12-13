@@ -68,7 +68,7 @@ Der Code des Plugins liegt in der gemeinsamen Bibliothek obsidian-kit (App `mail
 
 1. **Konto einrichten.** Einstellungen → Mailstone → *Konto hinzufügen*: IMAP- und SMTP-Host, Port und TLS-Modus, Benutzername, ein App-spezifisches Passwort, mindestens eine Identität und die Ordnernamen, wie dein IMAP-Server sie anzeigt. *Verbindung testen* prüft beides: IMAP (Anmeldung, die eingestellten Ordner finden, Mails im Posteingang zählen, nur lesend) und SMTP (Host, TLS und Anmeldung, es wird nichts gesendet), jedes mit eigener Ergebniszeile. Jeder Schritt hat eine eigene Frist von 15 Sekunden, eine Gesamtfrist gibt es nicht. Der Test braucht die Desktop-App; am Telefon sagt der Dialog das, statt den Knopf anzubieten.
 
-<img src="https://raw.githubusercontent.com/johannes-kaindl/mailstone/main/docs/images/account.png" width="600" alt="Der Konto-Dialog: IMAP- und SMTP-Host, Port und TLS-Modus, Benutzername und ein in Obsidians Secret-Storage gespeichertes Passwort.">
+<img src="https://raw.githubusercontent.com/johannes-kaindl/mailstone/main/docs/images/account.png" width="600" alt="Der Konto-Dialog: IMAP- und SMTP-Host, Port und TLS-Modus, Benutzername und ein mit Obsidians Secret-Storage verknüpftes Passwort.">
 
 2. **Auf dem Server entscheiden, welche Mail wichtig ist.** In den Allowlist-Ordner verschieben. Der nächste Sync — alle paar Minuten oder *Jetzt synchronisieren* in der Seitenleiste — schreibt eine Notiz nach `Mail/<Jahr>/` und die `.eml` nach `Mail/<Jahr>/_eml/`. Ordner, die du unterhalb des Allowlist-Ordners anlegst, zählen mit: ihre Mails werden zu Notizen unter `Mail/<Ordner>/<Jahr>/`, und eine zwischen diesen Ordnern verschobene Mail nimmt ihre Notiz mit (eine Notiz, die du selbst verschoben hast, bleibt, wo sie liegt).
 
