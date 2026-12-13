@@ -19,7 +19,7 @@
 
 **Cause:** The server refused the credentials. Usual suspects: you used your account password although the provider requires an app-specific password (two-factor authentication), a typo in the username, or a password that was saved wrongly.
 
-**Fix:** Create an app-specific password at your provider, then in Settings → Mailstone → *Edit* your account add a **new** entry in the Password field with a **new ID** and select it. Do not reuse the ID of the old entry: Obsidian silently fails to save a secret under an ID that already exists. Then press *Test connection*.
+**Fix:** Create an app-specific password at your provider, then in Settings → Mailstone → *Edit* your account type the new password into the Password field and leave the field. It is stored in Obsidian's secret storage right away, also if you then cancel the dialog. Then press *Test connection*.
 
 ### "No password stored for this account. Open the settings and select one."
 
@@ -271,7 +271,7 @@ The *Sent* folder deserves a second look: the default is `Sent`, and some provid
 
 ## Pseudonymization
 
-The setting *Pseudonymize* hands new mails to the plugin `pseudonymizer` before a note is written. A mail that cannot be pseudonymized is not written at all (no half note, no `.eml`). The plugin `pseudonymizer` is not published yet.
+The setting *Pseudonymize* hands new mails to the plugin `pseudonymizer` before a note is written. A mail that cannot be pseudonymized is not written at all (no half note, no `.eml`). `pseudonymizer` is a separate plugin from the community plugins in Obsidian.
 
 ### New mails do not appear as notes while Pseudonymize is on Required
 

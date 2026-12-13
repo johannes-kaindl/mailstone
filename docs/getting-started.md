@@ -27,7 +27,7 @@ Before you start, make two folders on your mail server (in webmail or your mail 
 
 1. Settings → Mailstone → **Add account**.
 2. Fill in IMAP and SMTP: host, port and TLS mode (`Implicit`, usually ports 993 and 465, or `STARTTLS`, usually 143 and 587), and your username.
-3. Under **Password**, choose or create an entry in Obsidian's secret storage. The password is stored there, never in the vault. (Later, to change it: add a **new** entry with a new ID rather than reusing the old one — Obsidian silently fails to save under an existing ID.)
+3. Under **Password**, type the password. It is stored in Obsidian's secret storage as soon as you leave the field, never in the vault. To change it later, type the new one into the same field.
 4. Add at least one **identity** — a name and an address your provider allows you to send from — and mark one as the default.
 5. Under **Folders**, enter the folder names exactly as your IMAP server shows them.
 6. Press **Test connection**, then **OK** to save the account. Two lines report the result: *IMAP* (signed in, mails in the inbox, folders found) and *SMTP* (signed in, nothing is sent). If something is off, [Troubleshooting](how-to/troubleshooting.md) lists every message.
