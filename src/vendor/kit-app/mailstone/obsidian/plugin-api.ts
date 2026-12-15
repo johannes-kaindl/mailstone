@@ -1,5 +1,5 @@
-// vendored from obsidian-kit@0.152.0, src/apps/mailstone/obsidian/plugin-api.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-import { decideTrust } from "../core/api/trust";
+// vendored from obsidian-kit@0.155.0, src/apps/mailstone/obsidian/plugin-api.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+import { findGrant } from "../../../kit/caller-grants";
 import { MAILSTONE_API_VERSION, type ApiSendRequest, type ApiSendResult, type ApiStatus,
          type MailstoneApi, type TrustedSender } from "../core/api/types";
 import { splitTransportId, transportAccounts } from "../core/send/imip";
@@ -7,8 +7,9 @@ import type { Account } from "../core/settings";
 import { isAddress, type OutgoingMessage } from "../core/send/outgoing";
 import type { SendOptions, SentCopyResult } from "../core/send/service";
 import { restoreMessage, type RestorePort } from "../core/transform/restore";
-import type { ConsentOutcome, SendConsentOptions } from "./send-consent-modal";
+import type { ConsentOutcome, SendConsentOptions } from "./send-consent";
 import { restoreFailureText } from "./transform-text";
+import { pluginManifestName } from "../../../kit-obsidian/plugin-host";
 
 /** Frist des Bestaetigungs-Modals (Spec § 7: 60 s). Steht hier und NUR hier — `SendConsentOptions.timeoutMs`
  *  ist bewusst ein Pflichtfeld ohne Default, damit die Zahl nicht an zwei Orten lebt. */
@@ -19,6 +20,8 @@ export interface MailstoneApiDeps {
   accounts: () => Account[];
   trusted: () => TrustedSender[];
   remember: (eintrag: TrustedSender) => void;
+  /** Steht hinter der `callerId` gerade ein eingeschaltetes Plugin? Ohne das gilt keine gemerkte Erlaubnis und keine wird angelegt. */
+  known: (callerId: string) => boolean;
   /** Anzeigename des Aufrufers; loest ueber app.plugins.manifests auf. */
   callerLabel: (callerId: string) => string;
   consent: (opts: SendConsentOptions) => Promise<ConsentOutcome>;
@@ -29,18 +32,8 @@ export interface MailstoneApiDeps {
   restore?: RestorePort;
 }
 
-/** `app.plugins` ist nicht Teil der offiziellen Obsidian-Typen — lokal nachgebildet, nur so
- *  weit wie hier gebraucht. Faellt auf die rohe Id zurueck: eine `callerId`, zu der kein
- *  Plugin installiert ist, soll im Modal sichtbar bleiben statt zu verschwinden. */
-interface AppWithManifests {
-  plugins?: { manifests?: Record<string, { name?: string } | undefined> };
-}
-
-export function pluginName(app: unknown, id: string): string {
-  const a = app as AppWithManifests;
-  const n = a?.plugins?.manifests?.[id]?.name;
-  return typeof n === "string" && n ? n : id;
-}
+// Name eines Plugins aus seinem Manifest, sonst die ID (Kit, nur eigene Eintraege des Registers).
+export { pluginManifestName as pluginName };
 
 function adressen(werte: unknown): boolean {
   return Array.isArray(werte) && werte.every((a) => typeof a === "string" && isAddress(a));
@@ -132,19 +125,18 @@ export function createMailstoneApi(deps: MailstoneApiDeps): MailstoneApi {
       if (anfrage.cc) Object.freeze(anfrage.cc);
       Object.freeze(anfrage);
 
-      const entscheidung = decideTrust(deps.trusted(), anfrage.callerId);
+      const erlaubt = findGrant(deps.trusted(), anfrage.callerId, deps.known);
       const moeglich = transportAccounts(deps.accounts());
       let transportId: string;
 
       // Die Abkuerzung gilt nur, solange die freigegebene Identitaet noch existiert — eine
       // Freigabe galt DIESER Identitaet, nicht dem Plugin an sich. Loescht der Nutzer sie,
-      // zeigte `decideTrust` weiter auf eine tote transportId; `resolveSender` scheitert und
+      // zeigte die Liste weiter auf eine tote transportId; `resolveSender` scheitert und
       // der Aufruf endet DAUERHAFT in `send-failed` — laut Vertrag „SMTP hat abgelehnt",
       // obwohl nie ein Socket im Spiel war, und das Modal kaeme nie wieder. Zurueck auf
       // `ask` ist auch inhaltlich die richtige Antwort: der Nutzer muss neu waehlen.
-      if (entscheidung.kind === "trusted"
-          && moeglich.some((i) => i.id === entscheidung.transportId)) {
-        transportId = entscheidung.transportId;
+      if (erlaubt && moeglich.some((i) => i.id === erlaubt.transportId)) {
+        transportId = erlaubt.transportId;
       } else {
         // Eine Anfrage zur Zeit: gestapelte Bestaetigungen klickt man weg, ohne noch zu
         // wissen, worum es ging — eine ehrliche Absage ist besser.
@@ -165,6 +157,7 @@ export function createMailstoneApi(deps: MailstoneApiDeps): MailstoneApi {
             preselectId: vorbelegt.id,
             req: anfrage,
             timeoutMs: CONSENT_TIMEOUT_MS,
+            canRemember: deps.known(anfrage.callerId),
             ...(vergessen > 0 ? { forgotten: vergessen } : {}),
           });
         } catch {
@@ -188,9 +181,9 @@ export function createMailstoneApi(deps: MailstoneApiDeps): MailstoneApi {
         if (!danach.ready) return { ok: false, reason: danach.reason };
 
         if (ausgang.kind === "declined") return { ok: false, reason: "declined" };
-        if (ausgang.kind === "timeout") return { ok: false, reason: "not-confirmed" };
-        transportId = ausgang.transportId;
-        if (ausgang.remember) deps.remember({ pluginId: anfrage.callerId, transportId });
+        if (ausgang.kind === "timeout" || ausgang.kind === "failed") return { ok: false, reason: "not-confirmed" };
+        transportId = ausgang.choiceId;
+        if (ausgang.remember && deps.known(anfrage.callerId)) deps.remember({ pluginId: anfrage.callerId, transportId });
       }
 
       const geteilt = splitTransportId(transportId);

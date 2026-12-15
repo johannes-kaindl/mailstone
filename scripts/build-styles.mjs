@@ -15,6 +15,8 @@ const SOURCES = [
   ["src/vendor/kit-obsidian/field-diff-modal.ts", "FIELD_DIFF_CSS"],
   ["src/vendor/kit-obsidian/status-indicator.ts", "STATUS_INDICATOR_CSS"],
   ["src/vendor/kit-obsidian/settings-overview.ts", "SETTINGS_OVERVIEW_CSS"],
+  ["src/vendor/kit-obsidian/consent-modal.ts", "CONSENT_MODAL_CSS"],
+  ["src/vendor/kit-obsidian/setting-status.ts", "SETTING_STATUS_CSS"],
 ];
 
 export function buildStyles() {

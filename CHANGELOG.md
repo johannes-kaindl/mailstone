@@ -4,6 +4,16 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Security
+
+- The dialog that asks whether another plugin may send a mail now shows invisible and text-direction characters as `⟨U+…⟩`, keeps each value from that plugin separate from the dialog's own text, wraps long lines and lists Cc recipients; addresses containing such characters are rejected.
+- Mail server connections read large replies in linear time and no longer send a server name (SNI) for hosts given as an IP address.
+
+### Changed
+
+- The account password is a plain password field (instead of choosing a secret entry): type it and it is stored in Obsidian's secret storage when you leave the field. Each account has its own entry per vault. Existing passwords are taken over when the plugin loads; the old entry is neither deleted nor overwritten.
+- Kit pins move to obsidian-kit 0.155.0 and code-kit 0.126.0.
+
 ## [0.22.1] — 2026-12-13
 
 ### Fixed

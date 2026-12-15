@@ -1,10 +1,10 @@
-// vendored from obsidian-kit@0.152.0, src/apps/mailstone/obsidian/modals/account-modal.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.155.0, src/apps/mailstone/obsidian/modals/account-modal.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Konto-Editor: feste Felder statt Schema-Formular (Muster fuer das Layout, nicht fuer die
 // Deklarativitaet: `SchemaFormModal` aus calendar-notes) — ein imperatives Modal ist hier zulaessig,
 // die `settings-tab/prefer-setting-definitions`-Regel des Store-Scanners betrifft nur den Settings-
 // TAB (getSettingDefinitions), nicht Modals.
-import { ButtonComponent, Modal, Notice, SecretComponent, Setting, type App, Platform } from "obsidian";
-import type { Account, Identity } from "../../core/settings";
+import { ButtonComponent, Modal, Notice, Setting, type App, Platform } from "obsidian";
+import { type Account, type Identity } from "../../core/settings";
 import type { SecretStore } from "../../../../code-kit/secrets";
 import { isAddress } from "../../core/send/outgoing";
 import { smtpProbe, type SmtpProbeOptions } from "../../core/smtp/client";
@@ -13,7 +13,8 @@ import { buildStatus, paintStatus, type StatusPhase, type StatusParts } from "..
 import type { TimeoutTimers } from "../../../../code-kit/timeout";
 import { isLoopback } from "../../core/send/service";
 import type { SocketTransport, TlsMode } from "../../core/net/types";
-import { t } from "../../../../code-kit/i18n";
+import { getLang, t } from "../../../../code-kit/i18n";
+import { secretSettingDefinition } from "../../../../kit-obsidian/secret-setting";
 
 // Als Funktion statt Modul-Konstante: `t()` liest das aktuell geladene Sprachwoerterbuch, das
 // erst beim Plugin-`onload()` (initI18n) gesetzt wird — zum Zeitpunkt des Modul-Imports waere
@@ -24,6 +25,10 @@ function tlsOptions(): Record<"implicit" | "starttls", string> {
 
 export interface AccountModalDeps {
   secrets: SecretStore;
+  /** Die feste Kennung dieses Kontos (`accountSecretId`): dorthin schreibt die Geheimnis-Zeile. */
+  secretId: string;
+  /** Der Dialog ging ohne „Speichern“ zu (bei einem neuen Konto raeumt der Aufrufer den Eintrag weg). */
+  onDiscard?: () => void;
   /** Fabrik statt Instanz: der Verbindungstest bekommt einen frischen Transport. */
   transport: () => SocketTransport;
   /** uuid-artig — Eindeutigkeit reicht, kein bestimmtes Format vorausgesetzt. Default: crypto.randomUUID. */
@@ -31,6 +36,9 @@ export interface AccountModalDeps {
   /** Wirkt das Folgen-Feld des Profils (`effectiveFollowField(profile) !== ""`)? Sonst kopiert „Follow threads“ nichts (der Sync
    *  ueberspringt den Schritt), und das Modal sagt es unter dem Schalter. Ohne diese Dep erscheint kein Hinweis. */
   followFieldWorks?: () => boolean;
+  /** Die Kennung, unter der das Passwort seit der Eingabe liegt: sie gilt sofort, auch wenn der Dialog danach abgebrochen wird. Fehlt
+   *  bei einem neuen Konto (es steht noch nicht in den Einstellungen). */
+  onSecretId?: (secretId: string) => void;
   /** Timer fuer die Fristen der IMAP-Probe. Default: `window`. */
   timers?: TimeoutTimers;
 }
@@ -51,9 +59,9 @@ export function imapProbeLine(r: ImapProbeResult): ProbeLine {
 }
 
 /** Bearbeitet eine LOKALE Kopie des Kontos; committet erst bei "Save" ueber `onSave`. Das
- *  Passwort landet nie in dieser Kopie (und damit nie in `data.json`) — `SecretComponent`
- *  schreibt direkt in den SecretStore, unabhaengig vom Save/Cancel-Ausgang der uebrigen Felder
- *  (dasselbe Verhalten wie beim Konto-Passwortfeld in calendar-notes). */
+ *  Passwort landet nie in dieser Kopie (und damit nie in `data.json`): die Geheimnis-Zeile des Kits
+ *  schreibt es beim Verlassen des Felds direkt in den SecretStore, unabhaengig vom
+ *  Save/Cancel-Ausgang der uebrigen Felder. */
 export class AccountModal extends Modal {
   private readonly draft: Account;
   private readonly randomId: () => string;
@@ -63,6 +71,11 @@ export class AccountModal extends Modal {
   /** Zaehlt die Laeufe: ein ueberholter Lauf (zweiter Klick, geschlossener Dialog) schreibt nichts mehr. */
   private probeRun = 0;
   private probeHost: HTMLElement | null = null;
+  /** Abbau der Geheimnis-Zeile (schreibt eine noch nicht uebernommene Eingabe). */
+  private secretTeardown: (() => void) | null = null;
+  private saved = false;
+  /** Der Dialog geht gerade zu: eine jetzt uebernommene Eingabe startet keinen Verbindungstest mehr. */
+  private closing = false;
 
   constructor(
     app: App,
@@ -80,12 +93,16 @@ export class AccountModal extends Modal {
   }
 
   onClose(): void {
+    this.closing = true;
+    this.secretTeardown?.();
+    if (!this.saved) this.deps.onDiscard?.();
     this.probeRun += 1;
     this.probeParts = null;
     this.contentEl.empty();
   }
 
   private render(): void {
+    this.secretTeardown?.();
     this.contentEl.empty();
     this.titleEl.setText(this.draft.label || t("settings.accounts.add"));
 
@@ -102,20 +119,7 @@ export class AccountModal extends Modal {
       c.setValue(this.draft.username).onChange((v) => { this.draft.username = v; }),
     );
 
-    const secretSetting = new Setting(this.contentEl).setName(t("settings.account.secret")).setDesc(t("settings.account.secret.desc"));
-    // `SecretComponent` ist ein VERWEIS auf einen Schluesselbund-Eintrag, kein Passwortfeld:
-    // `onChange` liefert die ID des im Dialog gewaehlten/neu angelegten Eintrags, NIE dessen Wert
-    // (Obsidian schreibt den Wert selbst) -- oder `null`, wenn die Verknuepfung ueber das X geloest
-    // wird (die .d.ts nennt das nicht, gemessen am Laufzeitverhalten, s. REGISTRY.md). Der Wert als
-    // Passwort behandelt zu haben, war der eigentliche Bug: geaenderte Konto-Kennwoerter landeten
-    // nie im Klartext-Feld, sondern die ID-Zeichenkette selbst wurde als "Passwort" gespeichert.
-    new SecretComponent(this.app, secretSetting.controlEl).setValue(this.draft.secretId).onChange((v: string | null) => {
-      if (v === null) return;
-      this.draft.secretId = v;
-      // Sofortiger Verbindungstest gibt dem Nutzer direkt eine sichtbare Rueckmeldung statt erst
-      // beim naechsten Sendeversuch zu bemerken, dass die falsche/keine Identitaet hinterlegt ist.
-      void this.testConnection();
-    });
+    this.renderSecret();
 
     this.renderIdentities();
     this.renderFolders();
@@ -155,7 +159,31 @@ export class AccountModal extends Modal {
     new ButtonComponent(btns)
       .setButtonText(t("form.submit"))
       .setCta()
-      .onClick(() => { this.onSave(this.draft); this.close(); });
+      // Erst die Zeile abbauen: eine Eingabe, die noch im Feld steht, gehoert zum gespeicherten Konto.
+      .onClick(() => { this.closing = true; this.saved = true; this.secretTeardown?.(); this.onSave(this.draft); this.close(); });
+  }
+
+  /** Geschrieben wird immer in den EIGENEN Eintrag des Kontos. Ein frueher verknuepfter fremder Eintrag (bis 0.22 liess sich jeder
+   *  Schluesselbund-Eintrag waehlen, auch der eines anderen Plugins) wird angezeigt, aber nie ueberschrieben oder geloescht. */
+  private renderSecret(): void {
+    const ownId = this.deps.secretId;
+    const definition = secretSettingDefinition({
+      name: t("settings.account.secret"),
+      desc: t("settings.account.secret.desc"),
+      store: this.deps.secrets,
+      id: ownId,
+      value: () => (this.draft.secretId === "" ? "" : this.deps.secrets.get(this.draft.secretId) ?? ""),
+      onChange: (value) => {
+        this.draft.secretId = ownId;
+        // Muss beim Tippen weg: sonst holte der naechste Start nach einem geleerten Feld den alten Wert zurueck.
+        delete this.draft.previousSecretId;
+        this.deps.onSecretId?.(ownId);
+        // Direkte Rueckmeldung, statt erst beim naechsten Sendeversuch ein falsches Passwort zu bemerken.
+        if (value !== "" && !this.closing) void this.testConnection();
+      },
+      lang: getLang(),
+    });
+    this.secretTeardown = (definition.render as (setting: Setting) => () => void)(new Setting(this.contentEl));
   }
 
   private renderHeading(name: string): void {

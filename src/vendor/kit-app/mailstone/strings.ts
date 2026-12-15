@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.152.0, src/apps/mailstone/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.155.0, src/apps/mailstone/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { defineStrings, pickLang, setLang } from "../../code-kit/i18n";
 
 export const en = {
@@ -146,7 +146,7 @@ export const en = {
   "settings.account.tls.starttls": "STARTTLS (upgrade after connecting)",
   "settings.account.username": "Username",
   "settings.account.secret": "Password",
-  "settings.account.secret.desc": "Use an app-specific password from your provider, not your account password (2FA). Stored in Obsidian's secret storage, not in the vault. To change an existing password: add a NEW entry with a new ID rather than reusing the old one's ID (reusing an existing ID silently fails to save — Obsidian bug).",
+  "settings.account.secret.desc": "Use an app-specific password from your provider, not your account password (2FA). Stored in Obsidian's secret storage, not in the vault, as soon as you leave the field (also if you cancel this dialog).",
   "settings.account.identities": "Identities",
   "settings.account.identities.add": "Add identity",
   "settings.account.identities.hint": "Only addresses your provider allows you to send from — catch-all or alias names without send permission will be rejected.",
@@ -190,7 +190,7 @@ export const en = {
   "notice.sync.doneWaiting": "{0} new, {1} reattached, {2} detached, {4} waiting for pseudonymization ({3} errors)",
   "notice.sync.detachSkipped": "{0} notes were not detached: this run could not identify every message in the folder. The next clean run catches up.",
   "notice.sync.noAccounts": "No account with synchronisation enabled.",
-  "error.sync.no-secret": "No password stored for this account. Open the settings and select one.",
+  "error.sync.no-secret": "No password stored for this account. Open the settings and enter it.",
   "error.sync.no-account": "This account no longer exists.",
   "error.sync.busy": "A synchronisation is already running.",
   "error.sync.auth": "The server rejected the login. Check username and app password.",
@@ -390,6 +390,7 @@ export const en = {
   // written into a mail note's frontmatter at creation (e.g. type: mail). Replaces the earlier
   // plan of reading an enum from a vault-specific schema file (_types/mail.md) — that would
   // couple the plugin to one vault's schema (decided 2026-09-15, portability).
+  "notice.secretConflict": "Account {0}: two different passwords are stored for it. Nothing was overwritten; enter the password again in the account dialog.",
   "notice.settings.onCreateInvalid": "⚠️ Note category type \"{0}\" is not in the allowed list — type reset to the default (mail), your other extra fields are kept. Check profile.onCreate and onCreateAllowedValues in the plugin's data.json.",
   "settings.taskPreset.type.invalid": "The field type only takes one of these values: {1}. \"{0}\" was not saved.",
 
@@ -397,6 +398,7 @@ export const en = {
   "api.consent.caller": "Requesting plugin: {0}",
   "api.consent.from": "Send as",
   "api.consent.to": "To: {0}",
+  "api.consent.cc": "Cc: {0}",
   "api.consent.subject": "Subject: {0}",
   "api.consent.send": "Send once",
   "api.consent.remember": "Send and always allow",
@@ -620,7 +622,7 @@ export const de: typeof en = {
   "settings.account.tls.starttls": "STARTTLS (Upgrade nach dem Verbinden)",
   "settings.account.username": "Benutzername",
   "settings.account.secret": "Passwort",
-  "settings.account.secret.desc": "Ein App-spezifisches Passwort des Anbieters verwenden, nicht das Konto-Passwort (2FA). Wird in Obsidians Secret-Storage gespeichert, nicht im Vault. Um ein bestehendes Passwort zu ändern: einen NEUEN Eintrag mit neuer ID anlegen statt die alte ID wiederzuverwenden — eine bestehende ID wiederzuverwenden scheitert lautlos (Obsidian-Bug).",
+  "settings.account.secret.desc": "Ein App-spezifisches Passwort des Anbieters verwenden, nicht das Konto-Passwort (2FA). Wird beim Verlassen des Felds in Obsidians Secret-Storage gespeichert, nicht im Vault (auch wenn du den Dialog abbrichst).",
   "settings.account.identities": "Identitäten",
   "settings.account.identities.add": "Identität hinzufügen",
   "settings.account.identities.hint": "Nur Adressen, von denen der Anbieter den Versand erlaubt — Catch-all- oder Alias-Namen ohne Sendeberechtigung werden abgelehnt.",
@@ -664,7 +666,7 @@ export const de: typeof en = {
   "notice.sync.doneWaiting": "{0} neu, {1} wieder verbunden, {2} abgelöst, {4} warten ({3} Fehler)",
   "notice.sync.detachSkipped": "{0} Notizen wurden nicht abgelöst: Dieser Lauf konnte nicht jede Nachricht im Ordner bestimmen. Der nächste saubere Lauf holt es nach.",
   "notice.sync.noAccounts": "Kein Konto mit aktivierter Synchronisierung.",
-  "error.sync.no-secret": "Für dieses Konto ist kein Passwort hinterlegt. Bitte in den Einstellungen eines auswählen.",
+  "error.sync.no-secret": "Für dieses Konto ist kein Passwort hinterlegt. Bitte in den Einstellungen eintragen.",
   "error.sync.no-account": "Dieses Konto gibt es nicht mehr.",
   "error.sync.busy": "Es läuft bereits eine Synchronisierung.",
   "error.sync.auth": "Der Server hat die Anmeldung abgelehnt. Bitte Benutzername und App-Passwort prüfen.",
@@ -857,6 +859,7 @@ export const de: typeof en = {
   "settings.taskPreset.value.aria": "Feldwert",
   "settings.taskPreset.key.duplicate": "Ein Feld namens \"{0}\" gibt es schon.",
 
+  "notice.secretConflict": "Konto {0}: Dafür sind zwei verschiedene Passwörter gespeichert. Nichts wurde überschrieben; gib das Passwort im Konto-Dialog neu ein.",
   "notice.settings.onCreateInvalid": "⚠️ Kategorie type \"{0}\" ist nicht in der erlaubten Liste — type auf den Default (mail) zurückgesetzt, deine übrigen Zusatzfelder bleiben. Prüfe profile.onCreate und onCreateAllowedValues in der data.json des Plugins.",
   "settings.taskPreset.type.invalid": "Das Feld type nimmt nur einen dieser Werte an: {1}. „{0}“ wurde nicht gespeichert.",
 
@@ -864,6 +867,7 @@ export const de: typeof en = {
   "api.consent.caller": "Anfragendes Plugin: {0}",
   "api.consent.from": "Senden als",
   "api.consent.to": "An: {0}",
+  "api.consent.cc": "Cc: {0}",
   "api.consent.subject": "Betreff: {0}",
   "api.consent.send": "Einmal senden",
   "api.consent.remember": "Senden und immer erlauben",

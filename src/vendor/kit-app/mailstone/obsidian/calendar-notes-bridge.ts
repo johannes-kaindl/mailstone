@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.152.0, src/apps/mailstone/obsidian/calendar-notes-bridge.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.155.0, src/apps/mailstone/obsidian/calendar-notes-bridge.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Bruecke zu calendar-notes: registriert mailstone als MailTransport an dessen oeffentlicher
 // API. Nachbar-Plugin kann beim Start in beliebiger Reihenfolge laden oder zur Laufzeit
 // entladen werden — jede Lese-Operation greift deshalb frisch auf das Plugin-Register zu,
@@ -8,29 +8,9 @@ import { readPluginApi } from "../../../kit-obsidian/plugin-api";
 import type { Account } from "../core/settings";
 import type { SendService } from "../core/send/service";
 import { imipToOutgoing, transportAccounts } from "../core/send/imip";
-import {
-  CALENDAR_NOTES_API_VERSION,
-  type CalendarNotesApiSubset,
-  type ImipMessage,
-  type MailTransport,
-} from "../core/api/calendar-notes-transport";
+import { CALENDAR_NOTES_PLUGIN_ID, isCalendarNotesMailApi, type CalendarNotesMailApi, type ImipMessage, type MailTransport } from "../../../kit/calendar-notes-source";
 
-const PLUGIN_ID = "calendar-notes";
 const TRANSPORT_ID = "mailstone";
-
-
-function isCalendarNotesApi(v: unknown): v is CalendarNotesApiSubset {
-  if (v === null || typeof v !== "object") return false;
-  const o = v as Record<string, unknown>;
-  // calendar-notes traegt seit Welle 19 `apiVersion` (plugin-eigene Zaehlung) neben `version` (Kit-Vertrag),
-  // dieselbe Zahl; aeltere Staende kennen nur `version`. `apiVersion` gewinnt, wo es da ist.
-  const gemeldet = o.apiVersion ?? o.version;
-  return (
-    gemeldet === CALENDAR_NOTES_API_VERSION &&
-    typeof o.registerMailTransport === "function" &&
-    typeof o.unregisterMailTransport === "function"
-  );
-}
 
 /**
  * Liest calendar-notes' oeffentliche API defensiv aus dem Plugin-Register.
@@ -38,8 +18,8 @@ function isCalendarNotesApi(v: unknown): v is CalendarNotesApiSubset {
  * (de)aktiviert werden. Form wird geprueft, nicht nur Vorhandensein — ein halb initialisiertes
  * oder fremdes Objekt unter demselben Schluessel darf nicht durchrutschen.
  */
-export function readCalendarNotesApi(app: App): CalendarNotesApiSubset | null {
-  return readPluginApi(app, PLUGIN_ID, isCalendarNotesApi);
+export function readCalendarNotesApi(app: App): CalendarNotesMailApi | null {
+  return readPluginApi(app, CALENDAR_NOTES_PLUGIN_ID, isCalendarNotesMailApi);
 }
 
 export interface MailTransportDeps {
@@ -95,7 +75,7 @@ export interface CalendarNotesBridge {
  */
 export function createCalendarNotesBridge(app: App, transport: MailTransport): CalendarNotesBridge {
   let registered = false;
-  let lastApi: CalendarNotesApiSubset | null = null;
+  let lastApi: CalendarNotesMailApi | null = null;
 
   function isStillRegistered(): boolean {
     if (!registered) return false;

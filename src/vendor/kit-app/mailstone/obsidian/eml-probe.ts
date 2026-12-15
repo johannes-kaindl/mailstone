@@ -1,5 +1,6 @@
-// vendored from obsidian-kit@0.152.0, src/apps/mailstone/obsidian/eml-probe.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-import { FileSystemAdapter, normalizePath, Platform, TFile, type App } from "obsidian";
+// vendored from obsidian-kit@0.155.0, src/apps/mailstone/obsidian/eml-probe.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+import { FileSystemAdapter, normalizePath, TFile, type App } from "obsidian";
+import { desktopRequire } from "../../../kit-obsidian/desktop-require";
 import { emlPathFor } from "../core/commands/eml";
 import type { MailNoteRef } from "../core/commands/types";
 import { messageIdFromHeader } from "../core/imap/client";
@@ -19,16 +20,14 @@ export interface HeadFs {
 }
 export interface HeadIo { fs: HeadFs; join(...parts: string[]): string; base: string }
 
-/** Das echte Node-Dateisystem am Desktop (lazy `require`, wie in docs-mirror), sonst `null`: mobil und mit fremdem Adapter bleibt `readBinary`. */
+/** Das echte Node-Dateisystem am Desktop (Kit `desktopRequire`), sonst `null`: mobil und mit fremdem Adapter bleibt `readBinary`. */
 function desktopIo(app: App): HeadIo | null {
   const adapter = app.vault.adapter;
-  if (!Platform.isDesktopApp || !(adapter instanceof FileSystemAdapter)) return null;
-  try {
-    const req = (window as unknown as { require: (id: string) => unknown }).require;
-    return { fs: (req("fs") as { promises: HeadFs }).promises, join: (req("path") as { join: (...p: string[]) => string }).join, base: adapter.getBasePath() };
-  } catch {
-    return null;
-  }
+  if (!(adapter instanceof FileSystemAdapter)) return null;
+  const fs = desktopRequire<{ promises: HeadFs }>("fs");
+  const path = desktopRequire<{ join: (...p: string[]) => string }>("path");
+  if (fs === null || path === null) return null;
+  return { fs: fs.promises, join: (...parts) => path.join(...parts), base: adapter.getBasePath() };
 }
 
 /** Die ersten `HEAD_BYTES` einer Datei. Am Desktop liest ein Teil-Lesen nur diese Bytes von der Platte; `readBinary` holte die ganze

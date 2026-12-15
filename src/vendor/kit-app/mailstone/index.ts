@@ -1,7 +1,7 @@
-// vendored from obsidian-kit@0.152.0, src/apps/mailstone/index.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.155.0, src/apps/mailstone/index.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Mailstone als App im Kit: Mail als Vault-Notiz (IMAP-Allowlist-Ordner, Sync, Posteingang, Kommandos, SMTP-Versand, Plugin-API v1, CLI-Aktionen).
  *  Das Plugin im Repo trägt nur Manifest, `main.ts` (Klasse `extends Plugin`, ruft `mountMailstone`) und `styles.css` (erzeugt aus `MAILSTONE_CSS` und den Kit-Konstanten).
- *  Netzwerkfunktionen laufen nur am Desktop: `node:tls`/`node:net` kommen per dynamischem Import aus `obsidian/tls-transport.ts`.
+ *  Netzwerkfunktionen laufen nur am Desktop: `tls`/`net` kommen per `desktopRequire` aus dem Kit-Baustein `obsidian/node-socket`.
  *  Kein Export über das Haupt-Barrel; vendort wird `src/apps/mailstone/` über `tools/kit-sync` nach `src/vendor/kit-app/mailstone/`. */
 import type { Plugin } from "obsidian";
 import type { MailstoneApi } from "./core/api/types";

@@ -1,7 +1,9 @@
-// vendored from obsidian-kit@0.152.0, src/apps/mailstone/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.155.0, src/apps/mailstone/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { Notice, Platform, Plugin, TFile } from "obsidian";
 import { hasLegacySettings, loadSettings, onCreateInvalidValues, ownAddressesOf, rawOnCreate, type Account, type MailstoneSettings } from "../core/settings";
 import { STRINGS } from "../strings";
+import { ensureVaultSalt } from "../../../kit-obsidian/secret-link";
+import { adoptAccountSecrets } from "./account-secrets";
 import { initPluginLanguage } from "../../../kit-obsidian/plugin-language";
 import { getLang, t } from "../../../code-kit/i18n";
 import { MailstoneSettingTab } from "./settings-tab";
@@ -19,7 +21,7 @@ import { safeFileName } from "../../../kit-obsidian/safe-file-name";
 import { pickFolder, pickItem } from "../../../kit-obsidian/pick-note";
 import { openPluginSettings } from "../../../kit-obsidian/plugin-settings";
 import { obsidianSecretStore } from "../../../kit-obsidian/secrets";
-import { nodeSocketTransport } from "./tls-transport";
+import { nodeSocketTransport } from "../../../kit-obsidian/node-socket";
 import { createStatusBarItem, statusBarEnabled, type StatusBarItemHandle } from "../../../kit-obsidian/status-bar-item";
 import { createSendService, resolveSender, isLoopback, type SendService } from "../core/send/service";
 import { transportAccounts, splitTransportId } from "../core/send/imip";
@@ -64,8 +66,10 @@ import { createInboxHost, type CreateTaskOutcome } from "./views/inbox-host";
 import type { InboxHost } from "./views/inbox-panel";
 import { confirmAction } from "../../../kit-obsidian/confirm";
 import { createMailstoneApi, pluginName } from "./plugin-api";
-import { askSendConsent, closeOpenSendConsent } from "./send-consent-modal";
-import { rememberSender } from "../core/api/trust";
+import { askSendConsent } from "./send-consent";
+import { isPluginEnabled } from "../../../kit-obsidian/plugin-host";
+import { closeOpenConsents } from "../../../kit-obsidian/consent-modal";
+import { rememberGrant } from "../../../kit/caller-grants";
 import type { MailstoneApi, TrustedSender } from "../core/api/types";
 import { MailstoneView, VIEW_TYPE_MAILSTONE, activateMailstoneView } from "./views/mailstone-view";
 import { registerCliActions } from "../../../kit-obsidian/cli-actions";
@@ -96,7 +100,7 @@ export function syncFailureStatus(results: readonly SyncRunResult[], silent = fa
 }
 
 /** Sync, Versand und der live lesende Posteingang brauchen alle dieselbe Socket-Schicht
- *  (`tls-transport.ts`, `Platform.isDesktop`-Guard) — auf Mobile laedt sie nicht, also bleiben
+ *  (Kit `node-socket`, `desktopRequire`) — auf Mobile laedt sie nicht, also bleiben
  *  auch die zugehoerigen Befehle/Tabs aus (Welle 7, Owner-Task „Lesemodus auf Mobile": nur
  *  bereits synchronisierte Notizen sind auf Mobile lesbar). Reine Funktion, damit sie ohne
  *  Plugin-Instanz testbar ist — `onload()` selbst ist es laut AGENTS.md nicht. */
@@ -370,7 +374,11 @@ export class MailstoneApp {
 
     this.uidCache = createUidCache(raw?.uidCache);
     // D1 und D2 (Einstellungs-Angleichung Runde 2): alte Schlüssel (`openViewOnStartup`, gespeicherte Sprache) sind beim Laden umgeschrieben, einmal speichern.
-    if (hasLegacySettings(rawSettings)) await this.saveSettings();
+    // Vault-Salz vor der ersten Kennung, gespeichert BEVOR eine daraus entsteht (sonst waere der Eintrag beim naechsten Start verwaist).
+    const salt = ensureVaultSalt(this.settings.vaultSalt);
+    this.settings.vaultSalt = salt.salt;
+    if (salt.changed || hasLegacySettings(rawSettings)) await this.saveSettings();
+    if (this.adoptSecrets(secrets)) await this.saveSettings();
     const hashes = { get: (k: string) => this.zoneHashes[k] ?? null, set: (k: string, v: string) => { this.zoneHashes[k] = v; } };
     this.syncService = createSyncService({
       accounts: () => this.settings.accounts,
@@ -617,11 +625,12 @@ export class MailstoneApp {
       accounts: () => this.settings.accounts,
       trusted: () => this.settings.trustedSenders,
       remember: (eintrag: TrustedSender) => {
-        // Die Ersetzungs-Regel liegt pur in core/api/trust.ts und ist dort getestet —
+        // Die Ersetzungs-Regel liegt pur im Kit (`caller-grants`) und ist dort getestet —
         // hier steht nur noch der Seiteneffekt.
-        this.settings.trustedSenders = rememberSender(this.settings.trustedSenders, eintrag);
+        this.settings.trustedSenders = rememberGrant(this.settings.trustedSenders, eintrag);
         void this.saveSettings();
       },
+      known: (id) => isPluginEnabled(this.plugin.app, id),
       callerLabel: (id) => pluginName(this.plugin.app, id),
       consent: (opts) => askSendConsent(this.plugin.app, opts, window),
       send: (accountId, msg, opts) => (opts ? this.sendService.send(accountId, msg, opts) : this.sendService.send(accountId, msg)),
@@ -637,7 +646,7 @@ export class MailstoneApp {
     // erlauben" eines Plugins, das es nicht mehr gibt. Der Adapter faengt das inzwischen
     // zwar auch ab (zweite `status()`-Pruefung), aber ein Dialog, der eine Frage stellt,
     // die niemand mehr beantworten kann, gehoert weg.
-    closeOpenSendConsent();
+    closeOpenConsents();
     this.bridge?.unregister();
   }
 
@@ -656,12 +665,25 @@ export class MailstoneApp {
     }
     if (!raw || !isPlainObject(raw.settings)) return;
     // Dieselben Objekte weiterverwenden: Einstellungs-Tab und Dienste halten die Referenz.
+    const salt = this.settings.vaultSalt;
     Object.assign(this.settings, loadSettings(raw.settings));
+    // Eine aeltere data.json ohne Salz behaelt das laufende; ein neues entstuende sonst bei jedem Einlesen und verwaiste die Eintraege.
+    const next = ensureVaultSalt(this.settings.vaultSalt || salt);
+    this.settings.vaultSalt = next.salt;
+    const adopted = this.adoptSecrets(obsidianSecretStore(this.plugin.app));
     Object.assign(this.zoneHashes, raw.zoneHashes ?? {});
     const runs: RunState = { ...this.runState };
     for (const [id, run] of Object.entries(parseRunState(raw.runState))) if (run.at > (runs[id]?.at ?? -Infinity)) runs[id] = run;
     this.runState = runs;
     this.cockpitChanged.emit("changed", undefined);
+    if (adopted || next.changed) await this.saveSettings();
+  }
+
+  /** Alte Passwort-Eintraege unter die feste Kennung je Konto und Vault legen; `true`, wenn sich die Konten geaendert haben. */
+  private adoptSecrets(secrets: SecretStore): boolean {
+    const result = adoptAccountSecrets(this.settings, secrets);
+    for (const account of result.conflicts) new Notice(t("notice.secretConflict", account.label || account.id), 10000);
+    return result.changed;
   }
 
   /** Schreibt nur bei tatsaechlicher Aenderung — s. createPersister. */

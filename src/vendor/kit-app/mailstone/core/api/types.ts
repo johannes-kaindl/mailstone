@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.152.0, src/apps/mailstone/core/api/types.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.155.0, src/apps/mailstone/core/api/types.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Version des oeffentlichen Vertrags. Steht von Anfang an (nachtraeglich nicht bruchfrei
  *  einfuehrbar); die Stabilitaetszusage gilt erst ab dem zweiten Konsumenten. */
 export const MAILSTONE_API_VERSION = 1;
@@ -9,10 +9,6 @@ export interface TrustedSender {
   pluginId: string;
   transportId: string;
 }
-
-export type TrustDecision =
-  | { kind: "trusted"; transportId: string }
-  | { kind: "ask" };
 
 export type ApiStatus =
   | { ready: true }

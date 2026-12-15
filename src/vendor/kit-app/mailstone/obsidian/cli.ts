@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.152.0, src/apps/mailstone/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.155.0, src/apps/mailstone/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // The plugin's actions at the Obsidian CLI (`mailstone:<name>`), under the contract of the kit (`cli-actions`).
 // Each action translates parameters into the call the surface makes and the result into an answer: the note commands are planned by
 // `planCommand` (the same way the palette command takes before it shows its preview), the revocation is the one of the settings
@@ -6,7 +6,7 @@
 import type { App } from "obsidian";
 import { cliMarkdownFile, type CliAction, type CliCall } from "../../../kit-obsidian/cli-actions";
 import { CliActionError, cliNumberParam, cliStateText, type CliOutcome } from "../../../code-kit/cli-contract";
-import { forgetSender } from "../core/api/trust";
+import { forgetGrant } from "../../../kit/caller-grants";
 import type { TrustedSender } from "../core/api/types";
 import { ALIGN_THREAD_FIELDS_COMMAND } from "../core/commands/align-thread-fields";
 import { RESUME_FOLLOWING_COMMAND, STOP_FOLLOWING_COMMAND } from "../core/commands/follow-commands";
@@ -153,7 +153,7 @@ function reviewed(
 function revocation(host: MailCliHost, call: CliCall): { id: string; remaining: TrustedSender[] } {
   const id = call.values["id"] ?? "";
   const before = host.settings().trustedSenders;
-  const remaining = forgetSender(before, id);
+  const remaining = forgetGrant(before, id);
   if (remaining.length === before.length) {
     throw new CliActionError("not-found", "no plugin with this id is allowed to send", "The status command lists them under trusted_plugin_ids.");
   }

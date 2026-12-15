@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.152.0, src/obsidian/plan-card.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.155.0, src/obsidian/plan-card.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Plan-Karte: die Info-/Ergebnis-Karte (UI-STANDARD §8) für einen Plan VOR dem Schreiben, mit einem nativen `<details>` je Gruppe, einem Zähler „unverändert“
  *  und einer optionalen Auswahl, welche Einträge überschrieben werden dürfen. Die Karte entscheidet nichts: Gruppen, Zeilen und Texte kommen fertig vom
  *  Aufrufer. Herkunft: docs-mirror `obsidian/plan-view.ts` (`renderPlan`), 2026-12-05 gehoben; zweiter Verbraucher ist die Import-Vorschau von mailstone.
@@ -24,6 +24,8 @@ export interface PlanCardRow {
   label: string;
   /** Begründung oder Hinweis unter der Zeile. */
   note?: string | null;
+  /** Ein Knopf an der Zeile, etwa „Unterschied ansehen“; `ariaLabel` nennt die Zeile für Screenreader. */
+  action?: { label: string; ariaLabel?: string; run: () => void };
   /** Nur diese Zeilen bekommen ein Kästchen (wenn die Karte eine Auswahl hat), und nur ihre Gruppe die Knöpfe „alle“ und „keine“. */
   overwritable?: boolean;
 }
@@ -154,6 +156,11 @@ function renderRow(list: HTMLElement, row: PlanCardRow, groupId: string, build: 
   }
   el.createSpan({ cls: "okit-plan-label", text: row.label });
   if (row.note !== undefined && row.note !== null) el.createDiv({ cls: "okit-plan-row-note", text: row.note });
+  const action = row.action;
+  if (action === undefined) return;
+  const attr: Record<string, string> = { type: "button", ...focusAttr(`action:${row.key}`, groupId) };
+  if (action.ariaLabel !== undefined) attr["aria-label"] = action.ariaLabel;
+  el.createDiv({ cls: "okit-plan-bar" }).createEl("button", { cls: FOCUSABLE, text: action.label, attr }).addEventListener("click", () => { action.run(); });
 }
 
 function focusAttr(key: string, groupId: string): Record<string, string> {

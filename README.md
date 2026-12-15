@@ -66,7 +66,7 @@ The plugin’s code lives in the shared library obsidian-kit (app `mailstone`) a
 
 1. **Set up an account.** Settings → Mailstone → *Add account*: IMAP and SMTP host, port and TLS mode, username, an app-specific password, at least one identity, and the folder names as your IMAP server shows them. *Test connection* checks both: IMAP (sign in, find the configured folders, count the mails in the inbox, read-only) and SMTP (host, TLS and login, nothing is sent), each with its own result line. Each step has its own 15-second limit, there is no overall one. The test needs the desktop app; on a phone the dialog says so instead of offering the button.
 
-<img src="https://raw.githubusercontent.com/johannes-kaindl/mailstone/main/docs/images/account.png" width="600" alt="The account dialog: IMAP and SMTP host, port and TLS mode, username and a password linked to Obsidian's secret storage.">
+<img src="https://raw.githubusercontent.com/johannes-kaindl/mailstone/main/docs/images/account.png" width="600" alt="The account dialog: IMAP and SMTP host, port and TLS mode, username and a password stored in Obsidian's secret storage.">
 
 2. **Decide on the server which mail matters.** Move it into your allowlist folder. The next sync — every few minutes, or *Synchronise now* in the sidebar — writes a note under `Mail/<year>/` and the `.eml` under `Mail/<year>/_eml/`. Folders you create below the allowlist folder count too: their mails become notes under `Mail/<folder>/<year>/`, and a mail you move between these folders takes its note along (a note you moved yourself stays where you put it).
 

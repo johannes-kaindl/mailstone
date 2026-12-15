@@ -132,6 +132,8 @@ const NAMEN = {
   V36: "V36 Befehlsvorschau zeigt den Feld-Diff, Abbrechen schreibt nichts, Ausführen setzt das Feld",
   V37: "V37 Ein von zwei Importen genutzter Anhang (Text und Binär) bleibt, solange die zweite Notiz bleibt; ohne sie geht er",
   V38: "V38 Test-Mail mit zwei Konten: die Absenderwahl kommt an (Meldung des Versands statt stillem Abbruch)",
+  V39: "V39 Konten-Dialog: das Passwort steht in einem maskierten Feld mit Zeigen-Knopf",
+  V40: "V40 Update von 0.22.1: ein vorhandenes Konto-Passwort wird nach dem Neustart weiter gelesen, der alte Eintrag bleibt",
 } as const;
 type PunktId = keyof typeof NAMEN;
 const bilanz = createBilanz({ punkte: Object.values(NAMEN) });
@@ -1664,7 +1666,7 @@ async function fakeStarten(skript: string, env: Record<string, string>): Promise
 }
 
 type Zeile = { klassen: string; text: string };
-type Probe = { imap: Zeile; smtp: Zeile; seite: string };
+type Probe = { imap: Zeile; smtp: Zeile; seite: string; maskiert: boolean };
 
 /** Richtet das Testkonto im Speicher ein, oeffnet seinen Dialog ueber die Einstellungen und drueckt „Test connection“. */
 async function verbindungstest(cdp: Cdp, opts: { imapPort: number; smtpPort: number; passwort: string; archiv: string }, bildName?: string): Promise<Probe | null> {
@@ -1708,7 +1710,7 @@ async function verbindungstest(cdp: Cdp, opts: { imapPort: number; smtpPort: num
     if (!getippt) return null;
     const ergebnis = await suche<Probe>(
       `const z = (p) => { const e = document.querySelector(".mailstone-probe-" + p); return e && /is-(ok|error|warning)/.test(e.className) ? { klassen: e.className, text: e.textContent ?? "" } : null; };
-       const imap = z("imap"), smtp = z("smtp"); return imap && smtp ? { imap, smtp, seite: document.body.innerText } : null;`, 25_000);
+       const imap = z("imap"), smtp = z("smtp"); return imap && smtp ? { imap, smtp, seite: document.body.innerText, maskiert: !!document.querySelector('.modal input[type="password"][aria-label="Password"]') } : null;`, 25_000);
     if (ergebnis && bildName) {
       await getippt.wo.evaluate(`document.querySelector(".mailstone-probe").scrollIntoView({ block: "center" })`).catch(() => undefined);
       await warte(300);
@@ -1732,6 +1734,7 @@ async function verbindungstests(cdp: Cdp): Promise<void> {
   try {
     const gut = { imapPort: FAKE_IMAP_PORT, smtpPort: FAKE_SMTP_PORT, passwort: GUTES_PASSWORT, archiv: "Archive" };
     const a = await verbindungstest(cdp, gut, "probe-gut");
+    pruefe("V39", a !== null && a.maskiert, a === null ? "kein Dialog" : a.maskiert ? "maskiertes Passwortfeld im Dialog" : "kein maskiertes Feld „Password“");
     pruefe("V33", a !== null && ist(a.imap, "ok") && ist(a.smtp, "ok") && a.imap.text.includes("INBOX") && !a.seite.includes(GUTES_PASSWORT), zeigt(a));
     const falsch = await verbindungstest(cdp, { ...gut, passwort: FALSCHES_PASSWORT }, "probe-falsches-passwort");
     const fehlt = await verbindungstest(cdp, { ...gut, archiv: "Fehlt" }, "probe-fehlender-ordner");
@@ -1748,7 +1751,7 @@ async function verbindungstests(cdp: Cdp): Promise<void> {
   }
 }
 
-// ── Test-Mail mit zwei Absendern  ─────────────────────────────────────
+// ── Test-Mail mit zwei Absendern und Passwort-Zeile ─────────────────────────────────────
 
 const ABSENDER = [SMOKE_ACCOUNT_ID + "-eins", SMOKE_ACCOUNT_ID + "-zwei"];
 
@@ -1773,6 +1776,35 @@ async function v38_absenderwahl(cdp: Cdp): Promise<void> {
   } finally {
     for (const id of ABSENDER) await evaluieren(cdp, `${SECRET_WEG(JSON.stringify("mailstone-" + id))} return true;`).catch(() => undefined);
     await evaluieren(cdp, `app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}].settings.accounts = []; return true;`).catch(() => undefined);
+  }
+}
+
+/** Ein Konto wie aus 0.22.1 (kein Vault-Salz, Kennung `mailstone-<id>`): nach dem Neustart zeigt es auf den festen Eintrag mit demselben Wert. */
+async function v40_passwortUebernahme(cdp: Cdp): Promise<void> {
+  const id = SMOKE_ACCOUNT_ID + "-alt";
+  const alt = "mailstone-" + id;
+  const wert = "gui-smoke-altes-passwort";
+  const plugin = `app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}]`;
+  await evaluieren(cdp,
+    `const p = ${plugin};
+     p.settings.vaultSalt = "";
+     p.settings.accounts = [{ id: ${JSON.stringify(id)}, label: "Alt", imap: { host: "127.0.0.1", port: ${String(TOTER_PORT)}, tls: "none" },
+       smtp: { host: "127.0.0.1", port: ${String(TOTER_PORT)}, tls: "none" }, username: "smoke@example.invalid", secretId: ${JSON.stringify(alt)},
+       identities: [], defaultIdentityId: "", folders: { inbox: "INBOX", allowlist: "Vault", archive: "Archive", sent: "Sent" }, sync: { enabled: false, intervalMin: 6000, followThreads: false, subfolders: false } }];
+     app.secretStorage.setSecret(${JSON.stringify(alt)}, ${JSON.stringify(wert)});
+     await p.saveSettings();
+     return true;`);
+  let neu = alt;
+  try {
+    await neuLaden(cdp, "v40");
+    const r = await evaluieren<{ kennung: string; gelesen: boolean; altDa: boolean }>(cdp,
+      `const a = ${plugin}.settings.accounts[0]; const s = app.secretStorage;
+       return { kennung: a?.secretId ?? "", gelesen: !!a && s.getSecret(a.secretId) === ${JSON.stringify(wert)}, altDa: s.getSecret(${JSON.stringify(alt)}) === ${JSON.stringify(wert)} };`);
+    neu = r.kennung || alt;
+    pruefe("V40", r.gelesen && r.altDa && r.kennung !== alt, `Kennung ${r.kennung}, Wert ${r.gelesen ? "gelesen" : "NICHT gelesen"}, alter Eintrag ${r.altDa ? "erhalten" : "WEG"}`);
+  } finally {
+    for (const k of new Set([alt, neu])) await evaluieren(cdp, `${SECRET_WEG(JSON.stringify(k))} return true;`).catch(() => undefined);
+    await evaluieren(cdp, `${plugin}.settings.accounts = []; await ${plugin}.saveSettings(); return true;`).catch(() => undefined);
   }
 }
 
@@ -2206,6 +2238,10 @@ async function main(): Promise<void> {
 
     console.log("── Test-Mail: Absenderwahl mit zwei Konten (toter Port, es wird nichts gesendet)");
     await v38_absenderwahl(cdp);
+    console.log("");
+
+    console.log("── Passwort-Übernahme nach dem Update");
+    await v40_passwortUebernahme(cdp);
     console.log("");
 
     console.log("── .eml-Import: Vorschau, Import, Rücknahme");

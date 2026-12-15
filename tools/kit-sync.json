@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.152.0"
+      "ref": "0.155.0"
     },
     "code-kit": {
-      "ref": "0.124.0"
+      "ref": "0.126.0"
     }
   },
   "targets": [
@@ -51,7 +51,10 @@
         "fence-body",
         "imap-mailbox",
         "cooperative-yield",
-        "run-state"
+        "run-state",
+        "list-summary",
+        "regex-ambiguity",
+        "secret-value"
       ]
     },
     {
@@ -86,7 +89,14 @@
         "block-writer",
         "note-edit",
         "link-retarget",
-        "drawpad-provider"
+        "drawpad-provider",
+        "calendar-notes-source",
+        "caller-grants",
+        "output-target",
+        "shared-settings",
+        "socket-transport",
+        "tasknotes-provider",
+        "tool-provider"
       ],
       "rewrite": [
         [
@@ -139,7 +149,17 @@
         "pseudonymizer-batch",
         "run-restore-modal",
         "snapshot-strings",
-        "export-progress"
+        "export-progress",
+        "attachment-targets",
+        "consent-modal",
+        "desktop-require",
+        "node-socket",
+        "plugin-host",
+        "replace-file-safely",
+        "secret-link",
+        "secret-setting",
+        "setting-status",
+        "shared-settings"
       ],
       "rewrite": [
         [

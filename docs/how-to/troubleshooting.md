@@ -19,13 +19,19 @@
 
 **Cause:** The server refused the credentials. Usual suspects: you used your account password although the provider requires an app-specific password (two-factor authentication), a typo in the username, or a password that was saved wrongly.
 
-**Fix:** Create an app-specific password at your provider, then in Settings → Mailstone → *Edit* your account add a **new** entry in the Password field with a **new ID** and select it. Do not reuse the ID of the old entry: Obsidian silently fails to save a secret under an ID that already exists. Then press *Test connection*.
+**Fix:** Create an app-specific password at your provider, then in Settings → Mailstone → *Edit* your account type the new password into the Password field and leave the field. It is stored in Obsidian's secret storage right away, also if you then cancel the dialog. Then press *Test connection*.
 
-### "No password stored for this account. Open the settings and select one."
+### "No password stored for this account. Open the settings and enter it."
 
-**Cause:** The account has no password entry linked — it was never chosen, or you removed the link with the ✕ in the Password field.
+**Cause:** The account has no stored password — it was never entered, or this vault is new on the device.
 
-**Fix:** Settings → Mailstone → *Edit* → Password: select or create an entry.
+**Fix:** Settings → Mailstone → *Edit* your account → type the password into the Password field and leave the field.
+
+### "Account …: two different passwords are stored for it."
+
+**Cause:** After an update, Mailstone found a different password under the account's own entry in Obsidian's secret storage than under the entry the account was linked to. Nothing is overwritten.
+
+**Fix:** Settings → Mailstone → *Edit* your account → enter the password again.
 
 ### "Could not reach the server." / "The server did not answer in time."
 

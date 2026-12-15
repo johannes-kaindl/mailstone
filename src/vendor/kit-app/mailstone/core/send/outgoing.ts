@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.152.0, src/apps/mailstone/core/send/outgoing.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.155.0, src/apps/mailstone/core/send/outgoing.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 export interface OutgoingMessage {
   from: string;
   to: string[];
@@ -20,7 +20,8 @@ export interface Sender {
 
 export type OutgoingValidation = { ok: true } | { ok: false; code: "no-recipients" | "invalid-address" };
 
-const ADDR = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
+/** Ohne Format- und unsichtbare Zeichen (Bidi, U+2800, U+3164, U+115F, U+FFA0): sie ließen eine Adresse anders aussehen, als sie ist. */
+const ADDR = /^[^\s@<>\p{Cf}\u115F\u1160\u2800\u3164\uFFA0]+@[^\s@<>\p{Cf}\u115F\u1160\u2800\u3164\uFFA0]+\.[^\s@<>\p{Cf}\u115F\u1160\u2800\u3164\uFFA0]+$/u;
 
 /** Grobe, aber strenge Adressgrammatik — dieselbe Regel, die validateOutgoing auf
  *  Empfaenger anwendet. Wird auch von build.ts genutzt, um die Absenderadresse vor dem

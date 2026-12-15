@@ -1,4 +1,4 @@
-// vendored from code-kit@0.124.0, src/ts/pure/placeholder.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.126.0, src/ts/pure/placeholder.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Origin: new in code-kit (Welle 36, kp2, order 2 of the pseudonymizer design, spec section 8.1, released by Johannes 2026-11-18 22:44). Sibling of
 // `createRedactionSession` in `redact.ts`, not part of it: that session numbers placeholders per session and cannot be serialized; these placeholders
 // carry a random ID that outlives the session and stands in the notes.
@@ -9,8 +9,8 @@
 //               | field   "_" id [ "_" n ]                    for a value that belongs to nobody
 //   carrier     = "Person" / "Organisation"
 //   id          = 10 characters of 0-9 and a-z without i, l, o, u   (Crockford base32, 50 bit)
-//   field       = "Mail" / "Telefon" / "Adresse" / "IBAN"            (German)
-//               / "Mail" / "Phone" / "Address" / "IBAN"              (English)
+//   field       = "Mail" / "Telefon" / "Adresse" / "IBAN" / "Nummer"  (German)
+//               / "Mail" / "Phone" / "Address" / "IBAN" / "Number"    (English)
 //   n           = "2" .. "99"                                         (a further spelling or value of the same field; the first has none)
 //
 // Read without regard to case (`person_K3X9M2AB7Q_phone_2` is a placeholder) and in both languages. A placeholder begins after, and ends before, a
@@ -32,8 +32,9 @@ export const PLACEHOLDER_ID_ALPHABET = "0123456789abcdefghjkmnpqrstvwxyz";
 export const PLACEHOLDER_ID_BYTES = 7;
 
 export type PlaceholderCarrier = "person" | "organisation";
-/** The field word, language-free: `Telefon` and `Phone` are both `phone`, `Adresse` and `Address` both `address`. */
-export type PlaceholderField = "mail" | "phone" | "address" | "iban";
+/** The field word, language-free: `Telefon` and `Phone` are both `phone`, `Adresse` and `Address` both `address`. `number` (`Nummer`/`Number`) is the
+ *  neutral field for a customer, file or contract number, which otherwise had to pass for a phone number. */
+export type PlaceholderField = "mail" | "phone" | "address" | "iban" | "number";
 
 /** What a placeholder says. `carrier` is `null` for a value that belongs to nobody (then `field` is set). `field` is `null` for the name of a
  *  carrier. `n` is the spelling or value number: `1` for the first (written without a number), `2`..`99` for the later ones. `id` is lower case. */
@@ -52,7 +53,7 @@ export interface Placeholder extends PlaceholderParts {
 }
 
 const ID = "[0-9a-hjkmnp-tv-z]{10}";
-const FIELD = "mail|telefon|adresse|phone|address|iban";
+const FIELD = "mail|telefon|adresse|nummer|phone|address|iban|number";
 const N = "(?:[1-9][0-9]|[2-9])";
 // Group 1: carrier (or absent), 2: id, 3: field (carrier form), 4: n (carrier form); 5: field (no carrier), 6: id, 7: n.
 // The trailing lookahead (ASCII only) lets the expression back off to another reading when the first one is followed by a word character: `_20` is
@@ -62,7 +63,7 @@ const CORE =
   `(?:(person|organisation)_(${ID})(?:_(${FIELD}))?(?:_(${N}))?|(${FIELD})_(${ID})(?:_(${N}))?)(?![A-Za-z0-9_])`;
 
 const FIELD_OF: ReadonlyMap<string, PlaceholderField> = new Map<string, PlaceholderField>([
-  ["mail", "mail"], ["telefon", "phone"], ["phone", "phone"], ["adresse", "address"], ["address", "address"], ["iban", "iban"],
+  ["mail", "mail"], ["telefon", "phone"], ["phone", "phone"], ["adresse", "address"], ["address", "address"], ["iban", "iban"], ["nummer", "number"], ["number", "number"],
 ]);
 
 function fieldOf(word: string): PlaceholderField {
@@ -131,8 +132,8 @@ export function parsePlaceholder(text: string): PlaceholderParts | null {
 
 const CARRIER_WORD: Readonly<Record<PlaceholderCarrier, string>> = { person: "Person", organisation: "Organisation" };
 const FIELD_WORD: Readonly<Record<"de" | "en", Readonly<Record<PlaceholderField, string>>>> = {
-  de: { mail: "Mail", phone: "Telefon", address: "Adresse", iban: "IBAN" },
-  en: { mail: "Mail", phone: "Phone", address: "Address", iban: "IBAN" },
+  de: { mail: "Mail", phone: "Telefon", address: "Adresse", iban: "IBAN", number: "Nummer" },
+  en: { mail: "Mail", phone: "Phone", address: "Address", iban: "IBAN", number: "Number" },
 };
 
 /** The canonical spelling of `parts` (`Person_k3x9m2ab7q_Telefon_2`), words in `lang` (default German), or `null` when the parts are no placeholder:

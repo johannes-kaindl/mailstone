@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.152.0, src/apps/mailstone/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.155.0, src/apps/mailstone/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import {
   Notice,
   Platform,
@@ -21,6 +21,7 @@ import { tokenPatternProblem } from "../core/thread/token";
 import { transportAccounts } from "../core/send/imip";
 import type { TrustedSender } from "../core/api/types";
 import { latestSuccessfulSyncAt, type RunState } from "../core/sync/run-state";
+import { accountSecretId } from "./account-secrets";
 import { AccountModal } from "./modals/account-modal";
 import { pluginName } from "./plugin-api";
 import { githubHelpUrls } from "../../../kit-obsidian/help-setting";
@@ -33,7 +34,7 @@ import { RECOMPUTE_THREADS_COMMAND } from "../core/commands/recompute-threads";
 import { REMOVE_EML_COMMAND } from "../core/commands/remove-eml";
 import { trDescription, trTitle } from "./command-i18n";
 import { statusBarEnabled, statusBarSettingDefinition } from "../../../kit-obsidian/status-bar-item";
-import { forgetSender } from "../core/api/trust";
+import { forgetGrant } from "../../../kit/caller-grants";
 
 /** Was der Tab vom Plugin braucht — als Interface, damit Tests eine Attrappe geben können
  *  (Muster aus calendar-notes/src/obsidian/settings-tab.ts, dortiges `SettingsHost`). */
@@ -285,7 +286,15 @@ export class MailstoneSettingTab extends PluginSettingTab {
   }
 
   private openEditModal(account: Account): void {
-    new AccountModal(this.app, account, { secrets: this.host.secrets, transport: () => this.host.transport(), followFieldWorks: () => effectiveFollowField(this.host.settings.profile) !== "" }, (updated) => {
+    const onSecretId = (secretId: string): void => {
+      this.host.settings.accounts = this.host.settings.accounts.map((a) => {
+        if (a.id !== account.id) return a;
+        const { previousSecretId: _dropped, ...rest } = a;
+        return { ...rest, secretId };
+      });
+      void this.host.saveSettings();
+    };
+    new AccountModal(this.app, account, { secrets: this.host.secrets, secretId: accountSecretId(this.host.settings, account.id), transport: () => this.host.transport(), followFieldWorks: () => effectiveFollowField(this.host.settings.profile) !== "", onSecretId }, (updated) => {
       this.host.settings.accounts = this.host.settings.accounts.map((a) => (a.id === updated.id ? updated : a));
       void this.host.saveSettings();
       this.update();
@@ -295,7 +304,7 @@ export class MailstoneSettingTab extends PluginSettingTab {
   // Der Entwurf steckt bewusst noch NICHT in this.host.settings.accounts — ein abgebrochenes
   // Modal (Cancel/Escape) darf keine leere Konto-Zeile hinterlassen (Review-Fund). Die id
   // (kollisionssicher, "-2" bei Kollision) wird schon hier vergeben, DAMIT das im Modal via
-  // SecretComponent gesetzte Passwort (secretId = secretIdFor(id)) beim Save nicht verwaist —
+  // die Geheimnis-Zeile gesetzte Passwort (secretId = secretIdFor(id)) beim Save nicht verwaist —
   // erst der Array-Push selbst (und damit das Sichtbarwerden des Kontos) wartet auf Save.
   //
   // Die id wird bewusst NICHT aus dem lokalisierten Button-Text ("Add account"/"Konto
@@ -308,11 +317,24 @@ export class MailstoneSettingTab extends PluginSettingTab {
     const id = uniqueAccountId("", this.host.settings.accounts.map((a) => a.id));
     const draft = newAccount(id);
     draft.label = "";
-    new AccountModal(this.app, draft, { secrets: this.host.secrets, transport: () => this.host.transport(), followFieldWorks: () => effectiveFollowField(this.host.settings.profile) !== "" }, (saved) => {
+    const secretId = accountSecretId(this.host.settings, id);
+    draft.secretId = secretId;
+    // Ein abgebrochenes neues Konto hinterlaesst keinen Schluesselbund-Eintrag.
+    const onDiscard = (): void => { this.dropSecret(secretId); };
+    new AccountModal(this.app, draft, { secrets: this.host.secrets, secretId, onDiscard, transport: () => this.host.transport(), followFieldWorks: () => effectiveFollowField(this.host.settings.profile) !== "" }, (saved) => {
       this.host.settings.accounts = [...this.host.settings.accounts, saved];
       void this.host.saveSettings();
       this.update();
     }).open();
+  }
+
+  /** Best effort: ein Fehlschlag beim Aufraeumen verhindert weder das Entfernen noch das Schliessen. */
+  private dropSecret(id: string): void {
+    try {
+      this.host.secrets.delete(id);
+    } catch {
+      /* best effort */
+    }
   }
 
   private confirmRemoveAccount(account: Account): void {
@@ -329,13 +351,8 @@ export class MailstoneSettingTab extends PluginSettingTab {
         return;
       }
       this.host.settings.accounts = this.host.settings.accounts.filter((a) => a.id !== account.id);
-      // best-effort: der Schluesselbund-Eintrag darf ein entferntes Konto nicht ueberdauern,
-      // ein Fehlschlag beim Aufraeumen darf das Entfernen selbst aber nicht verhindern.
-      try {
-        this.host.secrets.delete(account.secretId);
-      } catch {
-        /* best effort */
-      }
+      // Geloescht wird nur der eigene Eintrag; ein frueher verknuepfter fremder gehoert dem Nutzer und bleibt.
+      this.dropSecret(accountSecretId(this.host.settings, account.id));
       await this.host.saveSettings();
       this.update();
     })();
@@ -369,7 +386,7 @@ export class MailstoneSettingTab extends PluginSettingTab {
     setting.addButton((b) =>
       applyDestructive(
         b.setButtonText(t("settings.trusted.revoke")).onClick(async () => {
-          this.host.settings.trustedSenders = forgetSender(this.host.settings.trustedSenders, eintrag.pluginId);
+          this.host.settings.trustedSenders = forgetGrant(this.host.settings.trustedSenders, eintrag.pluginId);
           await this.host.saveSettings();
           this.update();
         }),

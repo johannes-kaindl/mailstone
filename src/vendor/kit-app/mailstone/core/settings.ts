@@ -1,10 +1,11 @@
-// vendored from obsidian-kit@0.152.0, src/apps/mailstone/core/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.155.0, src/apps/mailstone/core/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { slugify } from "../../../code-kit/slug";
 import { adoptRenamedKey, mergeSettings } from "../../../code-kit/settings";
 import { secretIdFor as kitSecretIdFor } from "../../../code-kit/secrets";
 import { defaultMailProfile, isPseudonymizeMode, type FmVal, type MailProfile } from "./mirror/profile";
 import type { TlsMode } from "./net/types";
 import type { TrustedSender } from "./api/types";
+import { repairGrants } from "../../../kit/caller-grants";
 import { isAddress } from "./send/outgoing";
 import { isPlainObject } from "../../../code-kit/settings_schema";
 
@@ -14,7 +15,10 @@ export interface Account {
   // smtp.tls erlaubt zusaetzlich "none": die Settings-UI bietet es nie an, aber data.json kann es
   // fuer einen lokalen Fake-SMTP-Server (127.0.0.1) tragen — siehe core/send/service.ts isLoopback.
   imap: { host: string; port: number; tls: "implicit" | "starttls" }; smtp: { host: string; port: number; tls: TlsMode };
-  username: string; secretId: string; identities: Identity[]; defaultIdentityId: string;
+  username: string; secretId: string;
+  /** Die frueher verknuepfte Kennung, aus der der Eintrag uebernommen wurde (`adoptLinkedSecret`); gilt fuer weitere Geraete. */
+  previousSecretId?: string;
+  identities: Identity[]; defaultIdentityId: string;
   // sent traegt den Default "Sent": eine gesendete Mail, die im Webmail nirgends auftaucht,
   // ist ein Verlust, den man erst bemerkt, wenn man sie sucht. Ein leerer Wert schaltet die
   // Kopie ab — das ist die Opt-out-Form, absichtlich statt Opt-in (Spec § 3.3, praezisiert 2026-08-30).
@@ -32,7 +36,9 @@ export interface Account {
 // Die Zusatzfelder fuer neue Mail-Notizen stehen seit 0.16 in `profile.onCreate` (eine Liste fuer ein Ding, Entscheidung 2026-11-25,
 // Teil 2 in Welle 39). Das fruehere `taskPreset` gibt es nur noch als Altwert in einer data.json: `loadSettings` mischt es in onCreate
 // und laesst den Schluessel fallen (`migrateTaskPreset`).
-export interface MailstoneSettings { schemaVersion: 1; accounts: Account[]; profile: MailProfile; onCreateAllowedValues: string[]; debugLog: boolean; openSidebarOnStartup: boolean; trustedSenders: TrustedSender[];
+export interface MailstoneSettings {
+  /** Salz der Schluesselbund-Kennungen (`ensureVaultSalt`, beim Laden gefuellt); kein Geheimnis, wandert mit dem Vault. */
+  vaultSalt: string; schemaVersion: 1; accounts: Account[]; profile: MailProfile; onCreateAllowedValues: string[]; debugLog: boolean; openSidebarOnStartup: boolean; trustedSenders: TrustedSender[];
   /** Eintrag in der Statusleiste (Standard an; UI-STANDARD § 8). */
   showStatusBar: boolean }
 
@@ -123,6 +129,7 @@ function repairAccount(raw: unknown): Account {
     smtp: repairHostPortTls(base.smtp, isPlainObject(r.smtp) ? r.smtp : {}, SMTP_TLS_VALUES),
     username: typeof r.username === "string" ? r.username : base.username,
     secretId: typeof r.secretId === "string" ? r.secretId : base.secretId,
+    ...(typeof r.previousSecretId === "string" && r.previousSecretId !== "" ? { previousSecretId: r.previousSecretId } : {}),
     identities: Array.isArray(r.identities) ? r.identities.filter((i): i is Identity => isPlainObject(i) && typeof i.id === "string" && typeof i.address === "string" && typeof i.name === "string") : base.identities,
     defaultIdentityId: typeof r.defaultIdentityId === "string" ? r.defaultIdentityId : base.defaultIdentityId,
     folders: { ...base.folders, ...(isPlainObject(r.folders) ? r.folders : {}) },
@@ -138,7 +145,8 @@ function repairAccount(raw: unknown): Account {
 // openSidebarOnStartup (bis 0.x `openViewOnStartup`, `loadSettings` übernimmt den alten Wert): Default AUS — ein Plugin, das sich beim Start ungefragt in die
 // Seitenleiste draengt, ist ein Aergernis (REGISTRY: Opt-in-Gate fuer Startup-Seiteneffekt,
 // n=2 in vim-dojo und kuro-gamification).
-export const DEFAULT_SETTINGS: MailstoneSettings = { schemaVersion: 1, accounts: [], profile: defaultMailProfile(), onCreateAllowedValues: ["mail"], debugLog: false, openSidebarOnStartup: false, trustedSenders: [], showStatusBar: true };
+export const DEFAULT_SETTINGS: MailstoneSettings = {
+  vaultSalt: "", schemaVersion: 1, accounts: [], profile: defaultMailProfile(), onCreateAllowedValues: ["mail"], debugLog: false, openSidebarOnStartup: false, trustedSenders: [], showStatusBar: true };
 
 /** Das Feld in `profile.onCreate`, das `onCreateAllowedValues` bewacht: die Kategorie der Notiz (`mail`, `task` …). Alle anderen
  *  Felder in onCreate sind Freitext des Nutzers (die Zusatzfelder aus dem Einstellungs-Tab) und werden nicht gegen die Liste geprueft;
@@ -202,24 +210,10 @@ function migrateTaskPreset(onCreate: Record<string, FmVal>, rawTaskPreset: unkno
   return Object.keys(preset).length === 0 ? onCreate : { ...preset, ...onCreate };
 }
 
-/** Wirft nie: ein Hand-Edit an `data.json` darf den
- *  Ladevorgang nicht brechen. Unbrauchbare Eintraege fallen still weg — sie waren nie funktional.
- *  Doppelte `pluginId` werden auf den ersten Eintrag reduziert, damit ein Widerruf in der UI
- *  wirklich alles entfernt und nicht einen zweiten Eintrag stehen laesst. */
+/** Wirft nie: unbrauchbare Eintraege fallen still weg, je Plugin zaehlt der erste (Kit `repairGrants`). */
 function repairTrustedSenders(raw: unknown): TrustedSender[] {
-  if (!Array.isArray(raw)) return [];
-  const out: TrustedSender[] = [];
-  const gesehen = new Set<string>();
-  for (const e of raw) {
-    if (!isPlainObject(e)) continue;
-    const { pluginId, transportId } = e;
-    if (typeof pluginId !== "string" || !pluginId) continue;
-    if (typeof transportId !== "string" || !transportId) continue;
-    if (gesehen.has(pluginId)) continue;
-    gesehen.add(pluginId);
-    out.push({ pluginId, transportId });
-  }
-  return out;
+  return repairGrants<TrustedSender>(raw, ({ pluginId, transportId }) =>
+    typeof pluginId === "string" && typeof transportId === "string" && transportId ? { pluginId, transportId } : null);
 }
 
 /** onCreate aus den Rohdaten: ohne Objekt die Vorgabe `{ type: "mail" }`; mit fremder Kategorie (`categoryInvalid`) nur `type` auf die
@@ -249,6 +243,7 @@ export function loadSettings(rawStored: unknown): MailstoneSettings {
   // D1: die gespeicherte Sprache fällt weg (mergeSettings übernähme jeden Rohschlüssel).
   Reflect.deleteProperty(s, "language");
   s.accounts = (Array.isArray(s.accounts) ? s.accounts : []).map((a) => repairAccount(a));
+  s.vaultSalt = typeof s.vaultSalt === "string" ? s.vaultSalt : "";
   s.onCreateAllowedValues = repairOnCreateAllowedValues(isPlainObject(raw) ? raw.onCreateAllowedValues : undefined);
   s.trustedSenders = repairTrustedSenders(isPlainObject(raw) ? raw.trustedSenders : undefined);
   // Nur ein Boolean gilt; fehlt der Schluessel (alte data.json), startet das Plugin mit an — ein gespeichertes `false` bleibt aus.
