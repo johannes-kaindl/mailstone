@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.23.0] — 2026-12-15
+
 ### Security
 
 - The dialog that asks whether another plugin may send a mail now shows invisible and text-direction characters as `⟨U+…⟩`, keeps each value from that plugin separate from the dialog's own text, wraps long lines and lists Cc recipients; addresses containing such characters are rejected.
