@@ -97,6 +97,11 @@ async function zustandHerstellen(cdp: Cdp): Promise<void> {
       eintrag?.click();
       return Boolean(eintrag);`);
     if (!gewaehlt) throw new Error("Ordner „Import“ steht nicht im Suchdialog");
+    // Der Import zeigt zuerst eine Vorschau; geschrieben wird erst nach „Import“.
+    const vorschauDa = await pollUntil(cdp, `return activeDocument.querySelector(".mailstone-import-preview") ? true : null;`, 8000, 200);
+    if (!vorschauDa) throw new Error("Import-Vorschau erschien nicht");
+    await pause(400);
+    await cdp.evaluate(`[...activeDocument.querySelectorAll(".modal button")].find((b) => b.textContent.trim() === "Import")?.click(); return true;`);
     const fertig = await pollUntil(cdp, `return app.vault.getMarkdownFiles().filter(f => f.path.startsWith("Mail/")).length >= 3 ? true : null;`, 15000, 300);
     if (!fertig) throw new Error("Import lieferte keine drei Notizen");
     await pause(800);
@@ -301,12 +306,36 @@ async function dialogSchliessen(fenster: Cdp): Promise<void> {
 }
 
 async function konto(cdp: Cdp, port: number): Promise<void> {
+  // Der Dialog liest den festen Eintrag des Kontos (Kennung mit Vault-Salz), nicht den gesetzten Platzhalter.
+  const fest = await cdp.evaluate<string>(`
+    const p = app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}];
+    const id = "mailstone-" + ${JSON.stringify(ACCOUNT_ID)} + "-" + p.settings.vaultSalt;
+    app.secretStorage.setSecret(id, "demo-not-a-real-password");
+    p.settings.accounts = p.settings.accounts.map((a) => (a.id === ${JSON.stringify(ACCOUNT_ID)} ? { ...a, secretId: id } : a));
+    return id;`);
+  try {
+    await kontoBild(cdp, port);
+  } finally {
+    await cdp.evaluate(`const s = app.secretStorage; if (typeof s.deleteSecret === "function") await s.deleteSecret(${JSON.stringify(fest)}); else await s.setSecret(${JSON.stringify(fest)}, ""); return true;`);
+  }
+}
+
+async function kontoBild(cdp: Cdp, port: number): Promise<void> {
   const fenster = await einstellungen(cdp, port);
+  // Die Kontenliste liegt auf der Unterseite „Connection“.
   await fenster.evaluate(`
-    const knopf = [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "Edit");
-    knopf?.click(); return Boolean(knopf);`);
+    const seite = [...document.querySelectorAll(".setting-item.mod-navigable")].find((e) => e.querySelector(".setting-item-name")?.textContent === "Connection");
+    seite?.click(); return Boolean(seite);`);
+  const bearbeiten = await pollUntil(fenster, `
+    const zeile = [...document.querySelectorAll(".setting-item")].find((e) => e.querySelector(".setting-item-name")?.textContent === "Work mail");
+    const knopf = zeile && [...zeile.querySelectorAll("button")].find((b) => b.textContent.trim() === "Edit");
+    if (!knopf) return null; knopf.click(); return true;`, 8000, 200);
+  if (!bearbeiten) throw new Error("Konto-Zeile „Work mail“ mit „Edit“ erschien nicht");
   const ok = await pollUntil(fenster, `return document.querySelector(".modal:not(.mod-settings) input") ? true : null;`, 8000, 200);
   if (!ok) throw new Error("Konto-Dialog erschien nicht");
+  // Breiter und höher als üblich: sonst bricht die Beschreibung des Passwortfelds schmal um und das Bild endet mitten im Satz.
+  await fenster.evaluate(`const m = document.querySelector(".modal:not(.mod-settings)"); m.style.width = "720px"; m.style.maxHeight = "98vh"; return true;`);
+  await fenster.evaluate(`document.activeElement?.blur(); return true;`);
   await pause(600);
   // Der Dialog ist hoeher als das Fenster (er scrollt innen): auf den sichtbaren Teil begrenzen,
   // sonst haengt ein schwarzer Streifen unter dem Bild.
