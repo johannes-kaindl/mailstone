@@ -12,6 +12,8 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Changed
 
 - The account password is a plain password field (instead of choosing a secret entry): type it and it is stored in Obsidian's secret storage when you leave the field. Each account has its own entry per vault. Existing passwords are taken over when the plugin loads; the old entry is neither deleted nor overwritten.
+- Removing an account deletes only the account's own new secret entry; the old entry it was taken over from (or one you chose yourself) now stays in Obsidian's secret storage, password included.
+- If several devices share `data.json`, update all of them first. A device still on 0.22.1 does not find the password under the new entry and you have to enter it there again (its old entry stays).
 - Kit pins move to obsidian-kit 0.155.0 and code-kit 0.126.0.
 
 ## [0.22.1] — 2026-12-13
