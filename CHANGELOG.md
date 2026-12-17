@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.23.1] — 2026-12-17
+
 ### Security
 
 - Text from incoming mails no longer writes unsafe link targets, remote images, encoded markup or processor code blocks (dataviewjs) into the note.
