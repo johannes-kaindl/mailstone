@@ -1,5 +1,5 @@
-// vendored from obsidian-kit@0.155.0, src/apps/mailstone/core/commands/eml.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-import type { ParsedMail } from "../mime/types";
+// vendored from obsidian-kit@0.159.2, src/apps/mailstone/core/commands/eml.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+import type { ParsedMail } from "../../../../code-kit/eml-parse";
 import type { MailProfile } from "../mirror/profile";
 import type { CommandErrorCode } from "./types";
 import { vaultDirname } from "../../../../kit/vault-path";

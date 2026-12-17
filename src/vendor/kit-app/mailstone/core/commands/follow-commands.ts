@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.155.0, src/apps/mailstone/core/commands/follow-commands.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.159.2, src/apps/mailstone/core/commands/follow-commands.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // „Diesem Vorgang nicht mehr folgen“ / „wieder folgen“ (A1, Welle 36). Die Markierung steht an der Wurzel-Notiz des
 // Vorgangs (`followField: false`), gilt aber, sobald irgendein Mitglied sie traegt (W37); „wieder folgen“ raeumt sie an allen Mitgliedern ab; sie wirkt auf „Folge-Mails anzeigen“ (der Vorgang wird ausgeblendet) und auf
 // „Vorgängen folgen“ (Kontoeinstellung: der Sync kopiert für ihn keine Folge-Mails mehr in den Allowlist-Ordner).
@@ -10,7 +10,7 @@ import type { NotePlan } from "../mirror/plan";
 import { effectiveFollowField, followStopped, stoppedRoots } from "../thread/field";
 import { groupThreads } from "../thread/group";
 import { tokenRegexOf } from "../thread/token";
-import { show } from "./diff";
+import { fieldText } from "../../../../code-kit/field-diff";
 import { validateInput } from "./schema";
 import { threadEntryOf } from "./thread-entry";
 import { keepZoneHash } from "./zone";
@@ -47,7 +47,7 @@ function planToggle(kind: "stop" | "resume", input: Record<string, unknown>, ctx
   if (notes.length === 0) return { ok: false, code: "nothing-to-do" };
 
   const rootPath = root.path.replace(/\.md$/, "");
-  const beforeOf = (r: (typeof refs)[number]): string | undefined => (r.frontmatter[field] === undefined ? undefined : show(r.frontmatter[field]));
+  const beforeOf = (r: (typeof refs)[number]): string | undefined => (r.frontmatter[field] === undefined ? undefined : fieldText(r.frontmatter[field]));
   const before = beforeOf(targets[0]!);
   return {
     ok: true,

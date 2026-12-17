@@ -1,13 +1,13 @@
-// vendored from obsidian-kit@0.155.0, src/apps/mailstone/core/imap/probe.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.159.2, src/apps/mailstone/core/imap/probe.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Verbindungstest fuer den IMAP-Teil des Konto-Dialogs: anmelden, die eingestellten Ordner nur lesend oeffnen (EXAMINE), die Mails im
 // Posteingang zaehlen, abmelden. Ueber `imapConnect`: die Sitzung kann gar nicht schreiben. Kein `log`, damit kein Zugangsdatum und kein
 // Servertext (manche Server zitieren Anmeldedaten) irgendwo landet; zurueck kommen Codes und Ordnernamen, nie die Meldung des Servers.
 import { isLoopbackHost } from "../../../../code-kit/loopback";
-import type { SocketTransport } from "../net/types";
-import { NetError } from "../net/types";
+import type { SocketTransport } from "../../../../code-kit/socket-transport";
+import { NetError } from "../../../../code-kit/socket-transport";
 import type { Account } from "../settings";
-import { imapConnect, type ImapConnectOptions, type ImapReadSession } from "./client";
-import type { ImapErrorCode } from "./types";
+import { imapConnect, type ImapConnectOptions, type ImapReadSession } from "../../../../code-kit/imap-client";
+import type { ImapErrorCode } from "../../../../code-kit/imap-client";
 
 /** Frist je Schritt (Verbindung, Anmeldung, jeder Ordner). Kuerzer als beim Sync (30 s): hier wartet ein Mensch vor dem Dialog. */
 export const IMAP_PROBE_TIMEOUT_MS = 15000;

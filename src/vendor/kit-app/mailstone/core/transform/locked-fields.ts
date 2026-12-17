@@ -1,9 +1,9 @@
-// vendored from obsidian-kit@0.155.0, src/apps/mailstone/core/transform/locked-fields.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.159.2, src/apps/mailstone/core/transform/locked-fields.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die Sperrliste eines Transformers (A5, Schritt 1, E18): Felder der Mail, an denen ein Transformer nichts aendern darf,
 // weil mailstone sie als Identitaet oder Schluessel nutzt (UID-Cache, Index, Verweise, Anhang-Extrakt).
 //
 // Vorstufe fuer A5 (Anonymizer), verdrahtet mit dem Pseudonymizer-Aufruf.
-import type { ParsedMail } from "../mime/types";
+import type { ParsedMail } from "../../../../code-kit/eml-parse";
 
 /** Der Teil einer Mail, den die Sperrliste ansieht; eine volle `ParsedMail` passt strukturell. */
 export interface LockedFieldsView extends Pick<ParsedMail, "id" | "messageIdRaw" | "inReplyTo" | "references"> {

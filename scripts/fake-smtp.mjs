@@ -9,7 +9,7 @@
 // im GUI-Smoke oder Integrationstest). Jede empfangene Nachricht landet als `.fake-smtp/<n>.eml` im CWD und
 // wird mit einer Protokollzeile auf stdout quittiert.
 import net from "node:net";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync, appendFileSync } from "node:fs";
 import { join } from "node:path";
 
 const PORT = Number(process.env.PORT ?? 2525);
@@ -57,6 +57,7 @@ function handleConnection(socket) {
     }
 
     if (/^EHLO/i.test(line)) {
+      appendFileSync(join(OUT_DIR, "ehlo.log"), line + "\n");
       send("250-fake");
       send("250 AUTH PLAIN");
     } else if (/^AUTH PLAIN/i.test(line)) {

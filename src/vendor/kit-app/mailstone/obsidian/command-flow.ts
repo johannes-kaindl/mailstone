@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.155.0, src/apps/mailstone/obsidian/command-flow.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.159.2, src/apps/mailstone/obsidian/command-flow.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { TFile, normalizePath, type App } from "obsidian";
 import { parseEml } from "../core/mime/parse";
 import { emlPathFor, verifyEml } from "../core/commands/eml";
@@ -10,7 +10,7 @@ import type { MailProfile } from "../core/mirror/profile";
 import { transformMail, type TransformPort } from "../core/transform/transform-mail";
 import type { OriginalFacts } from "../core/transform/original-facts";
 import type { RestorePort } from "../core/transform/restore";
-import type { ParsedMail } from "../core/mime/types";
+import type { ParsedMail } from "../../../code-kit/eml-parse";
 import { noMailText } from "./transform-text";
 import { SchemaFormModal } from "./modals/schema-form-modal";
 import { previewMailPlan } from "./modals/plan-preview-modal";

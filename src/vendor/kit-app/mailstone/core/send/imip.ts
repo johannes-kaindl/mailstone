@@ -1,11 +1,11 @@
-// vendored from obsidian-kit@0.155.0, src/apps/mailstone/core/send/imip.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.159.2, src/apps/mailstone/core/send/imip.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Bildet die iMIP-Schnittstelle (calendar-notes: ImipMessage) auf SendService/OutgoingMessage ab.
 // "Transport-ID" ist die Adressierung, die calendar-notes fuer ImipMessage.from nutzt:
 // `${account.id}/${identity.id}` — ein Konto kann mehrere Identitaeten (Absenderadressen) haben,
 // calendar-notes braucht eine flache Liste einzeln waehlbarer Absender.
 import type { Account } from "../settings";
 import type { ImipMessage } from "../../../../kit/calendar-notes-source";
-import type { OutgoingMessage } from "./outgoing";
+import type { OutgoingMessage } from "../../../../code-kit/mime-build";
 
 export function transportAccounts(accounts: Account[]): { id: string; address: string; label: string }[] {
   const out: { id: string; address: string; label: string }[] = [];

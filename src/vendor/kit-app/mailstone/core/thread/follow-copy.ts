@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.155.0, src/apps/mailstone/core/thread/follow-copy.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.159.2, src/apps/mailstone/core/thread/follow-copy.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Folge-Mails in den Allowlist-Ordner kopieren (A1, Welle 36, Uebernahme; Entscheidung Johannes 2026-11-18).
 // Ein Schritt VOR dem normalen Allowlist-Lauf eines Kontos, nur bei eingeschalteter Einstellung `sync.followThreads`:
 // die Mails aktiver Vorgaenge aus Posteingang und Gesendet kommen per `UID COPY` in den Allowlist-Ordner, der Sync-Lauf
@@ -8,9 +8,9 @@
 // `.claude/rules/imap-vertrag.md`: Gefunden und abgeglichen wird lesend (`imapConnect`, EXAMINE, BODY.PEEK); die
 // schreibende Verbindung (`imapConnectWritable`) entsteht erst, wenn etwas zu kopieren ist, und kennt nur `examine`
 // (kein SELECT: COPY wirkt nach EXAMINE) und `uidCopy`. Der Lese-Sync selbst bekommt sie nie.
-import { imapConnect, imapConnectWritable, type ImapConnectOptions, type ImapConnectResult, type ImapConnectWritableResult, type ImapReadSession } from "../imap/client";
-import { isSearchableValue } from "../imap/commands";
-import { NetError, type SocketTransport } from "../net/types";
+import { imapConnect, imapConnectWritable, type ImapConnectOptions, type ImapConnectResult, type ImapConnectWritableResult, type ImapReadSession } from "../../../../code-kit/imap-client";
+import { isSearchableValue } from "../../../../code-kit/imap-wire";
+import { NetError, type SocketTransport } from "../../../../code-kit/socket-transport";
 import { findFollowUps, type FollowUp } from "./follow";
 import type { FollowContext } from "./follow-run";
 import { mirrorTree } from "../sync/mirror-folders";

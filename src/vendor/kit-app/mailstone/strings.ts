@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.155.0, src/apps/mailstone/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.159.2, src/apps/mailstone/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { defineStrings, pickLang, setLang } from "../../code-kit/i18n";
 
 export const en = {
@@ -9,6 +9,7 @@ export const en = {
   "sendTest.pick.placeholder": "Pick a sender…",
   "error.send.no-accounts": "No account with a sending identity is set up yet.",
   "import.done": "Imported {0} mails ({1} updated, {2} skipped, {3} errors)",
+  "import.done.one": "Imported 1 mail ({1} updated, {2} skipped, {3} errors)",
   "import.errors": "{0} mails could not be written",
   "import.prompt.folder": "Vault folder containing .eml files",
   "import.held": "{0} mails were not imported and left untouched: {1}",
@@ -485,6 +486,7 @@ export const de: typeof en = {
   "sendTest.pick.placeholder": "Absender wählen …",
   "error.send.no-accounts": "Es ist noch kein Konto mit einer Absender-Identität eingerichtet.",
   "import.done": "{0} Mails importiert ({1} aktualisiert, {2} übersprungen, {3} Fehler)",
+  "import.done.one": "1 Mail importiert ({1} aktualisiert, {2} übersprungen, {3} Fehler)",
   "import.errors": "{0} Mails konnten nicht geschrieben werden",
   "import.prompt.folder": "Vault-Ordner mit .eml-Dateien",
   "import.held": "{0} Mails wurden nicht importiert und blieben unberührt: {1}",

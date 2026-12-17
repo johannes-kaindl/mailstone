@@ -1,9 +1,9 @@
-// vendored from obsidian-kit@0.155.0, src/apps/mailstone/core/commands/relink.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.159.2, src/apps/mailstone/core/commands/relink.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { mergeFrontmatterOnly } from "../merge/merge";
 import { wikilinkOf } from "../../../../kit/frontmatter";
 import { parseLinkTarget } from "../../../../kit/link-target";
 import { fmKeyFor, type FmVal } from "../mirror/profile";
-import { show } from "./diff";
+import { fieldText } from "../../../../code-kit/field-diff";
 import { keepZoneHash } from "./zone";
 import type { NotePlan } from "../mirror/plan";
 import { validateInput } from "./schema";
@@ -106,7 +106,7 @@ export const RELINK_COMMAND: CommandDescriptor = {
       notes.push(r.note);
       if (r.note.kind === "update" && diff.length < MAX_DIFF_ROWS) {
         const k = Object.keys(r.values)[0] as string;
-        diff.push({ field: ref.path, before: show(ref.frontmatter[k]), after: show(r.values[k]) });
+        diff.push({ field: ref.path, before: fieldText(ref.frontmatter[k]), after: fieldText(r.values[k]) });
       }
     }
     // Gezaehlt wird, was WIRKLICH geschrieben wird — ein Lauf, der nur Uebersprungene

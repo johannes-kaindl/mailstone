@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.155.0, src/apps/mailstone/obsidian/backlog-runs.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.159.2, src/apps/mailstone/obsidian/backlog-runs.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Sicherung und Rueckweg von „Bestehende Mail-Notizen pseudonymisieren“: ein Schnappschuss je Lauf (Kit `run-snapshot`) unter dem Plugin-Ordner, jede
 // Notiz wird VOR dem Schreiben aufgenommen (blockweise, ein Manifest-Schreibvorgang je Block). Die Sicherung ist Klartext, das sagt die Vorschau. Zurueck geht es mit dem Dialog des Kits
 // (`restoreRunInteractive`), angeboten werden nur Notizen, die noch genau so aussehen, wie der Lauf sie hinterlassen hat (oder deren Lauf nie

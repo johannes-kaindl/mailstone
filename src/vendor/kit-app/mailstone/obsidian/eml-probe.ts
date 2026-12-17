@@ -1,10 +1,10 @@
-// vendored from obsidian-kit@0.155.0, src/apps/mailstone/obsidian/eml-probe.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.159.2, src/apps/mailstone/obsidian/eml-probe.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { FileSystemAdapter, normalizePath, TFile, type App } from "obsidian";
 import { desktopRequire } from "../../../kit-obsidian/desktop-require";
 import { emlPathFor } from "../core/commands/eml";
 import type { MailNoteRef } from "../core/commands/types";
-import { messageIdFromHeader } from "../core/imap/client";
-import { normalizeMessageId } from "../core/mime/headers";
+import { messageIdFromHeader } from "../../../code-kit/imap-client";
+import { normalizeMessageId } from "../../../code-kit/mail-headers";
 import type { MailProfile } from "../core/mirror/profile";
 
 /** Soviel vom Anfang der Datei reicht fuer den Kopf; der Rest (Text, Anhaenge) wird nie

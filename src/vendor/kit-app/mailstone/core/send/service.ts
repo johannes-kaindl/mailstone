@@ -1,13 +1,12 @@
-// vendored from obsidian-kit@0.155.0, src/apps/mailstone/core/send/service.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.159.2, src/apps/mailstone/core/send/service.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // SendService: bindet Identitaets-/Konto-Aufloesung, MIME-Bau (buildMime) und SMTP-Versand
 // (smtpSend) zu einem einzigen Aufruf zusammen. Kein Node-/Obsidian-Import (siehe
 // scripts/check-pure.mjs) — Secrets, Transport-Factory und Uhrzeit kommen als Deps von aussen.
 import type { Account, Identity } from "../settings";
-import { buildMime } from "../mime/build";
-import { validateOutgoing, type OutgoingMessage } from "./outgoing";
-import { smtpSend, type SmtpErrorCode } from "../smtp/client";
-import type { SocketTransport } from "../net/types";
-import { imapConnect } from "../imap/client";
+import { buildMime, validateOutgoing, type OutgoingMessage } from "../../../../code-kit/mime-build";
+import { smtpSend, type SmtpErrorCode } from "../../../../code-kit/smtp-client";
+import type { SocketTransport } from "../../../../code-kit/socket-transport";
+import { imapConnect } from "../../../../code-kit/imap-client";
 import type { TimeoutTimers } from "../../../../code-kit/timeout";
 import { isLoopbackHost } from "../../../../code-kit/loopback";
 import { restoreMessage, unrestorablePlaceholders, type RestorePort } from "../transform/restore";
@@ -110,7 +109,7 @@ export function createSendService(deps: SendDeps): SendService {
       const messageId = `${deps.randomId()}@${domainOf(identity.address)}`;
       let built: { bytes: Uint8Array; envelopeRecipients: string[] };
       try {
-        built = buildMime(msg, { sender: identity, messageId, date: deps.now() });
+        built = buildMime(msg, { sender: identity, messageId, date: deps.now(), mailer: "mailstone (Obsidian)", boundaryTag: "mailstone" });
       } catch (e) {
         return { ok: false, code: "invalid", detail: String(e) };
       }
@@ -128,6 +127,7 @@ export function createSendService(deps: SendDeps): SendService {
         from: identity.address,
         recipients: built.envelopeRecipients,
         message: built.bytes,
+        clientName: "mailstone.local",
         ...(deps.log ? { log: deps.log } : {}),
         ...(account.smtp.tls === "none" && isLoopback(account.smtp.host) ? { allowInsecureAuth: true } : {}),
       });

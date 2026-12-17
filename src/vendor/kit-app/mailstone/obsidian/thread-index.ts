@@ -1,7 +1,7 @@
-// vendored from obsidian-kit@0.155.0, src/apps/mailstone/obsidian/thread-index.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.159.2, src/apps/mailstone/obsidian/thread-index.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { App } from "obsidian";
 import type { MailNoteRef } from "../core/commands/types";
-import { normalizeMessageId } from "../core/mime/headers";
+import { normalizeMessageId } from "../../../code-kit/mail-headers";
 import { fmKeyFor, type MailProfile } from "../core/mirror/profile";
 import { resolveLinkTarget } from "../../../kit-obsidian/resolve-link";
 import type { KnownThreadNote } from "../core/thread/create-links";

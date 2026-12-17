@@ -1,6 +1,6 @@
-// vendored from obsidian-kit@0.155.0, src/apps/mailstone/core/sync/mirror-folders.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.159.2, src/apps/mailstone/core/sync/mirror-folders.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Welche Serverordner ein Konto spiegelt (Allowlist-Ordner und, mit `sync.subfolders`, alles darunter) und wo ihre Notizen liegen.
-import type { ImapMailbox } from "../imap/client";
+import type { ImapMailbox } from "../../../../code-kit/imap-client";
 import type { Account } from "../settings";
 import { isPseudonymizing, type MailProfile } from "../mirror/profile";
 import { joinVaultPath } from "../../../../kit/vault-path";

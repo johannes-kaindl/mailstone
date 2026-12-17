@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.155.0, src/apps/mailstone/core/transform/transform-mail.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.159.2, src/apps/mailstone/core/transform/transform-mail.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die eine Transformationsfunktion fuer A5 (Schritt 3): eine Mail geht durch den Pseudonymizer, bevor sie geschrieben wird.
 //
 // Rein: der Port `(req) => Promise<PortOutcome>` kommt hinein, die obsidian-Schicht bindet ihn an `pseudonymizeFor(app, mode, req)`
@@ -13,7 +13,8 @@
 //   davon, ist das Ergebnis `error/locked-fields`, nie eine Mail (Riegel, `lockedFieldsChanged`).
 // - Alles oder nichts: fehlt im Ergebnis ein gesendeter Teil, ist es `error/incomplete`.
 // - Der Ausgang ist ein Wert; die Funktion wirft nie.
-import type { ParsedMail, MailAddress } from "../mime/types";
+import type { ParsedMail } from "../../../../code-kit/eml-parse";
+import type { MailAddress } from "../../../../code-kit/mail-headers";
 import type { MailProfile } from "../mirror/profile";
 import { bodyMarkdown } from "../render/body";
 import type { TransformEntity, TransformPart, TransformRequest, TransformResult } from "../../../../kit/pseudonymizer-source";

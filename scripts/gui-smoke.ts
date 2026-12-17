@@ -133,6 +133,11 @@ const NAMEN = {
   V37: "V37 Ein von zwei Importen genutzter Anhang (Text und Binär) bleibt, solange die zweite Notiz bleibt; ohne sie geht er",
   V38: "V38 Test-Mail mit zwei Konten: die Absenderwahl kommt an (Meldung des Versands statt stillem Abbruch)",
   V39: "V39 Konten-Dialog: das Passwort steht in einem maskierten Feld mit Zeigen-Knopf",
+  V41: "V41 SMTP-Gegenstelle sieht EHLO mailstone.local",
+  V42: "V42 Import einer einzelnen Mail meldet „Imported 1 mail“ (Einzahl)",
+  V43: "V43 Notiz aus feindlicher HTML-Mail: keine unsicheren Ziele (javascript:, data:, Fernbild, iframe, dataviewjs)",
+  V44: "V44 Notiz aus feindlicher Klartext-Mail: keine unsicheren Ziele",
+  V45: "V45 HTML-Mail mit cid-Bild: kein rohes cid:, Platzhalter „(Inline-Bild: …)“ in der Notiz, das Bild bleibt in der .eml (kein Anhang)",
   V40: "V40 Update von 0.22.1: ein vorhandenes Konto-Passwort wird nach dem Neustart weiter gelesen, der alte Eintrag bleibt",
 } as const;
 type PunktId = keyof typeof NAMEN;
@@ -1396,6 +1401,81 @@ async function ruecknahmeFragen(cdp: Cdp): Promise<string | null> {
 const warteMeldung = (cdp: Cdp, teil: string, frist = 15_000): Promise<boolean | null> =>
   pollUntil<boolean>(cdp, `return [...activeDocument.querySelectorAll(".notice")].some((n) => (n.textContent ?? "").includes(${JSON.stringify(teil)})) ? true : null;`, frist, 150);
 
+const PNG_1X1 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+const FEIND_HTML = `<html><body><p>Hallo <a href="javascript:alert(1)">klick</a> <a href="data:text/html,x">daten</a> <a href="https://sicher.example/ok">ok</a></p><img src="http://evil.example/track.png"><img src="cid:logo1"><p>&lt;iframe src="https://evil.example/frame"&gt;&lt;/iframe&gt;</p><p>\`\`\`dataviewjs<br>dv.paragraph("x")<br>\`\`\`</p></body></html>`;
+const emlHtmlFeind = (): string =>
+  `From: a@example.org\r\nTo: b@example.org\r\nSubject: Feind HTML\r\nDate: Tue, 19 Aug 2026 16:00:00 +0200\r\nMessage-ID: <feind-html@example.org>\r\nMIME-Version: 1.0\r\nContent-Type: multipart/related; boundary="B1"\r\n\r\n--B1\r\nContent-Type: text/html; charset=UTF-8\r\n\r\n${FEIND_HTML}\r\n--B1\r\nContent-Type: image/png; name="logo.png"\r\nContent-ID: <logo1>\r\nContent-Disposition: inline; filename="logo.png"\r\nContent-Transfer-Encoding: base64\r\n\r\n${PNG_1X1}\r\n--B1--\r\n`;
+const FEIND_TEXT = "Klartext\n\n[klick](javascript:alert(1)) [d](data:text/html,x) [ok](https://sicher.example/ok)\n\n![t](http://evil.example/p.png)\n\n&lt;iframe src=\"https://evil.example/f\"&gt;&lt;/iframe&gt;\n\n```dataviewjs\nalert(1)\n```\n";
+
+const UNSICHER: Array<[string, RegExp]> = [
+  ["javascript:", /javascript:/i],
+  ["data:text", /data:text/i],
+  ["Fernbild", /!\[[^\]]*\]\(https?:\/\/evil/i],
+  ["img-Tag", /<img\b/i],
+  ["iframe", /<iframe/i],
+  ["dataviewjs-Fence", /^\s*`{3,}\s*dataview/im],
+];
+async function emlFeindlich(cdp: Cdp): Promise<void> {
+  const ordner = `${EML_WURZEL}/feind`;
+  const q1 = `${ordner}/q1`;
+  const q2 = `${ordner}/q2`;
+  const ziel = `${ordner}/ziel`;
+  const notizen = (): Promise<Array<{ pfad: string; text: string }>> =>
+    evaluieren(cdp, `const out = []; for (const f of app.vault.getMarkdownFiles()) if (f.path.startsWith(${JSON.stringify(ziel + "/")})) out.push({ pfad: f.path, text: await app.vault.read(f) }); return out;`);
+  try {
+    await evaluieren(cdp, `
+      const w = app.vault.getFolderByPath(${JSON.stringify(EML_WURZEL)}); if (w) await app.vault.delete(w, true);
+      const p = app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}];
+      p.settings.accounts = [];
+      p.settings.profile = { ...p.settings.profile, folder: ${JSON.stringify(ziel)}, yearSubfolder: false, saveEml: true, pseudonymize: "off", serverMarkers: false, keywordNames: "" };
+      for (const o of [${JSON.stringify(EML_WURZEL)}, ${JSON.stringify(ordner)}, ${JSON.stringify(q1)}, ${JSON.stringify(q2)}]) await app.vault.createFolder(o);
+      await app.vault.create(${JSON.stringify(q1 + "/h.eml")}, ${JSON.stringify(emlHtmlFeind())});
+      await app.vault.create(${JSON.stringify(q2 + "/t.eml")}, ${JSON.stringify(emlText("feind-text@example.org", "Feind Text", FEIND_TEXT))});
+      return true;`);
+    await clearNotices(cdp);
+    // HTML-Mail, genau eine Mail
+    await importStarten(cdp, q1);
+    const v1 = await vorschau(cdp);
+    await dialogKnopf(cdp, "Import");
+    const einzahl = await warteMeldung(cdp, "Imported 1 mail");
+    const meld = await meldungen(cdp);
+    await warte(800);
+    const n1 = await notizen();
+    const dateien = await evaluieren<string[]>(cdp, `return app.vault.getFiles().map((f) => f.path).filter((x) => x.startsWith(${JSON.stringify(ziel + "/")}) && !x.endsWith(".md") && !x.endsWith(".eml"));`);
+    pruefe("V42", einzahl === true && /Imported 1 mail(?!s)/.test(meld), `Vorschau: ${v1 ? v1.gruppen.join(" · ") : "keine"}; Meldungen: „${meld}“`);
+    const text1 = n1.map((n) => n.text).join("\n");
+    const treffer1 = UNSICHER.filter(([, re]) => re.test(text1)).map(([n]) => n);
+    console.log(`  Notiz HTML (${String(n1.length)} Datei):\n${text1.split("\n").map((z) => "    | " + z).join("\n")}`);
+    pruefe("V43", n1.length === 1 && treffer1.length === 0, `Notizen: ${String(n1.length)}, unsichere Ziele: ${treffer1.join(", ") || "keine"}, https://sicher.example/ok bleibt: ${String(text1.includes("https://sicher.example/ok"))}`);
+    const cidRoh = /cid:/i.test(text1);
+    const emlInhalt = await evaluieren<string[]>(cdp, `const out = []; for (const f of app.vault.getFiles()) if (f.path.startsWith(${JSON.stringify(ziel + "/")}) && f.extension === "eml") out.push(await app.vault.read(f)); return out;`);
+    const imEml = emlInhalt.some((t) => /Content-ID: <logo1>/i.test(t) && t.includes(PNG_1X1.slice(0, 40)));
+    pruefe("V45", n1.length === 1 && !cidRoh && text1.includes("(Inline-Bild: logo1)") && dateien.length === 0 && imEml, `rohes cid: ${String(cidRoh)}; Platzhalter: ${String(text1.includes("(Inline-Bild: logo1)"))}; Anhangsdateien: ${JSON.stringify(dateien)}; Bild in der .eml: ${String(imEml)}`);
+    if (n1[0]) {
+      await evaluieren(cdp, `await app.workspace.getLeaf(false).openFile(app.vault.getAbstractFileByPath(${JSON.stringify(n1[0].pfad)}), { state: { mode: "preview" } }); return true;`);
+      await warte(1200);
+      await clearNotices(cdp);
+      await evaluieren(cdp, `const v = activeDocument.querySelector(".workspace-leaf.mod-active .markdown-preview-view"); if (v) v.scrollTop = v.scrollHeight; return true;`);
+      await warte(500);
+      await bild(cdp, "feind-html-notiz");
+    }
+    // Klartext-Mail
+    await clearNotices(cdp);
+    await importStarten(cdp, q2);
+    await vorschau(cdp);
+    await dialogKnopf(cdp, "Import");
+    await warteMeldung(cdp, "Imported 1 mail");
+    await warte(800);
+    const n2 = (await notizen()).filter((n) => !n1.some((m) => m.pfad === n.pfad));
+    const text2 = n2.map((n) => n.text).join("\n");
+    const treffer2 = UNSICHER.filter(([, re]) => re.test(text2)).map(([n]) => n);
+    console.log(`  Notiz Klartext (${String(n2.length)} Datei):\n${text2.split("\n").map((z) => "    | " + z).join("\n")}`);
+    pruefe("V44", n2.length === 1 && treffer2.length === 0, `Notizen: ${String(n2.length)}, unsichere Ziele: ${treffer2.join(", ") || "keine"}, https://sicher.example/ok bleibt: ${String(text2.includes("https://sicher.example/ok"))}`);
+  } finally {
+    await evaluieren(cdp, `const w = app.vault.getFolderByPath(${JSON.stringify(EML_WURZEL)}); if (w) await app.vault.delete(w, true); return true;`).catch(() => undefined);
+  }
+}
+
 async function emlImport(cdp: Cdp): Promise<void> {
   const weg = `for (const w of [${JSON.stringify(EML_WURZEL)}]) { const f = app.vault.getFolderByPath(w); if (f) await app.vault.delete(f, true); }
     const d = app.vault.configDir + "/plugins/${PLUGIN_ID}/snapshots/by-run"; if (await app.vault.adapter.exists(d)) await app.vault.adapter.rmdir(d, true);
@@ -1736,6 +1816,11 @@ async function verbindungstests(cdp: Cdp): Promise<void> {
     const a = await verbindungstest(cdp, gut, "probe-gut");
     pruefe("V39", a !== null && a.maskiert, a === null ? "kein Dialog" : a.maskiert ? "maskiertes Passwortfeld im Dialog" : "kein maskiertes Feld „Password“");
     pruefe("V33", a !== null && ist(a.imap, "ok") && ist(a.smtp, "ok") && a.imap.text.includes("INBOX") && !a.seite.includes(GUTES_PASSWORT), zeigt(a));
+    {
+      const ehloLog = join(tmpdir(), `mailstone-smoke-smtp-${String(PORT)}`, "ehlo.log");
+      const zeilen = existsSync(ehloLog) ? readFileSync(ehloLog, "utf8").split("\n").filter(Boolean) : [];
+      pruefe("V41", zeilen.length > 0 && zeilen.every((z) => z.trim() === "EHLO mailstone.local"), `EHLO-Zeilen der Gegenstelle: ${JSON.stringify(zeilen)}`);
+    }
     const falsch = await verbindungstest(cdp, { ...gut, passwort: FALSCHES_PASSWORT }, "probe-falsches-passwort");
     const fehlt = await verbindungstest(cdp, { ...gut, archiv: "Fehlt" }, "probe-fehlender-ordner");
     pruefe("V34",
@@ -2246,6 +2331,10 @@ async function main(): Promise<void> {
 
     console.log("── .eml-Import: Vorschau, Import, Rücknahme");
     await emlImport(cdp);
+    console.log("");
+
+    console.log("── feindliche Mails: Notiz, Einzahl-Meldung, cid-Bild");
+    await emlFeindlich(cdp);
     console.log("");
   } finally {
     // Aufräumen darf nie am Ergebnis hängen: auch ein abgebrochener Lauf gibt den Vault so

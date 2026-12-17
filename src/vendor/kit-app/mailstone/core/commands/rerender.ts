@@ -1,9 +1,9 @@
-// vendored from obsidian-kit@0.155.0, src/apps/mailstone/core/commands/rerender.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.159.2, src/apps/mailstone/core/commands/rerender.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { blockHeadingOf, mergeNote } from "../merge/merge";
 import { renderMessageBlock } from "../render/body";
 import { buildDerivedFrontmatter } from "../render/frontmatter";
 import { DEFAULT_NOTE_HEADINGS, managedKeys } from "../mirror/profile";
-import { diffFrontmatter } from "./diff";
+import { diffFields } from "../../../../code-kit/field-diff";
 import { EMPTY_SCHEMA, type CommandContext, type CommandDescriptor, type CommandProbe, type PlanResult } from "./types";
 import { validateInput } from "./schema";
 
@@ -64,7 +64,7 @@ export const RERENDER_COMMAND: CommandDescriptor = {
     // `mail_synced` steht in jedem Re-Render neu und saehe in der Tabelle wie eine Aenderung
     // aus, die der Nutzer zu verantworten haette — es ist der Zeitstempel des Vorgangs selbst.
     const keys = managedKeys(p).filter((k) => k !== p.syncedField);
-    const diff = diffFrontmatter(ctx.frontmatter, derived, keys);
+    const diff = diffFields<Record<string, unknown>>(ctx.frontmatter, derived, keys, { patch: true });
     const changedFields = diff.length;
     return {
       ok: true,

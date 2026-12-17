@@ -1,8 +1,8 @@
-// vendored from obsidian-kit@0.155.0, src/apps/mailstone/obsidian/follow-ups.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.159.2, src/apps/mailstone/obsidian/follow-ups.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // „Folge-Mails anzeigen“ (A1): die Obsidian-Seite des lesenden Laufs. Verbindet Konten, Schluesselbund, Socket und Vault-Stand
 // mit dem Kern (`runFollowUps`) und dem Dialog. Nur am Desktop (der Aufrufer prueft `networkFeaturesAvailable`).
 import type { App } from "obsidian";
-import { imapConnect } from "../core/imap/client";
+import { imapConnect } from "../../../code-kit/imap-client";
 import type { MailProfile } from "../core/mirror/profile";
 import { isLoopback } from "../core/send/service";
 import type { Account } from "../core/settings";

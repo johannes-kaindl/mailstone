@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.155.0, src/apps/mailstone/obsidian/vault-notes.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.159.2, src/apps/mailstone/obsidian/vault-notes.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { MARKER_FIELDS } from "../core/mirror/markers";
 import { normalizePath, TFile, type App } from "obsidian";
 import type { NotePlan } from "../core/mirror/plan";
@@ -6,7 +6,7 @@ import type { PlanExecutionResult, PlanExecutor, ZoneHashStore } from "../core/m
 import type { MailIndex } from "../core/mirror/apply";
 import type { MailProfile } from "../core/mirror/profile";
 import { setFrontmatterField, setFrontmatterFields } from "../core/merge/merge";
-import { normalizeMessageId } from "../core/mime/headers";
+import { normalizeMessageId } from "../../../code-kit/mail-headers";
 import { ensureVaultFolder } from "../../../kit-obsidian/vault-folder";
 import { vaultDirname } from "../../../kit/vault-path";
 import { errorMessage } from "../../../code-kit/error-message";

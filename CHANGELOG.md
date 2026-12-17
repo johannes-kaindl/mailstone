@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Security
+
+- Text from incoming mails no longer writes unsafe link targets, remote images, encoded markup or processor code blocks (dataviewjs) into the note.
+
+### Fixed
+
+- The import notice says "Imported 1 mail" instead of "1 mails".
+- Error details of the connection test and sending are now English.
+
 ## [0.23.0] — 2026-12-15
 
 ### Security

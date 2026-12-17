@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.155.0, src/apps/mailstone/obsidian/modals/account-modal.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.159.2, src/apps/mailstone/obsidian/modals/account-modal.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Konto-Editor: feste Felder statt Schema-Formular (Muster fuer das Layout, nicht fuer die
 // Deklarativitaet: `SchemaFormModal` aus calendar-notes) — ein imperatives Modal ist hier zulaessig,
 // die `settings-tab/prefer-setting-definitions`-Regel des Store-Scanners betrifft nur den Settings-
@@ -6,13 +6,13 @@
 import { ButtonComponent, Modal, Notice, Setting, type App, Platform } from "obsidian";
 import { type Account, type Identity } from "../../core/settings";
 import type { SecretStore } from "../../../../code-kit/secrets";
-import { isAddress } from "../../core/send/outgoing";
-import { smtpProbe, type SmtpProbeOptions } from "../../core/smtp/client";
+import { isMailAddress } from "../../../../code-kit/mail-headers";
+import { smtpProbe, type SmtpProbeOptions } from "../../../../code-kit/smtp-client";
 import { imapProbe, IMAP_PROBE_TIMEOUT_MS, type ImapProbeResult } from "../../core/imap/probe";
 import { buildStatus, paintStatus, type StatusPhase, type StatusParts } from "../../../../kit-obsidian/status-indicator";
 import type { TimeoutTimers } from "../../../../code-kit/timeout";
 import { isLoopback } from "../../core/send/service";
-import type { SocketTransport, TlsMode } from "../../core/net/types";
+import type { SocketTransport, TlsMode } from "../../../../code-kit/socket-transport";
 import { getLang, t } from "../../../../code-kit/i18n";
 import { secretSettingDefinition } from "../../../../kit-obsidian/secret-setting";
 
@@ -233,7 +233,7 @@ export class AccountModal extends Modal {
     row.addText((c) => {
       c.setPlaceholder(t("settings.account.identity.address")).setValue(identity.address).onChange((v) => {
         identity.address = v;
-        if (v && !isAddress(v)) new Notice(t("settings.account.identity.address.invalid"));
+        if (v && !isMailAddress(v)) new Notice(t("settings.account.identity.address.invalid"));
       });
     });
     row.addToggle((c) =>
@@ -308,6 +308,7 @@ export class AccountModal extends Modal {
       username: this.draft.username,
       password,
       timeoutMs: IMAP_PROBE_TIMEOUT_MS,
+      clientName: "mailstone.local",
       // Nur fuer den lokalen Fake-SMTP-Server erreichbar (settings.account.tls Dropdown bietet
       // "none" nie an) — s. Doc-Kommentar an SmtpSendOptions.allowInsecureAuth.
       ...(this.draft.smtp.tls === "none" && isLoopback(this.draft.smtp.host) ? { allowInsecureAuth: true } : {}),

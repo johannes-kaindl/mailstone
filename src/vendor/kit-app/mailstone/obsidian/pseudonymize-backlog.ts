@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.155.0, src/apps/mailstone/obsidian/pseudonymize-backlog.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.159.2, src/apps/mailstone/obsidian/pseudonymize-backlog.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // „Bestehende Mail-Notizen pseudonymisieren“: der Stapel ueber den Bestand (Notizen aus der Zeit vor dem Schalter). Je Notiz derselbe Weg wie „Notiz aus dem
 // Original neu aufbauen“ (`RERENDER_COMMAND`), mit dem Pseudonymizer dazwischen; die Schleife ist der Kit-Stapel (`pseudonymizer-batch`).
 //
@@ -24,9 +24,9 @@ import { t } from "../../../code-kit/i18n";
 import { emlPathFor } from "../core/commands/eml";
 import { RERENDER_COMMAND } from "../core/commands/rerender";
 import type { CommandContext, MailTarget } from "../core/commands/types";
-import { isSearchableValue } from "../core/imap/commands";
+import { isSearchableValue } from "../../../code-kit/imap-wire";
 import { mergeNote, type MergeErrorCode } from "../core/merge/merge";
-import type { ParsedMail } from "../core/mime/types";
+import type { ParsedMail } from "../../../code-kit/eml-parse";
 import type { NotePlan } from "../core/mirror/plan";
 import { managedKeys, type MailProfile } from "../core/mirror/profile";
 import type { OriginalFacts } from "../core/transform/original-facts";

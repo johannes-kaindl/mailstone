@@ -1,8 +1,8 @@
-// vendored from obsidian-kit@0.155.0, src/apps/mailstone/core/thread/for-run.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.159.2, src/apps/mailstone/core/thread/for-run.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die Anlage-Werte der neuen Notizen eines Laufs (Sync und Import), die am Vault-Stand haengen: der Vorgangswert (A3)
 // und die geerbten Felder (A2). Schlaegt die Bruecke von den geparsten Mails und den vorab vergebenen Pfaden
 // (`assignRunPaths`) zu `threadValuesForNew` und `inheritedForNew`.
-import type { ParsedMail } from "../mime/types";
+import type { ParsedMail } from "../../../../code-kit/eml-parse";
 import type { FmVal, MailProfile } from "../mirror/profile";
 import { localDate, localTime } from "../../../../code-kit/local-stamp";
 import type { OriginalFacts } from "../transform/original-facts";

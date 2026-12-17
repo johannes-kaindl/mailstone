@@ -1,9 +1,9 @@
-// vendored from obsidian-kit@0.155.0, src/apps/mailstone/obsidian/import-eml.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.159.2, src/apps/mailstone/obsidian/import-eml.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { normalizePath, TFile, type App } from "obsidian";
 import { isInFolder } from "../../../code-kit/folder-scope";
 import type { BusyGuard } from "../../../code-kit/busy-guard";
 import { parseEml } from "../core/mime/parse";
-import type { ParsedMail } from "../core/mime/types";
+import type { ParsedMail } from "../../../code-kit/eml-parse";
 import { assignRunPaths, planMailNote, type ExistingNote, type NotePlan } from "../core/mirror/plan";
 import type { MailProfile } from "../core/mirror/profile";
 import { threadNotes } from "./thread-index";

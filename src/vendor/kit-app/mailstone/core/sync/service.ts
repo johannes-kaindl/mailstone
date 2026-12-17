@@ -1,12 +1,12 @@
-// vendored from obsidian-kit@0.155.0, src/apps/mailstone/core/sync/service.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.159.2, src/apps/mailstone/core/sync/service.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Ein Sync-Lauf pro Konto: eine Verbindung, EXAMINE auf den Allowlist-Ordner, UID-Abgleich
 // gegen den Vault-Index, Plaene ueber den PlanExecutor. Der Service kennt weder Vault noch
 // Obsidian (siehe scripts/check-pure.mjs) — Index, Pfade und Executor kommen als Deps.
 import { keywordNamesOf, markersFrom, type KeywordNames, type Markers } from "../mirror/markers";
 import type { Account } from "../settings";
 import { effectiveSaveAttachments, type MailProfile } from "../mirror/profile";
-import type { SocketTransport } from "../net/types";
-import { NetError } from "../net/types";
+import type { SocketTransport } from "../../../../code-kit/socket-transport";
+import { NetError } from "../../../../code-kit/socket-transport";
 import type { PlanExecutionResult, PlanExecutor } from "../mirror/execute";
 import { notePathFor, type AttachmentResolver, type AttachmentTargets } from "../mirror/attachments";
 import type { NotePlan } from "../mirror/plan";
@@ -14,10 +14,10 @@ import { planSync, type MailIndex, type Placement } from "../mirror/apply";
 import type { KnownThreadNote } from "../thread/create-links";
 import { planRunRelinks, type RelinkRunDeps } from "../mirror/relink-run";
 import { parseEml } from "../mime/parse";
-import type { ParsedMail } from "../mime/types";
+import type { ParsedMail } from "../../../../code-kit/eml-parse";
 import { transformMail, type TransformPort } from "../transform/transform-mail";
 import { originalFactsOf, type OriginalFacts } from "../transform/original-facts";
-import { imapConnect, type ImapConnectOptions, type ImapReadSession } from "../imap/client";
+import { imapConnect, type ImapConnectOptions, type ImapReadSession } from "../../../../code-kit/imap-client";
 import { copyFollowUps, followCopyConnections } from "../thread/follow-copy";
 import type { FollowContext } from "../thread/follow-run";
 import { effectiveFollowField } from "../thread/field";

@@ -1,10 +1,11 @@
-// vendored from obsidian-kit@0.155.0, src/apps/mailstone/obsidian/plugin-api.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.159.2, src/apps/mailstone/obsidian/plugin-api.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { findGrant } from "../../../kit/caller-grants";
 import { MAILSTONE_API_VERSION, type ApiSendRequest, type ApiSendResult, type ApiStatus,
          type MailstoneApi, type TrustedSender } from "../core/api/types";
 import { splitTransportId, transportAccounts } from "../core/send/imip";
 import type { Account } from "../core/settings";
-import { isAddress, type OutgoingMessage } from "../core/send/outgoing";
+import { isMailAddress } from "../../../code-kit/mail-headers";
+import type { OutgoingMessage } from "../../../code-kit/mime-build";
 import type { SendOptions, SentCopyResult } from "../core/send/service";
 import { restoreMessage, type RestorePort } from "../core/transform/restore";
 import type { ConsentOutcome, SendConsentOptions } from "./send-consent";
@@ -36,7 +37,7 @@ export interface MailstoneApiDeps {
 export { pluginManifestName as pluginName };
 
 function adressen(werte: unknown): boolean {
-  return Array.isArray(werte) && werte.every((a) => typeof a === "string" && isAddress(a));
+  return Array.isArray(werte) && werte.every((a) => typeof a === "string" && isMailAddress(a));
 }
 
 function zeichenketten(werte: unknown): boolean {
@@ -45,7 +46,7 @@ function zeichenketten(werte: unknown): boolean {
 
 /** Torwaechter VOR dem Modal. Zwei Dinge, die er ueber eine Typpruefung hinaus tut:
  *
- *  - **Adressgrammatik** (`isAddress`, pur aus `core/send/outgoing.ts` — dieselbe Regel, die
+ *  - **Adressgrammatik** (`isMailAddress`, pur aus code-kit `pure/mail-headers` — dieselbe Regel, die
  *    `validateOutgoing` spaeter anwendet). Ohne sie oeffnet eine kaputte Adresse wie
  *    "max.mustermann" das Modal, der Nutzer bestaetigt, und erst `validateOutgoing` faellt
  *    durch → `send-failed`. Der Vertrag (`types.ts`) nennt „kaputte Adresse" aber

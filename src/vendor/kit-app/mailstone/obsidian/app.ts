@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.155.0, src/apps/mailstone/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.159.2, src/apps/mailstone/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { Notice, Platform, Plugin, TFile } from "obsidian";
 import { hasLegacySettings, loadSettings, onCreateInvalidValues, ownAddressesOf, rawOnCreate, type Account, type MailstoneSettings } from "../core/settings";
 import { STRINGS } from "../strings";
@@ -26,11 +26,11 @@ import { createStatusBarItem, statusBarEnabled, type StatusBarItemHandle } from 
 import { createSendService, resolveSender, isLoopback, type SendService } from "../core/send/service";
 import { transportAccounts, splitTransportId } from "../core/send/imip";
 import type { SecretStore } from "../../../code-kit/secrets";
-import { imapConnect, imapConnectWritable } from "../core/imap/client";
+import { imapConnect, imapConnectWritable } from "../../../code-kit/imap-client";
 import { fetchInbox as fetchInboxCore } from "../core/inbox/fetch";
 import { adoptMessage, archiveMessage, type InboxActionCode } from "../core/inbox/actions";
 import { createTaskFromInbox } from "../core/inbox/create-task-flow";
-import { pollUntil } from "./poll";
+import { pollUntil } from "../../../code-kit/poll-until";
 import { buildMailTransport, createCalendarNotesBridge, type CalendarNotesBridge } from "./calendar-notes-bridge";
 import { DEFAULT_KEYWORD_NAMES } from "../core/mirror/markers";
 import { createSyncService, type SyncService, type SyncRunResult } from "../core/sync/service";
@@ -46,7 +46,8 @@ import { threadNotes } from "./thread-index";
 import { openFollowUps } from "./follow-ups";
 import { followContext } from "./follow-context";
 import { findNotePathForMailId, mailIndex, trashEml, vaultPlanExecutor, writeAttachment, type ZoneHashStore } from "./vault-notes";
-import { withNoteHeadings, withConfiguredOnCreate, withOwnAddresses, type MailProfile, type PseudonymizeMode } from "../core/mirror/profile";
+import { withNoteHeadings, withConfiguredOnCreate, withOwnAddresses, type MailProfile } from "../core/mirror/profile";
+import type { PseudonymizeMode } from "../../../kit/pseudonymize-mode";
 import { commandRegistry, ensureDefaultCommands } from "../core/commands/registry";
 import { CREATE_TASK_COMMAND } from "../core/commands/create-task";
 import type { CommandDescriptor } from "../core/commands/types";
@@ -535,7 +536,7 @@ export class MailstoneApp {
           if (r.busy) { notify.error("error.command.busy"); return; }
           if (r.cancelled) return;
           if (r.snapshotError !== undefined) { notify.error("import.snapshotFailed", r.snapshotError); return; }
-          notify.info("import.done", r.created, r.updated, r.skipped.length, r.errors.length);
+          notify.info(r.created === 1 ? "import.done.one" : "import.done", r.created, r.updated, r.skipped.length, r.errors.length);
           if (r.errors.length > 0) notify.error("import.errors", r.errors.length);
           const stale = r.skipped.filter((p) => p.kind === "skip" && (p.reason === "source-changed" || p.reason === "target-exists" || p.reason === "content-changed" || p.reason === "missing-target")).length;
           if (stale > 0) notify.error("import.stale", stale);

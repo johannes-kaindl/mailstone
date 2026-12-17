@@ -1,11 +1,11 @@
-// vendored from obsidian-kit@0.155.0, src/apps/mailstone/core/commands/recompute-threads.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.159.2, src/apps/mailstone/core/commands/recompute-threads.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { setFrontmatterFields } from "../merge/merge";
 import { wikilinkOf } from "../../../../kit/frontmatter";
 import type { NotePlan } from "../mirror/plan";
 import { effectiveThreadField } from "../thread/field";
 import { groupThreads } from "../thread/group";
 import { tokenRegexOf } from "../thread/token";
-import { show } from "./diff";
+import { fieldText } from "../../../../code-kit/field-diff";
 import { validateInput } from "./schema";
 import { threadEntryOf } from "./thread-entry";
 import { keepZoneHash } from "./zone";
@@ -67,7 +67,7 @@ export const RECOMPUTE_THREADS_COMMAND: CommandDescriptor = {
       }
       if (!merged.changed) continue;
       notes.push({ kind: "update", path: ref.path, content: merged.content, mailId: ref.mailId, zoneHash: hash, expectedContent: ref.content });
-      if (diff.length < MAX_DIFF_ROWS) diff.push({ field: ref.path, before: show(ref.frontmatter[field]), after: link });
+      if (diff.length < MAX_DIFF_ROWS) diff.push({ field: ref.path, before: fieldText(ref.frontmatter[field]), after: link });
     }
     const zuSchreiben = notes.filter((n) => n.kind === "update").length;
     if (zuSchreiben === 0) return { ok: false, code: "nothing-to-do" };

@@ -1,6 +1,6 @@
-// vendored from obsidian-kit@0.155.0, src/apps/mailstone/core/render/frontmatter.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-import type { ParsedMail } from "../mime/types";
-import { formatAddress } from "../mime/headers";
+// vendored from obsidian-kit@0.159.2, src/apps/mailstone/core/render/frontmatter.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+import type { ParsedMail } from "../../../../code-kit/eml-parse";
+import { formatAddress } from "../../../../code-kit/mail-headers";
 import { wikilinkOf } from "../../../../kit/frontmatter";
 import { localDate, localIso, localTime } from "../../../../code-kit/local-stamp";
 import type { OriginalFacts } from "../transform/original-facts";

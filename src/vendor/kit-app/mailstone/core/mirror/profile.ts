@@ -1,14 +1,8 @@
-// vendored from obsidian-kit@0.155.0, src/apps/mailstone/core/mirror/profile.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.159.2, src/apps/mailstone/core/mirror/profile.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+import type { PseudonymizeMode } from "../../../../kit/pseudonymize-mode";
 export type FmVal = string | number | boolean | string[];
 export const MAIL_SERVER_FIELDS = ["title", "date", "time", "from", "to", "cc", "subject", "in_reply_to", "references", "attachments", "richtung"] as const;
 export type MailServerField = (typeof MAIL_SERVER_FIELDS)[number];
-
-/** Der Schalter „Pseudonymisieren“ (A5): Aus / Wenn verfügbar / Verlangt. Die Form gehört dem Kit (`PseudonymizeMode` in
- *  `kit-obsidian/pseudonymizer-call`); `src/core` importiert aus der obsidian-Schicht nicht, deshalb steht der Typ hier, und
- *  `tests/core/transform/mode-type.test.ts` hält beide gleich (ein Typ-Test, `npm run typecheck` bricht bei Abweichung). */
-export type PseudonymizeMode = "off" | "if-available" | "required";
-export const PSEUDONYMIZE_MODES: readonly PseudonymizeMode[] = ["off", "if-available", "required"];
-export const isPseudonymizeMode = (v: unknown): v is PseudonymizeMode => typeof v === "string" && (PSEUDONYMIZE_MODES as readonly string[]).includes(v);
 
 export interface MailProfile {
   id: string;

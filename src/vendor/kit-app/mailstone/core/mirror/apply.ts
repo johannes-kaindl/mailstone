@@ -1,8 +1,8 @@
-// vendored from obsidian-kit@0.155.0, src/apps/mailstone/core/mirror/apply.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.159.2, src/apps/mailstone/core/mirror/apply.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Server-Stand x Vault-Stand -> NotePlan[]. Der Sync legt Neues an und setzt mail_state; er
 // rendert nie eine bestehende Notiz neu (Spec § 2.2, Merge-Regel 5) — deshalb geht hier
 // ausnahmslos allowUpdate: false an planMailNote.
-import type { ParsedMail } from "../mime/types";
+import type { ParsedMail } from "../../../../code-kit/eml-parse";
 import { assignRunPaths, freePaths, planMailNote, type NotePlan } from "./plan";
 import { vaultDirname } from "../../../../kit/vault-path";
 import type { MailProfile } from "./profile";

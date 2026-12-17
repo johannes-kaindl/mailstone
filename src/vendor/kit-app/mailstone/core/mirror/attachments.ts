@@ -1,9 +1,9 @@
-// vendored from obsidian-kit@0.155.0, src/apps/mailstone/core/mirror/attachments.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.159.2, src/apps/mailstone/core/mirror/attachments.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Anhaenge beim Anlegen einer Notiz (A6, Teil Anhaenge): ein create-Plan traegt die echten (nicht inline) Anhaenge als zusaetzliche
 // Binaerdateien und verlinkt sie im freien Bereich vor der Zone. Die Pfade loest die Obsidian-Schicht VOR dem Planen auf
 // (`AttachmentResolver`, `getAvailablePathForAttachment` ist async, die Planung rein und synchron).
 import { attachmentLink, insertAttachmentLink } from "../commands/extract";
-import type { ParsedMail } from "../mime/types";
+import type { ParsedMail } from "../../../../code-kit/eml-parse";
 import { mailFilename, mailFolder } from "../render/filename";
 import type { MailProfile } from "./profile";
 

@@ -1,6 +1,6 @@
-// vendored from obsidian-kit@0.155.0, src/apps/mailstone/core/render/filename.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.159.2, src/apps/mailstone/core/render/filename.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { buildFilename } from "../../../../code-kit/filename-template";
-import type { ParsedMail } from "../mime/types";
+import type { ParsedMail } from "../../../../code-kit/eml-parse";
 import type { MailProfile } from "../mirror/profile";
 import { slugify } from "../../../../code-kit/slug";
 import { localDate, localTime } from "../../../../code-kit/local-stamp";

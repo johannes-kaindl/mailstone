@@ -1,9 +1,9 @@
-// vendored from obsidian-kit@0.155.0, src/apps/mailstone/core/thread/follow-run.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.159.2, src/apps/mailstone/core/thread/follow-run.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // „Folge-Mails anzeigen“ (A1, Welle 36): faehrt `findFollowUps` ueber den Posteingang und den Gesendet-Ordner jedes
 // Kontos. Lesend (`imapConnect`, nie `imapConnectWritable`; EXAMINE, BODY.PEEK) und ohne Schreibzugriff auf Vault oder
 // Server. Belegt den Busy-Guard wie `fetch.ts`; Netz, Konten und Vault-Stand kommen als Deps aus der Obsidian-Schicht.
 import type { OriginalConnect } from "../originals/fetch-original";
-import { NetError } from "../net/types";
+import { NetError } from "../../../../code-kit/socket-transport";
 import type { BusyGuard } from "../../../../code-kit/busy-guard";
 import { findFollowUps, type FollowUp } from "./follow";
 import type { ThreadIndex } from "./group";

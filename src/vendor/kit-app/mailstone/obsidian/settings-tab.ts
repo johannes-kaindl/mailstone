@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.155.0, src/apps/mailstone/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.159.2, src/apps/mailstone/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import {
   Notice,
   Platform,
@@ -15,7 +15,7 @@ import { getLang, t } from "../../../code-kit/i18n";
 import { confirmAction, applyDestructive } from "../../../kit-obsidian/confirm";
 import { newAccount, onCreateInvalidValues, uniqueAccountId, type Account, type MailstoneSettings } from "../core/settings";
 import type { SecretStore } from "../../../code-kit/secrets";
-import type { SocketTransport } from "../core/net/types";
+import type { SocketTransport } from "../../../code-kit/socket-transport";
 import { effectiveFollowField, followFieldProblem, inheritFieldProblem, threadFieldProblem } from "../core/thread/field";
 import { tokenPatternProblem } from "../core/thread/token";
 import { transportAccounts } from "../core/send/imip";
@@ -28,7 +28,8 @@ import { githubHelpUrls } from "../../../kit-obsidian/help-setting";
 import { installSettingsOverviewRefresh, settingsOverviewDefinitions, type SettingsArea } from "../../../kit-obsidian/settings-overview";
 import { openSidebarOnStartupSettingDefinition } from "../../../kit-obsidian/sidebar-view";
 import { buildSegmentedControl } from "../../../kit-obsidian/segmented-control";
-import { effectiveSaveEml, isPseudonymizeMode, isPseudonymizing, type FmVal, type PseudonymizeMode } from "../core/mirror/profile";
+import { effectiveSaveEml, isPseudonymizing, type FmVal } from "../core/mirror/profile";
+import { isPseudonymizeMode, type PseudonymizeMode } from "../../../kit/pseudonymize-mode";
 import { VAULT_TARGET, type CommandDescriptor } from "../core/commands/types";
 import { RECOMPUTE_THREADS_COMMAND } from "../core/commands/recompute-threads";
 import { REMOVE_EML_COMMAND } from "../core/commands/remove-eml";

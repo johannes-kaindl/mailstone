@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.155.0"
+      "ref": "0.159.2"
     },
     "code-kit": {
-      "ref": "0.126.0"
+      "ref": "0.129.2"
     }
   },
   "targets": [
@@ -54,7 +54,20 @@
         "run-state",
         "list-summary",
         "regex-ambiguity",
-        "secret-value"
+        "secret-value",
+        "decode-entities",
+        "eml-parse",
+        "field-diff",
+        "foreign-html",
+        "imap-client",
+        "imap-wire",
+        "mail-headers",
+        "mime-build",
+        "poll-until",
+        "regexp-escape",
+        "safe-markdown",
+        "smtp-client",
+        "socket-transport"
       ]
     },
     {
@@ -62,9 +75,18 @@
       "source": "code-kit",
       "from": "src/ts/web",
       "modules": [
-        "macrotask-pause"
+        "macrotask-pause",
+        "leave-tree",
+        "link-guard",
+        "link-targets"
       ],
-      "vendorJson": "src/vendor/code-kit"
+      "vendorJson": "src/vendor/code-kit",
+      "rewrite": [
+        [
+          "../pure/",
+          "../"
+        ]
+      ]
     },
     {
       "dir": "src/vendor/kit",
@@ -96,7 +118,8 @@
         "shared-settings",
         "socket-transport",
         "tasknotes-provider",
-        "tool-provider"
+        "tool-provider",
+        "pseudonymize-mode"
       ],
       "rewrite": [
         [
@@ -362,26 +385,6 @@
       "vendorJson": false
     },
     {
-      "dir": "src/vendor/kit-app/mailstone/core/net",
-      "source": "obsidian-kit",
-      "fromDir": "src/apps/mailstone/core/net",
-      "rewrite": [
-        [
-          "../../../../vendor/code-kit/pure/",
-          "../../../../code-kit/"
-        ],
-        [
-          "../../../../pure/",
-          "../../../../kit/"
-        ],
-        [
-          "../../../../obsidian/",
-          "../../../../kit-obsidian/"
-        ]
-      ],
-      "vendorJson": false
-    },
-    {
       "dir": "src/vendor/kit-app/mailstone/core/originals",
       "source": "obsidian-kit",
       "fromDir": "src/apps/mailstone/core/originals",
@@ -407,6 +410,10 @@
       "fromDir": "src/apps/mailstone/core/render",
       "rewrite": [
         [
+          "../../../../vendor/code-kit/web/",
+          "../../../../code-kit/web/"
+        ],
+        [
           "../../../../vendor/code-kit/pure/",
           "../../../../code-kit/"
         ],
@@ -425,26 +432,6 @@
       "dir": "src/vendor/kit-app/mailstone/core/send",
       "source": "obsidian-kit",
       "fromDir": "src/apps/mailstone/core/send",
-      "rewrite": [
-        [
-          "../../../../vendor/code-kit/pure/",
-          "../../../../code-kit/"
-        ],
-        [
-          "../../../../pure/",
-          "../../../../kit/"
-        ],
-        [
-          "../../../../obsidian/",
-          "../../../../kit-obsidian/"
-        ]
-      ],
-      "vendorJson": false
-    },
-    {
-      "dir": "src/vendor/kit-app/mailstone/core/smtp",
-      "source": "obsidian-kit",
-      "fromDir": "src/apps/mailstone/core/smtp",
       "rewrite": [
         [
           "../../../../vendor/code-kit/pure/",

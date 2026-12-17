@@ -1,10 +1,10 @@
-// vendored from obsidian-kit@0.155.0, src/apps/mailstone/core/thread/follow.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.159.2, src/apps/mailstone/core/thread/follow.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Mails auf dem Server finden, die zu einem Vorgang im Vault gehoeren, aber noch keine Notiz haben
 // (A1, Welle 36, gemeinsamer Lesepfad). Rein lesend und ohne Schreibzugriff: examine, search since,
 // BODY.PEEK-Koepfe. Die Zuordnung (`threadOf`) laeuft ueber die Header, dann ueber die Kennung im Betreff.
 // Zwei Abnehmer: „Folge-Mails anzeigen“ (`follow-run.ts`) und das Kopieren in den Allowlist-Ordner (`follow-copy.ts`).
-import type { ImapReadSession } from "../imap/client";
-import type { ImapErrorCode } from "../imap/types";
+import type { ImapReadSession } from "../../../../code-kit/imap-client";
+import type { ImapErrorCode } from "../../../../code-kit/imap-client";
 import { parseEml } from "../mime/parse";
 import { threadOf, type ThreadIndex } from "./group";
 

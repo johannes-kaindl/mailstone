@@ -1,12 +1,13 @@
-// vendored from obsidian-kit@0.155.0, src/apps/mailstone/core/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.159.2, src/apps/mailstone/core/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { slugify } from "../../../code-kit/slug";
 import { adoptRenamedKey, mergeSettings } from "../../../code-kit/settings";
 import { secretIdFor as kitSecretIdFor } from "../../../code-kit/secrets";
-import { defaultMailProfile, isPseudonymizeMode, type FmVal, type MailProfile } from "./mirror/profile";
-import type { TlsMode } from "./net/types";
+import { isPseudonymizeMode } from "../../../kit/pseudonymize-mode";
+import { defaultMailProfile, type FmVal, type MailProfile } from "./mirror/profile";
+import type { TlsMode } from "../../../code-kit/socket-transport";
 import type { TrustedSender } from "./api/types";
 import { repairGrants } from "../../../kit/caller-grants";
-import { isAddress } from "./send/outgoing";
+import { isMailAddress } from "../../../code-kit/mail-headers";
 import { isPlainObject } from "../../../code-kit/settings_schema";
 
 export interface Identity { id: string; address: string; name: string }
@@ -45,7 +46,7 @@ export interface MailstoneSettings {
 /** Der Benutzername eines Kontos, wenn er eine Mailadresse ist (bei den meisten Anbietern ist er es), sonst `null`. */
 function usernameAddress(a: Account): string | null {
   const u = a.username.trim();
-  return isAddress(u) ? u : null;
+  return isMailAddress(u) ? u : null;
 }
 
 /** Alle eigenen Adressen, aus denen `richtung` abgeleitet wird: die Identitaeten aller Konten und, wenn er eine Mailadresse ist,

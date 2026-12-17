@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.155.0, src/apps/mailstone/core/commands/align-thread-fields.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.159.2, src/apps/mailstone/core/commands/align-thread-fields.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { setFrontmatterFields } from "../merge/merge";
 import type { NotePlan } from "../mirror/plan";
 import { rawToFmValue, valueEquals, type FmValue } from "../../../../kit/frontmatter";
@@ -6,7 +6,7 @@ import { effectiveInheritFields } from "../thread/field";
 import { groupThreads } from "../thread/group";
 import { inheritableFrom } from "../thread/inherit";
 import { tokenRegexOf } from "../thread/token";
-import { show } from "./diff";
+import { fieldText } from "../../../../code-kit/field-diff";
 import { validateInput } from "./schema";
 import { threadEntryOf } from "./thread-entry";
 import { keepZoneHash } from "./zone";
@@ -84,7 +84,7 @@ export const ALIGN_THREAD_FIELDS_COMMAND: CommandDescriptor = {
         touched.add(key);
         if (diff.length >= MAX_DIFF_ROWS) continue;
         const had = ref.frontmatter[key];
-        diff.push({ field: `${ref.path}: ${key}`, ...(had === undefined ? {} : { before: show(had) }), after: show(want) });
+        diff.push({ field: `${ref.path}: ${key}`, ...(had === undefined ? {} : { before: fieldText(had) }), after: fieldText(want) });
       }
     }
     const zuSchreiben = notes.filter((n) => n.kind === "update").length;

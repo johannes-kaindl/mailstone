@@ -1,66 +1,30 @@
-// vendored from obsidian-kit@0.155.0, src/apps/mailstone/core/render/body.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.159.2, src/apps/mailstone/core/render/body.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import TurndownService from "turndown";
-import type { ParsedMail } from "../mime/types";
+import type { ParsedMail } from "../../../../code-kit/eml-parse";
+import { neutralizeModelMarkdown } from "../../../../code-kit/safe-markdown";
+import { neutralizeLinkTargets } from "../../../../code-kit/web/link-targets";
+import { addForeignHtmlRules, chooseBodySource, DEFAULT_PLAIN_MIN_RATIO, foreignHtmlToMarkdown } from "../../../../code-kit/foreign-html";
 
 export interface RenderBodyOptions { plainMinRatio?: number; /** Ueberschrift des Blocks, Default "Nachricht" */ heading?: string }
 
-// Reale Mails: HTML traegt oft tausende Zeichen Text, ein Plain-Stub ("Diese Nachricht
-// enthaelt HTML.") nur 30-80. 0.1 trennt das zuverlaessig; kalibrierbar ueber RenderBodyOptions.plainMinRatio.
-export const DEFAULT_PLAIN_MIN_RATIO = 0.1;
+export { DEFAULT_PLAIN_MIN_RATIO };
 
-function textLenOfHtml(html: string): number {
-  return html.replace(/<style[\s\S]*?<\/style>/gi, "").replace(/<script[\s\S]*?<\/script>/gi, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().length;
-}
-
+/** Quellwahl und Turndown-Regeln liegen in code-kit `pure/foreign-html`; hier bleibt der Dienst (Turndown ist Abhaengigkeit der App)
+ *  und der deutsche Platzhalter fuer cid:-Bilder (er steht in gespeicherten Notizen, bleibt also). */
 export function chooseSource(m: Pick<ParsedMail, "text" | "html">, opts: RenderBodyOptions = {}): "text" | "html" | "none" {
-  const ratio = opts.plainMinRatio ?? DEFAULT_PLAIN_MIN_RATIO;
-  const text = (m.text ?? "").trim();
-  const html = (m.html ?? "").trim();
-  if (!text && !html) return "none";
-  if (!html) return "text";
-  if (!text) return "html";
-  return text.length >= ratio * textLenOfHtml(html) ? "text" : "html";
+  return chooseBodySource(m, opts.plainMinRatio);
 }
 
 let td: TurndownService | null = null;
 function turndown(): TurndownService {
   if (td) return td;
   td = new TurndownService({ headingStyle: "atx", codeBlockStyle: "fenced", bulletListMarker: "-" });
-  td.remove(["style", "script", "head", "title"]);
-  // Trackingpixel + sonstige 1x1-Bilder verwerfen
-  // Nur literale width="1" height="1"-Attribute; CSS-groesse 1x1-Pixel liegen ausserhalb dieser Heuristik.
-  td.addRule("tracking-pixel", {
-    filter: (node) => node.nodeName === "IMG" && ((node.getAttribute("width") === "1" && node.getAttribute("height") === "1")),
-    replacement: () => "",
-  });
-  // cid:-Bilder → Platzhalter (nie data-URI, nie extrahiert; Anzeige in der .eml-View)
-  td.addRule("cid-image", {
-    filter: (node) => node.nodeName === "IMG" && (node.getAttribute("src") ?? "").startsWith("cid:"),
-    replacement: (_c, node) => {
-      const label = node.getAttribute("alt") || node.getAttribute("title") || (node.getAttribute("src") ?? "").slice(4);
-      return `(Inline-Bild: ${label})`;
-    },
-  });
-  // Ueberschriften der Mail um zwei Ebenen unter den Block-Header ("## Nachricht") schieben,
-  // gedeckelt bei h6: ein h1 aus einer Newsletter-Mail unveraendert durchgereicht laege optisch
-  // NEBEN dem Notiz-Titel und ist keine gueltige Verschachtelung unter der h2-Blockueberschrift
-  // — Obsidians Gliederung reisst genau dort auf.
-  td.addRule("heading-demote", {
-    filter: ["h1", "h2", "h3", "h4", "h5", "h6"],
-    replacement: (content, node) => {
-      const level = Math.min(Number(node.nodeName.charAt(1)) + 2, 6);
-      return `\n\n${"#".repeat(level)} ${content}\n\n`;
-    },
-  });
-  // Tabellen: Zellen als Text mit Leerzeichen, Zeilen als Absaetze (Layout-Tabellen in Mails sind kein Tabellendaten)
-  td.addRule("table-cell", { filter: ["td", "th"], replacement: (content) => `${content.trim()} ` });
-  td.addRule("table-row", { filter: "tr", replacement: (content) => `${content.trim()}\n\n` });
-  td.addRule("table", { filter: ["table", "thead", "tbody", "tfoot"], replacement: (content) => content });
+  addForeignHtmlRules(td, { inlineImageText: (label) => `(Inline-Bild: ${label})` });
   return td;
 }
 
 export function htmlToMarkdown(html: string): string {
-  return turndown().turndown(html).replace(/\n{3,}/g, "\n\n").trim();
+  return foreignHtmlToMarkdown(turndown(), html);
 }
 
 /** Die Fence-Marker duerfen im gerenderten Mailtext nicht vorkommen: ein "%% mailstone:end %%"
@@ -85,7 +49,8 @@ export function bodyMarkdown(m: Pick<ParsedMail, "text" | "html">, opts: RenderB
   // Leer ist auch ein HTML, das zu nichts rendert (nur Trackingpixel): dieselbe Hinweiszeile wie ohne Body, damit der
   // Rundlauf ueber `text` (leerer Text waehlt "none") dieselben Bytes ergibt.
   if (body === "") body = NO_TEXT;
-  return body.replace(FENCE_MARKER_RE, FENCE_MARKER_REPLACEMENT);
+  // Fremdtext: aktiven und nachladenden Inhalt entschaerfen, bevor er in die Notiz geschrieben wird (Klartext und HTML gleichermassen).
+  return neutralizeLinkTargets(neutralizeModelMarkdown(body)).replace(FENCE_MARKER_RE, FENCE_MARKER_REPLACEMENT);
 }
 
 const NO_TEXT = "*(no text content)*";
