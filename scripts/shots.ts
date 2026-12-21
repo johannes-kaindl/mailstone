@@ -38,9 +38,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { argv, cwd, exit } from "node:process";
 
-import { attachTo, bereiteInstanzVor, Cdp, closeExtraLeaves, mitPlatzhalterSchluessel, openExisting, pollUntil, requireUntil, requireVisible } from "../../tools/obsidian-cdp/cdp.js";
-import { boxOf, capture, setWindowSize, writeShot, type Rect, type ShotOptions } from "../../tools/obsidian-cdp/shot.js";
-import { buildVault, stagingVaultDir } from "../../tools/obsidian-cdp/vault.js";
+import { attachTo, bereiteInstanzVor, Cdp, closeExtraLeaves, mitPlatzhalterSchluessel, openExisting, pollUntil, requireUntil, requireVisible } from "../../../tools/obsidian-cdp/cdp.js";
+import { boxOf, capture, setWindowSize, writeShot, type Rect, type ShotOptions } from "../../../tools/obsidian-cdp/shot.js";
+import { buildVault, stagingVaultDir } from "../../../tools/obsidian-cdp/vault.js";
 
 const PLUGIN_ID = "mailstone";
 const REPO_NAME = "mailstone";
