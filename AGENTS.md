@@ -6,7 +6,7 @@ Mail als Vault-Notiz: ein **Server-Ordner** entscheidet als Allowlist, was Notiz
 
 **Der Code liegt seit Welle 42 im Kit:** obsidian-kit `src/apps/mailstone/`, Tests (auch Integration) `tests/apps/mailstone/`; hier vendort unter `src/vendor/kit-app/mailstone/`, **unten kurz `<app>/`**. Eigen sind `src/main.ts`, `src/node-sockets.d.ts`, `styles.css` (erzeugt), GUI-Smoke, README und Release. Geändert wird im Kit, dann Tag und `npm run kit:sync`; `src/vendor/**` nie von Hand.
 
-> **Workspace-Standards (maintainer-lokal):** Die verbindliche Leitkonvention steht in `_docs/CONVENTIONS.md` im Multi-Projekt-Workspace des Maintainers, `../../workspace/_docs` relativ zu diesem Repo — nicht Teil dieses Repos, ignorieren falls im Klon nicht vorhanden. Modell comply-or-explain.
+> **Workspace-Standards (maintainer-lokal):** Die verbindliche Leitkonvention steht in `_docs/CONVENTIONS.md` im Multi-Projekt-Workspace des Maintainers, `../../../workspace/_docs` relativ zu diesem Repo — nicht Teil dieses Repos, ignorieren falls im Klon nicht vorhanden. Modell comply-or-explain.
 
 ## Architecture principles
 
@@ -33,7 +33,7 @@ npm run release                    # nur der Master (CORE-AGENT-14), nach Freiga
 ## Conventions
 
 - `eslint.config.mjs`, `scripts/check-no-inline-disables.mjs` und `scripts/check-no-abs-paths.mjs` sind byte-identische Template-Kopien (Dach `tools/release-template/` bzw. `_docs/templates/scripts/`) — Änderungen gehören in die Quelle.
-- **`.github/workflows/release.yml`** ist ebenfalls eine byte-identische Template-Kopie (`tools/template_drift_check.py` bewacht sie). Releases fährt der Master über `npm run release` (CORE-AGENT-14); Regeln: `../.claude/rules/release-und-store.md`.
+- **`.github/workflows/release.yml`** ist ebenfalls eine byte-identische Template-Kopie (`tools/template_drift_check.py` bewacht sie). Releases fährt der Master über `npm run release` (CORE-AGENT-14); Regeln: `../../.claude/rules/release-und-store.md`.
 - **Volles Gate ist `npm run gate`**, und es ist mehr als `typecheck`: Lint, drei Typprüfungen, Verdrahtungstests, `check:pure`, Build und ein Bundle-Test.
 - **Nutzer-Doku:** `docs/README.md` ist der Doku-Index (Diátaxis, nur Quadranten mit Inhalt), `docs/getting-started.md` und `docs/how-to/troubleshooting.md` sind die zwei Pflichtteile; alles andere unter `docs/` (`SMOKE.md`, `internal/`) ist Maintainer-Material und wird aus der README nicht verlinkt. Die Symptomtexte im Troubleshooting sind wörtliche Strings aus `<app>/strings.ts`: wer dort einen Text ändert, zieht die Doku mit (CORE-META-18). Die README-Bilder entstehen mit `npm run shots` in einer Zweitinstanz (Vertrag `docs/images/README.md`); zwei Dinge daran sind gesetzt statt gemessen (Konto und Laufzustand im Seitenpanel), weil ein Sync ein echtes Postfach braucht.
 
@@ -68,12 +68,12 @@ Die Pfade, Typen und der Test dazu: `.claude/rules/imap-vertrag.md`.
 - Bevor du MIME oder Anhänge (`<app>/core/mime/`, `<app>/core/commands/extract.ts`) änderst: `.claude/rules/anhaenge.md`.
 - Bevor du die TaskNotes-Brücke oder `mail.createTask` änderst: `.claude/rules/tasknotes.md`.
 - Bevor du `plugin.api`, die Vertrauensliste oder die Bestätigung änderst: `.claude/rules/versand-api.md`.
-- Bevor du den GUI-Smoke oder den E2E-Lauf fährst oder änderst: `.claude/rules/gui-smoke.md`, `docs/SMOKE.md`, `../.claude/rules/gui-smoke-treiber.md`, `../.claude/rules/obsidian-instanz.md`, `../.claude/rules/cdp-lock.md`, `../.claude/rules/staging-vaults.md`.
-- Bevor du README-Bilder aufnimmst: `docs/images/README.md`, `../.claude/rules/readme-shots.md`, Skill `readme-shots`.
+- Bevor du den GUI-Smoke oder den E2E-Lauf fährst oder änderst: `.claude/rules/gui-smoke.md`, `docs/SMOKE.md`, `../../.claude/rules/gui-smoke-treiber.md`, `../../.claude/rules/obsidian-instanz.md`, `../../.claude/rules/cdp-lock.md`, `../../.claude/rules/staging-vaults.md`.
+- Bevor du README-Bilder aufnimmst: `docs/images/README.md`, `../../.claude/rules/readme-shots.md`, Skill `readme-shots`.
 - Bevor du eine Entscheidung „bewusst so“ übernimmst: `docs/internal/decisions.md`.
-- Bevor du `styles.css` oder UI änderst: `../.claude/rules/store-css.md`, `../.claude/rules/ui-bausteine.md`, `../UI-STANDARD.md`.
-- Vor einem Release oder einer Store-Einreichung: `../.claude/rules/release-und-store.md`, Skills `plugin-release-setup` und `store-rescan`.
-- Dach-Regeln gelten: `../AGENTS.md` (Kit-first, Release über `../tools/release/`, Store-Flow, CDP-Lock vor jedem Zugriff auf ein laufendes Obsidian).
+- Bevor du `styles.css` oder UI änderst: `../../.claude/rules/store-css.md`, `../../.claude/rules/ui-bausteine.md`, `../../UI-STANDARD.md`.
+- Vor einem Release oder einer Store-Einreichung: `../../.claude/rules/release-und-store.md`, Skills `plugin-release-setup` und `store-rescan`.
+- Dach-Regeln gelten: `../../AGENTS.md` (Kit-first, Release über `../../tools/release/`, Store-Flow, CDP-Lock vor jedem Zugriff auf ein laufendes Obsidian).
 
 ## Memory
 

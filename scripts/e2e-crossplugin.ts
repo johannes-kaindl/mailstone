@@ -46,8 +46,8 @@
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { attachTo, beimAbbruch, bereiteInstanzVor, clearNotices, clickReal, installiereAbbruch, istAbgebrochen, notices, requireVisible, type Cdp } from "../../tools/obsidian-cdp/cdp.js";
-import { requireEigenerBuild } from "../../tools/obsidian-cdp/vault.js";
+import { attachTo, beimAbbruch, bereiteInstanzVor, clearNotices, clickReal, installiereAbbruch, istAbgebrochen, notices, requireVisible, type Cdp } from "../../../tools/obsidian-cdp/cdp.js";
+import { requireEigenerBuild } from "../../../tools/obsidian-cdp/vault.js";
 
 const REPO_ROOT = resolve(fileURLToPath(new URL(".", import.meta.url)));
 const PLUGIN_ID = "mailstone";

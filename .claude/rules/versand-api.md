@@ -15,7 +15,7 @@ paths:
 
 Gotchas zu `plugin.api` und zum Zustimmungs-Tor.
 
-`plugin.api` bietet fremden Plugins Mail-Versand an (`src/vendor/kit-app/mailstone/obsidian/plugin-api.ts`, `createMailstoneApi`). Ein nicht gelistetes Plugin löst ein Bestätigungs-Modal aus; *„Senden und immer erlauben"* trägt es in `settings.trustedSenders` ein, danach sendet es still. Spec: `$VAULT/25_Coding/mailstone/_SDD/2026-09-06-versand-api-design.md`.
+`plugin.api` bietet fremden Plugins Mail-Versand an (`src/vendor/kit-app/mailstone/obsidian/plugin-api.ts`, `createMailstoneApi`). Ein nicht gelistetes Plugin löst ein Bestätigungs-Modal aus; *„Senden und immer erlauben"* trägt es in `settings.trustedSenders` ein, danach sendet es still. Spec: `$VAULT/25_Coding/obsidian-plugins/mailstone/_SDD/2026-09-06-versand-api-design.md`.
 
 **Das Anbieter-Muster der Dach-`REGISTRY.md` sagt in Punkt (6) „kein Zustimmungs-Tor"** — mit der Begründung, wer die API rufen könne, habe ohnehin vollen Vault-Zugriff. **Diese Begründung setzt voraus, dass die API nichts anbietet, was der Aufrufer nicht ohnehin hätte.** Bei `vault-rag` (Retrieval) und `local-image-generator` (lokale Bilderzeugung) trifft das zu. Hier nicht: die API gibt Zugriff auf ein **authentifiziertes SMTP-Konto**, dessen Zugangsdaten im Schlüsselbund von mailstone liegen — eine Rechteerweiterung, kein Convenience-Wrapper. Die tragende Achse von (6) lautet deshalb präzisiert: **ein Tor ist überflüssig, wo die API nur bündelt, was der Aufrufer schon darf — und nötig, wo sie ihm etwas Neues gibt.**
 
