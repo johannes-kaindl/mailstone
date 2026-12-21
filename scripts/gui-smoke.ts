@@ -63,10 +63,10 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { attachTo, beimAbbruch, bereiteInstanzVor, clearNotices, clickReal, istAbgebrochen, pollUntil, releaseAlwaysOnTop, requireVisible, schliesseDialog, schliesseEinstellungen, type Cdp } from "../../../tools/obsidian-cdp/cdp.js";
-import { createBilanz, parseArgs, runDriver } from "../../../tools/obsidian-cdp/bilanz.js";
-import { requireEigenerBuild } from "../../../tools/obsidian-cdp/vault.js";
-import { capture } from "../../../tools/obsidian-cdp/shot.js";
+import { attachTo, beimAbbruch, bereiteInstanzVor, clearNotices, clickReal, istAbgebrochen, pollUntil, releaseAlwaysOnTop, requireVisible, schliesseDialog, schliesseEinstellungen, type Cdp } from "../../tools/obsidian-cdp/cdp.js";
+import { createBilanz, parseArgs, runDriver } from "../../tools/obsidian-cdp/bilanz.js";
+import { requireEigenerBuild } from "../../tools/obsidian-cdp/vault.js";
+import { capture } from "../../tools/obsidian-cdp/shot.js";
 
 // `import.meta.url` zeigt nach dem esbuild-Buendeln auf `.gui-smoke.mjs` im Repo-Root
 // (esbuild schreibt `outfile` ohne Pfadpraefix dorthin, s. package.json), NICHT auf
