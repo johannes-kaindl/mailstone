@@ -1,7 +1,6 @@
-// vendored from obsidian-kit@0.159.2, src/apps/mailstone/obsidian/command-i18n.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/mailstone/obsidian/command-i18n.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // uebernommen aus calendar-notes/src/obsidian/command-i18n.ts, 2026-08-30
 import { tOr } from "../../../code-kit/i18n";
-import type { FieldSchema } from "../core/commands/schema";
 import type { CommandDescriptor, ContextErrorCode, MailCommandPlan } from "../core/commands/types";
 
 export function trTitle(d: CommandDescriptor): string {
@@ -14,11 +13,6 @@ export function trDescription(d: CommandDescriptor): string {
 
 export function tr(d: CommandDescriptor): { title: string; description: string } {
   return { title: trTitle(d), description: trDescription(d) };
-}
-
-export function trFieldDescription(field: FieldSchema): string | undefined {
-  if (!field.descriptionKey) return field.description;
-  return tOr(field.descriptionKey, field.description ?? "");
 }
 
 export function trPlan(plan: MailCommandPlan): string {

@@ -1,8 +1,9 @@
-// vendored from obsidian-kit@0.159.2, src/obsidian/attachment-targets.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/obsidian/attachment-targets.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Anhänge (Name und Bytes) auf Ziele im Anhang-Ordner auflösen, ohne etwas zu schreiben. Herkunft: App `mailstone` `obsidian/attachment-targets.ts` (gehoben Welle 48, D19).
 // Unterschiede zur Vorlage, je mit Grund: (1) Eingabe `{key,name,data}[]` statt der Mail, inline-Teile filtert der Aufrufer; (2) Namen werden ohne Groß-/Kleinschreibung verglichen (Fehler der Vorlage:
 // `Rechnung.pdf` und `rechnung.pdf` im selben Lauf bekamen auf macOS, Windows und iOS zwei Ziele, die dieselbe Datei sind, das zweite Schreiben scheiterte);
-// (3) `/` und `\` im Namen werden zu `_` (ein fremder Name legt keinen Unterordner an).
+// (3) `/` und `\` im Namen werden zu `_` (ein fremder Name legt keinen Unterordner an);
+// (4) führende Punkte werden zu `_` (versteckte Dateien indiziert Obsidian nicht, `createExclusive` lehnt sie ab und die Notiz entstünde nie).
 import { normalizePath, type App, type TFile } from "obsidian";
 import { bytesEqual } from "../code-kit/bytes-equal";
 import { foldCase } from "../code-kit/fold-case";
@@ -48,7 +49,7 @@ export function createAttachmentTargetResolver(app: App): AttachmentTargetResolv
   return async (items, notePath) => {
     const out = new Map<string, AttachmentTarget>();
     for (const item of items) {
-      const name = item.name.replace(/[\\/]/g, "_");
+      const name = item.name.replace(/[\\/]/g, "_").replace(/^\.+/, "_");
       const free = await app.fileManager.getAvailablePathForAttachment(name, notePath);
       const blank = joinVaultPath(vaultDirname(free), name);
       // Wiederverwenden: der blanke Name gehört schon dieser Datei (im Vault oder von diesem Lauf).

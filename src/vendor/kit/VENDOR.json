@@ -1,7 +1,7 @@
 {
   "source": "obsidian-kit",
-  "version": "0.159.2",
-  "sha": "68b3191",
-  "vendored": "image-generation-api.ts, link-sources.ts, tasknotes-source.ts, frontmatter.ts, frontmatter-patch.ts, vault-path.ts, pseudonymizer-source.ts, image-gen-provider.ts, ocr-provider.ts, describe-provider.ts, link-target.ts, vault-crews-source.ts, filename-sanitizer-source.ts, plugin-id.ts, vault-write-guard.ts, block-writer.ts, note-edit.ts, link-retarget.ts, drawpad-provider.ts, calendar-notes-source.ts, caller-grants.ts, output-target.ts, shared-settings.ts, socket-transport.ts, tasknotes-provider.ts, tool-provider.ts, pseudonymize-mode.ts",
+  "version": "0.160.0",
+  "sha": "4e7ead8",
+  "vendored": "image-generation-api.ts, link-sources.ts, tasknotes-source.ts, frontmatter.ts, frontmatter-patch.ts, vault-path.ts, pseudonymizer-source.ts, image-gen-provider.ts, ocr-provider.ts, describe-provider.ts, link-target.ts, vault-crews-source.ts, filename-sanitizer-source.ts, plugin-id.ts, vault-write-guard.ts, block-writer.ts, note-edit.ts, link-retarget.ts, drawpad-provider.ts, calendar-notes-source.ts, caller-grants.ts, output-target.ts, shared-settings.ts, socket-transport.ts, tasknotes-provider.ts, tool-provider.ts, pseudonymize-mode.ts, schema-i18n.ts",
   "license": "AGPL-3.0-or-later"
 }

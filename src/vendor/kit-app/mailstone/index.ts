@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.159.2, src/apps/mailstone/index.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/mailstone/index.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Mailstone als App im Kit: Mail als Vault-Notiz (IMAP-Allowlist-Ordner, Sync, Posteingang, Kommandos, SMTP-Versand, Plugin-API v1, CLI-Aktionen).
  *  Das Plugin im Repo trägt nur Manifest, `main.ts` (Klasse `extends Plugin`, ruft `mountMailstone`) und `styles.css` (erzeugt aus `MAILSTONE_CSS` und den Kit-Konstanten).
  *  Netzwerkfunktionen laufen nur am Desktop: `tls`/`net` kommen per `desktopRequire` aus dem Kit-Baustein `obsidian/node-socket`.
@@ -10,6 +10,7 @@ import type { RunState } from "./core/sync/run-state";
 import type { SyncService } from "./core/sync/service";
 import { MailstoneApp } from "./obsidian/app";
 import type { BusyGuard } from "../../code-kit/busy-guard";
+import { watchExternalSettings } from "../../kit-obsidian/external-settings";
 
 export { MailstoneApp } from "./obsidian/app";
 export type { MailstoneApi } from "./core/api/types";
@@ -32,13 +33,14 @@ export async function mountMailstone(plugin: Plugin): Promise<MailstoneApp> {
     api: { get: () => app.api, configurable: true },
     settings: { get: () => app.settings, set: (v: MailstoneSettings) => { app.settings = v; }, configurable: true },
     saveSettings: { value: () => app.saveSettings(), configurable: true },
-    // Obsidian ruft die Methode am Plugin, wenn `data.json` von aussen geschrieben wurde.
-    onExternalSettingsChange: { value: () => app.onExternalSettingsChange(), configurable: true },
     runState: { get: () => app.runState, configurable: true },
     busy: { get: () => app.busy, configurable: true },
     syncService: { get: () => app.syncService, configurable: true },
   });
   plugin.register(() => app.unload());
+  // Vor dem ersten loadData: Sync vom anderen Gerät neu einlesen (Kit `external-settings`).
+  const external = watchExternalSettings(plugin, () => app.settings, (data) => { app.reloadSettings(data); });
   await app.load();
+  external.ready();
   return app;
 }

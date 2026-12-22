@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.159.2, src/apps/mailstone/obsidian/command-flow.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/mailstone/obsidian/command-flow.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { TFile, normalizePath, type App } from "obsidian";
 import { parseEml } from "../core/mime/parse";
 import { emlPathFor, verifyEml } from "../core/commands/eml";
@@ -12,9 +12,11 @@ import type { OriginalFacts } from "../core/transform/original-facts";
 import type { RestorePort } from "../core/transform/restore";
 import type { ParsedMail } from "../../../code-kit/eml-parse";
 import { noMailText } from "./transform-text";
-import { SchemaFormModal } from "./modals/schema-form-modal";
+import { pickSchemaForm, type SchemaFormOptions } from "../../../kit-obsidian/schema-form-modal";
+import { t } from "../../../code-kit/i18n";
 import { previewMailPlan } from "./modals/plan-preview-modal";
 import { trTitle } from "./command-i18n";
+import { trFieldDescription } from "../../../kit/schema-i18n";
 import { probeEml } from "./eml-probe";
 import { threadRefsFor } from "./thread-index";
 import { findMailNotes, type ZoneHashStore } from "./vault-notes";
@@ -201,12 +203,14 @@ export async function buildContext(
     // die Vault-Zugriffe aber mit (M3b-Nachlese, geparkter Befund 5).
     if (descriptor.needs.attachments) {
       for (const a of parsed.attachments.filter((x) => !x.inline)) {
-        const frei = await app.fileManager.getAvailablePathForAttachment(a.name, file.path);
+        // Fuehrende Punkte wie im Kit (`attachment-targets`): versteckte Dateien indiziert Obsidian nicht, das Anlegen scheiterte.
+        const name = a.name.replace(/^\.+/, "_");
+        const frei = await app.fileManager.getAvailablePathForAttachment(name, file.path);
         attachmentPaths.set(a.name, frei);
         // Weicht Obsidian auf "<stamm> 1" aus, liegt am blanken Namen bereits eine Datei. Deren
         // Bytes braucht `plan()`, um zu entscheiden, ob es DIESELBE Anlage ist (dann wird sie
         // verlinkt) oder eine gleichnamige andere (dann entsteht die zweite Datei).
-        const blank = joinVaultPath(vaultDirname(frei), a.name);
+        const blank = joinVaultPath(vaultDirname(frei), name);
         if (blank === frei) continue;
         const da = app.vault.getFileByPath(normalizePath(blank));
         if (da) vorhandeneAnhaenge.set(a.name, { path: blank, data: new Uint8Array(await app.vault.readBinary(da)) });
@@ -289,6 +293,11 @@ export async function planCommand(
   return { kind: "planned", plan: planned.plan };
 }
 
+/** Das Kommando-Formular fuer den Kit-Dialog: Feldnamen bleiben die Schluessel, Beschreibungen uebersetzt. */
+export function commandFormOptions(descriptor: CommandDescriptor, schema: ObjectSchema): SchemaFormOptions {
+  return { title: trTitle(descriptor), schema, cls: "mailstone", strings: { cancel: t("form.cancel"), submit: t("form.submit") }, fieldDescription: trFieldDescription };
+}
+
 /**
  * Die volle Kette: Plan (`planCommand`) → Vorschau → ausfuehren. Jeder Abbruch durch den Nutzer ist `cancelled`, kein Fehler.
  */
@@ -303,7 +312,7 @@ export async function runCommand(
   // Fallback zu verlassen. `buildContext` nimmt die Datei ohnehin schon als Parameter.
   file: TFile | null = deps.app.workspace.getActiveFile(),
 ): Promise<RunResult> {
-  const planned = await planCommand(deps, descriptor, file, (schema) => new SchemaFormModal(deps.app, trTitle(descriptor), schema).pick());
+  const planned = await planCommand(deps, descriptor, file, (schema) => pickSchemaForm(deps.app, commandFormOptions(descriptor, schema)));
   if (planned.kind !== "planned") return planned;
 
   const go = await previewMailPlan(deps.app, planned.plan);

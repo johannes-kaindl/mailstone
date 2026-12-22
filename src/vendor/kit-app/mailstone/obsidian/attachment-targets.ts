@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.159.2, src/apps/mailstone/obsidian/attachment-targets.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/mailstone/obsidian/attachment-targets.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { App } from "obsidian";
 import type { AttachmentResolver } from "../core/mirror/attachments";
 import { createAttachmentTargetResolver, type AttachmentInput } from "../../../kit-obsidian/attachment-targets";

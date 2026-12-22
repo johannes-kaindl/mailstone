@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.159.2, src/obsidian/plugin-host.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/obsidian/plugin-host.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Schmaler Zugriff auf `app.plugins` (Welle 47, E4): installiert, aktiv, Manifest-Name, ab- und einschalten, neu laden. `app.plugins` steht nicht in `obsidian.d.ts` (undokumentiert, BRAT-erprobt):
 // vor jedem Zugriff ein Formcheck, Register zählen nur mit EIGENEN Schlüsseln (`__proto__`, `constructor`, `toString` sind nie installiert), Methoden werden vorher auf `function` geprüft.
 // Vorlage: settings-assistant `obsidian/plugin-host.ts` (selbst aus anysource-sideloader `installer.ts`). Weitere Leser: hypertext-exporter, diachronic, mailstone. Die `api` eines Plugins liest `readPluginApi`.

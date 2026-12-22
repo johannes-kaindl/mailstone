@@ -1,4 +1,4 @@
-// vendored from code-kit@0.129.2, src/ts/pure/smtp-client.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.131.0, src/ts/pure/smtp-client.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** SMTP submission (RFC 5321) as a state machine over a `SocketTransport`: greeting, EHLO, optional STARTTLS, AUTH PLAIN, MAIL FROM,
  *  RCPT TO per recipient, DATA, QUIT; {@link smtpProbe} stops after AUTH. Read timeouts are the transport's.
  *

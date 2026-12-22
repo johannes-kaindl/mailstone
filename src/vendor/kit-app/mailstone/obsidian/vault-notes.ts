@@ -1,6 +1,7 @@
-// vendored from obsidian-kit@0.159.2, src/apps/mailstone/obsidian/vault-notes.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/mailstone/obsidian/vault-notes.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { MARKER_FIELDS } from "../core/mirror/markers";
 import { normalizePath, TFile, type App } from "obsidian";
+import { createExclusive } from "../../../kit-obsidian/path-reservation";
 import type { NotePlan } from "../core/mirror/plan";
 import type { PlanExecutionResult, PlanExecutor, ZoneHashStore } from "../core/mirror/execute";
 import type { MailIndex } from "../core/mirror/apply";
@@ -24,6 +25,29 @@ async function ensureFolder(app: App, path: string): Promise<void> {
 }
 
 const dirOf = vaultDirname;
+
+/** Anlegen am geplanten Pfad, ohne je zu ueberschreiben (Kit `createExclusive`); belegt oder gerade von einem anderen Aufruf angelegt zaehlt als
+ *  Fehler dieses Plans. Nicht `createNote`: `emlPath` und die Links der Notiz haengen am geplanten Pfad. */
+async function createAt(app: App, path: string, data: string | ArrayBuffer): Promise<void> {
+  if ((await createExclusive(app, path, data)) === null) throw new Error(`Datei existiert bereits: ${path}`);
+}
+
+/** `vault.process` gibt den BOM mit, `vault.read` (und damit jeder Plan und der Zeilenleser) nicht. */
+const withoutBom = (text: string): string => text.replace(/^\uFEFF/, "");
+
+/** Die Frontmatter-Felder auf dem Stand im Augenblick des Schreibens setzen. `false`: der zeilenweise Weg kann das Feld nicht. */
+async function patchFields(app: App, file: TFile, patch: (existing: string) => { ok: true; content: string } | { ok: false }): Promise<boolean> {
+  let done = true;
+  await app.vault.process(file, (raw) => {
+    const existing = withoutBom(raw);
+    const set = patch(existing);
+    done = set.ok;
+    // Scheitert der zeilenweise Weg, geht der BOM trotzdem weg: sonst setzte der Rueckfall `processFrontMatter` einen zweiten Block davor.
+    if (!set.ok) return existing;
+    return set.content === existing ? raw : set.content;
+  });
+  return done;
+}
 
 /** Ein Plan, dessen Ziel nicht (mehr) als Datei aufzufinden ist — z. B. weil die Notiz
  *  zwischen Planung und Ausfuehrung umbenannt oder geloescht wurde. */
@@ -57,10 +81,10 @@ export function vaultPlanExecutor(app: App, hashes: ZoneHashStore, wrote: PlanWr
             await ensureFolder(app, dirOf(p.path));
             if (p.emlPath !== null) {
               await ensureFolder(app, dirOf(p.emlPath));
-              await app.vault.createBinary(normalizePath(p.emlPath), new Uint8Array(p.eml).buffer);
+              await createAt(app, p.emlPath, new Uint8Array(p.eml).buffer);
               wrote(p.emlPath, new Uint8Array(p.eml).buffer);
             }
-            await app.vault.create(normalizePath(p.path), p.content);
+            await createAt(app, p.path, p.content);
             wrote(p.path, p.content);
             hashes.set(p.mailId, p.zoneHash);
             created++;
@@ -70,15 +94,17 @@ export function vaultPlanExecutor(app: App, hashes: ZoneHashStore, wrote: PlanWr
             // Der Plan kann aelter sein als der Schreibvorgang — zwischen Lesen (buildContext)
             // und hier lag ein unbeschraenktes Formular-/Vorschau-Modal. Wenn der Aufrufer den
             // Inhalt mitgegeben hat, den der Plan voraussetzt, wird nur geschrieben, wenn die
-            // Datei ihn noch genauso hat; sonst waere dies ein Lost Update (M3b-Nachlese, Fund 2).
-            if (p.expectedContent !== undefined) {
-              const current = await app.vault.read(f);
-              if (current !== p.expectedContent) {
-                skipped.push({ kind: "skip", path: p.path, mailId: p.mailId, reason: "content-changed" });
-                continue;
-              }
+            // Datei ihn noch genauso hat; sonst waere dies ein Lost Update (M3b-Nachlese, Fund 2). Verglichen wird innerhalb von
+            // `vault.process`, sonst faende eine Aenderung zwischen Vergleich und Schreiben keine Beachtung.
+            let stale = false;
+            await app.vault.process(f, (current) => {
+              stale = p.expectedContent !== undefined && withoutBom(current) !== p.expectedContent;
+              return stale ? current : p.content;
+            });
+            if (stale) {
+              skipped.push({ kind: "skip", path: p.path, mailId: p.mailId, reason: "content-changed" });
+              continue;
             }
-            await app.vault.modify(f, p.content);
             wrote(p.path, p.content);
             hashes.set(p.mailId, p.zoneHash);
             updated++;
@@ -89,11 +115,7 @@ export function vaultPlanExecutor(app: App, hashes: ZoneHashStore, wrote: PlanWr
             // als YAML und schreibt ihn komplett neu — Kommentare gehen dabei verloren und die
             // Formatierung fremder Felder wird umgeschrieben (an einem echten Postfach gemessen,
             // M3-Nachlese 2026-08-30). Dieselbe Zurueckhaltung uebt der Rest des Moduls schon.
-            const vorher = await app.vault.read(f);
-            const gesetzt = setFrontmatterField({ existing: vorher, key: p.stateField, value: p.state });
-            if (gesetzt.ok) {
-              if (gesetzt.changed) await app.vault.modify(f, gesetzt.content);
-            } else {
+            if (!(await patchFields(app, f, (existing) => setFrontmatterField({ existing, key: p.stateField, value: p.state })))) {
               // Rueckfall fuer den einen Fall, den der zeilenweise Weg nicht kann: das Feld liegt
               // als Block-Skalar vor. Dann ist eine Re-Serialisierung besser als ein stiller
               // Nicht-Schreibvorgang — der Zustand einer Notiz darf nicht an ihrer Formatierung
@@ -110,14 +132,12 @@ export function vaultPlanExecutor(app: App, hashes: ZoneHashStore, wrote: PlanWr
             if (!f) { skipped.push(missingTarget(p)); continue; }
             // Wahrheitswerte als YAML-Literal: als Text („"true"“) griffe kein Bases-Filter auf die Checkbox.
             const flags = Object.entries(p.values).filter(([, v]) => typeof v === "boolean");
-            const gesetzt = setFrontmatterFields({
-              existing: await app.vault.read(f),
+            const patched = await patchFields(app, f, (existing) => setFrontmatterFields({
+              existing,
               values: Object.fromEntries(Object.entries(p.values).filter(([, v]) => typeof v !== "boolean")),
               literals: Object.fromEntries(flags.map(([k, v]) => [k, String(v)])),
-            });
-            if (gesetzt.ok) {
-              if (gesetzt.changed) await app.vault.modify(f, gesetzt.content);
-            } else {
+            }));
+            if (!patched) {
               await app.fileManager.processFrontMatter(f, (fm: Record<string, unknown>) => { Object.assign(fm, p.values); });
             }
             stateChanged++;
@@ -138,10 +158,7 @@ export function vaultPlanExecutor(app: App, hashes: ZoneHashStore, wrote: PlanWr
                 await app.fileManager.renameFile(eml, emlTarget);
               }
             }
-            const gesetzt = setFrontmatterFields({ existing: await app.vault.read(f), values });
-            if (gesetzt.ok) {
-              if (gesetzt.changed) await app.vault.modify(f, gesetzt.content);
-            } else {
+            if (!(await patchFields(app, f, (existing) => setFrontmatterFields({ existing, values })))) {
               await app.fileManager.processFrontMatter(f, (fm: Record<string, unknown>) => { Object.assign(fm, values); });
             }
             stateChanged++;
@@ -165,7 +182,7 @@ export function writeAttachment(app: App): (path: string, data: Uint8Array) => P
     const p = normalizePath(path);
     const dir = vaultDirname(p);
     if (dir !== "") await ensureFolder(app, dir);
-    await app.vault.createBinary(p, new Uint8Array(data).buffer);
+    await createAt(app, p, new Uint8Array(data).buffer);
   };
 }
 

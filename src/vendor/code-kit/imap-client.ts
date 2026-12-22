@@ -1,4 +1,4 @@
-// vendored from code-kit@0.129.2, src/ts/pure/imap-client.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.131.0, src/ts/pure/imap-client.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** IMAP client (RFC 3501, subset) as a state machine over a `SocketTransport`: CAPABILITY, then AUTHENTICATE PLAIN (only with SASL-IR,
  *  otherwise LOGIN), EXAMINE, UID SEARCH, UID FETCH, LOGOUT. Reading is read-only: EXAMINE instead of SELECT, BODY.PEEK instead of
  *  BODY, so a sync never sets `\\Seen`. Writing (SELECT, UID MOVE, UID COPY) needs {@link imapConnectWritable}; `append` is on both.
@@ -65,6 +65,8 @@ export interface ImapConnectOptions {
 }
 
 export interface ImapReadSession {
+  /** Protocol words this client knows (`IMAP4REV1`, `IMAP4REV2`, `AUTH=PLAIN`, `SASL-IR`, `LOGINDISABLED`, `STARTTLS`,
+   *  `MOVE`, `UIDPLUS`), upper case; anything else the server announces is dropped. */
   readonly capabilities: string[];
   examine(mailbox: string): Promise<{ ok: true; uidValidity: number; exists: number } | { ok: false; code: ImapErrorCode; detail: string }>;
   uidSearchAll(): Promise<number[]>;
@@ -140,6 +142,11 @@ function pushUntagged(untagged: ImapResponse[], r: ImapResponse): void {
 
 /** Capabilities the write session asks for; extend this together with a new `capabilities.includes` there. */
 const READ_AFTER_AUTH: ReadonlySet<string> = new Set(["MOVE", "UIDPLUS"]);
+/** The only words `session.capabilities` can hold. A server knows the password from earlier sessions and can spell it as a
+ *  capability also before the login, so nothing it writes there is passed on unless it is one of these protocol words. */
+const SESSION_CAPABILITIES: ReadonlySet<string> = new Set([
+  "IMAP4REV1", "IMAP4REV2", "AUTH=PLAIN", "SASL-IR", "LOGINDISABLED", "STARTTLS", ...READ_AFTER_AUTH,
+]);
 
 class Connection {
   private counter = 0;
@@ -415,7 +422,7 @@ async function runConnect(transport: SocketTransport, opts: ImapConnectOptions):
     // capabilities this client reads are taken over.
     const fromAuth = [...capabilitiesFrom(auth.untagged), ...capabilitiesFromCode(auth.text)].filter((c) => READ_AFTER_AUTH.has(c));
     const all = new Set([...capabilities, ...fromAuth]);
-    return { ok: true, conn, capabilities: [...all] };
+    return { ok: true, conn, capabilities: [...all].filter((c) => SESSION_CAPABILITIES.has(c)) };
   } catch (e) {
     if (e instanceof NetError) return { ok: false, code: e.code, detail: e.message };
     throw e;

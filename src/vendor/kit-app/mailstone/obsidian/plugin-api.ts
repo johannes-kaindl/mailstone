@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.159.2, src/apps/mailstone/obsidian/plugin-api.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/mailstone/obsidian/plugin-api.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { findGrant } from "../../../kit/caller-grants";
 import { MAILSTONE_API_VERSION, type ApiSendRequest, type ApiSendResult, type ApiStatus,
          type MailstoneApi, type TrustedSender } from "../core/api/types";

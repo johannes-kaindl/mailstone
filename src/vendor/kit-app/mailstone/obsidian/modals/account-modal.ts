@@ -1,6 +1,6 @@
-// vendored from obsidian-kit@0.159.2, src/apps/mailstone/obsidian/modals/account-modal.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/mailstone/obsidian/modals/account-modal.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Konto-Editor: feste Felder statt Schema-Formular (Muster fuer das Layout, nicht fuer die
-// Deklarativitaet: `SchemaFormModal` aus calendar-notes) — ein imperatives Modal ist hier zulaessig,
+// Deklarativitaet: `SchemaFormModal` des Kits) — ein imperatives Modal ist hier zulaessig,
 // die `settings-tab/prefer-setting-definitions`-Regel des Store-Scanners betrifft nur den Settings-
 // TAB (getSettingDefinitions), nicht Modals.
 import { ButtonComponent, Modal, Notice, Setting, type App, Platform } from "obsidian";

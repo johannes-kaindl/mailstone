@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.159.2, src/apps/mailstone/obsidian/relink-run.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/mailstone/obsidian/relink-run.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { normalizePath, type App } from "obsidian";
 import type { RelinkHead, RelinkRunDeps } from "../core/mirror/relink-run";
 import type { MailProfile } from "../core/mirror/profile";
@@ -6,7 +6,7 @@ import type { ZoneHashStore } from "./vault-notes";
 
 /** Lesen fuer das Nachverlinken nach einem Sync-Lauf (Vorspann zu A3). Die Koepfe kommen aus dem
  *  Metadata-Cache, der Inhalt wird erst gelesen, wenn der Kern einen Treffer meldet. Geschrieben wird
- *  ueber den `PlanExecutor` des Laufs: sein `update` mit `expectedContent` ruft `vault.modify` nur,
+ *  ueber den `PlanExecutor` des Laufs: sein `update` mit `expectedContent` schreibt (in `vault.process`) nur,
  *  wenn die Datei noch den gelesenen Inhalt hat. */
 export function vaultRelinkDeps(app: App, profile: () => MailProfile, hashes: ZoneHashStore): RelinkRunDeps {
   return {

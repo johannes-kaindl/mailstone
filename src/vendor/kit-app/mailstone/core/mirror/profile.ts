@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.159.2, src/apps/mailstone/core/mirror/profile.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/mailstone/core/mirror/profile.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { PseudonymizeMode } from "../../../../kit/pseudonymize-mode";
 export type FmVal = string | number | boolean | string[];
 export const MAIL_SERVER_FIELDS = ["title", "date", "time", "from", "to", "cc", "subject", "in_reply_to", "references", "attachments", "richtung"] as const;
@@ -148,7 +148,7 @@ export function identityKeys(p: MailProfile): string[] {
 }
 
 export function fmKeyFor(p: MailProfile, f: MailServerField): string | null {
-  const v = p.fields[f];
+  const v = Object.hasOwn(p.fields, f) ? p.fields[f] : null;
   return typeof v === "string" && v.length > 0 ? v : null;
 }
 

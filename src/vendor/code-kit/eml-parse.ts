@@ -1,4 +1,4 @@
-// vendored from code-kit@0.129.2, src/ts/pure/eml-parse.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.131.0, src/ts/pure/eml-parse.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /**
  * Reads an `.eml` into one normalised shape. The MIME parser is a port: its result has the shape of `postal-mime`'s, so a consumer
  * passes `(bytes) => PostalMime.parse(bytes, { attachmentEncoding: "arraybuffer" })`.

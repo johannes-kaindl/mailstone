@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.159.2, src/apps/mailstone/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/mailstone/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { Notice, Platform, Plugin, TFile } from "obsidian";
 import { hasLegacySettings, loadSettings, onCreateInvalidValues, ownAddressesOf, rawOnCreate, type Account, type MailstoneSettings } from "../core/settings";
 import { STRINGS } from "../strings";
@@ -39,7 +39,6 @@ import { createBusyGuard, type BusyGuard } from "../../../code-kit/busy-guard";
 import { createEmitter, type Emitter, type SyncEmitter } from "../core/sync/events";
 import { createUidCache, type UidCacheStore, type UidCacheData } from "../core/sync/uid-cache";
 import { recordRun, parseRunState, type RunState } from "../core/sync/run-state";
-import { errorMessage } from "../../../code-kit/error-message";
 import { isPlainObject } from "../../../code-kit/settings_schema";
 import { vaultRelinkDeps } from "./relink-run";
 import { threadNotes } from "./thread-index";
@@ -137,22 +136,35 @@ export function syncTargets(accounts: readonly Account[], only?: readonly string
  *  irgendwo zu setzen vergessen wird, verliert Daten still. Der Stand gilt erst NACH erfolgreichem
  *  Schreiben als geschrieben — sonst wuerde eine Aenderung, deren Schreibvorgang scheiterte, beim
  *  naechsten Aufruf uebersprungen. Rueckgabe sagt, ob geschrieben wurde (fuer Tests). */
-export function createPersister<T>(save: (state: T) => Promise<void>, rarely?: { without: (state: T) => unknown; everyMs: number }): (state: T) => Promise<boolean> {
+export function createPersister<T>(save: (state: T) => Promise<void>, rarely?: { without: (state: T) => unknown; everyMs: number }): ((state: T) => Promise<boolean>) & { adopt(onDisk: Partial<T>, unwritten: T): void } {
+  // Schluessel sortiert: verglichen wird der Inhalt. Eine fremde Datei mit anderer Reihenfolge loeste sonst zwischen zwei Geraeten endloses Hin- und Herschreiben aus.
+  const stable = (value: unknown): string => JSON.stringify(value, (_key, v: unknown) => (isPlainObject(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, v[k]])) : v));
   let last: string | null = null;
   let lastRest: string | null = null;
   let lastAt = 0;
-  return async (state: T): Promise<boolean> => {
-    const serialised = JSON.stringify(state);
+  let own: T | null = null;
+  const persist = async (state: T): Promise<boolean> => {
+    const serialised = stable(state);
     if (serialised === last) return false;
-    const rest = rarely ? JSON.stringify(rarely.without(state)) : null;
+    const rest = rarely ? stable(rarely.without(state)) : null;
     // Hat sich nur geaendert, was `without` weglaesst, genuegt ein Schreiben je `everyMs`.
     if (rarely && rest === lastRest && Date.now() - lastAt < rarely.everyMs) return false;
     await save(state);
     last = serialised;
+    own = JSON.parse(serialised) as T;
     lastRest = rest;
     lastAt = Date.now();
     return true;
   };
+  /** Die Datei wurde von aussen geschrieben: ihre Teile in `onDisk` sind ab jetzt Vergleichsstand, die uebrigen bleiben beim letzten eigenen Schreiben (`unwritten`: solange es keines gab).
+   *  Die Schreibdrossel laeuft weiter. */
+  return Object.assign(persist, {
+    adopt(onDisk: Partial<T>, unwritten: T): void {
+      own = { ...(own ?? unwritten), ...onDisk };
+      last = stable(own);
+      lastRest = rarely ? stable(rarely.without(own)) : null;
+    },
+  });
 }
 
 /** So selten schreibt ein Sync-Takt die data.json, wenn sich nur der Zeitpunkt des letzten Abgleichs geaendert hat (Entscheidung 2026-12-10): jedes
@@ -270,6 +282,7 @@ export class MailstoneApp {
   constructor(readonly plugin: Plugin) {}
 
   settings: MailstoneSettings = loadSettings(undefined);
+  private settingTab: MailstoneSettingTab | null = null;
   zoneHashes: Record<string, string> = {};
   runState: RunState = {};
   private lastRun: Record<string, number> = {};
@@ -343,8 +356,7 @@ export class MailstoneApp {
     const secrets = obsidianSecretStore(this.plugin.app);
     // Objektreferenz statt Kopie: this.settings wird nach dieser Stelle im onload() nicht mehr
     // neu zugewiesen (nur Felder darin mutiert), der Tab sieht also stets den aktuellen Stand.
-    this.plugin.addSettingTab(
-      new MailstoneSettingTab(this.plugin.app, this.plugin, {
+    this.settingTab = new MailstoneSettingTab(this.plugin.app, this.plugin, {
         settings: this.settings,
         saveSettings: () => this.saveSettings(),
         secrets,
@@ -353,8 +365,8 @@ export class MailstoneApp {
         setStatusBarVisible: (on) => { this.status.setVisible(on); },
         // Ausdruecklich ohne Ziel-Notiz: der Knopf wirkt auf den Vault, nicht auf die zuletzt aktive Datei.
         runVaultCommand: (descriptor) => { void this.runMailCommand(descriptor, noticeNotifier(), null); },
-      }),
-    );
+      });
+    this.plugin.addSettingTab(this.settingTab);
     const notify = noticeNotifier();
 
     this.sendService = createSendService({
@@ -651,33 +663,33 @@ export class MailstoneApp {
     this.bridge?.unregister();
   }
 
-  /** Obsidian ruft das, wenn `data.json` von aussen geschrieben wurde (Obsidian Sync vom anderen Geraet). Ohne Neuladen schriebe der naechste
+  /** `data.json` wurde von aussen geschrieben (Obsidian Sync vom anderen Geraet; Kit `external-settings`, dort das Lesen). Gespeichert wird hier nicht. Ohne Neuladen schriebe der naechste
    *  Sync-Takt den Stand aus dem Speicher darueber, und die Aenderung vom anderen Geraet (Konto, Regel, vertrauter Absender) waere weg.
    *  Pruefsummen werden vereinigt (aussen gewinnt; eine dort fehlende bleibt, denn „dort geloescht“ und „dort nie angekommen“ sehen gleich aus, und
    *  eine zu Unrecht verworfene naehme der Zone den Schutz vor dem Ueberschreiben, eine zu Unrecht behaltene laesst sie nur stehen), je Konto gilt der juengere Lauf; der UID-Cache ist nur Beschleunigung und bleibt. Eine
    *  unlesbare oder halbe Datei aendert nichts. */
-  async onExternalSettingsChange(): Promise<void> {
-    let raw: Partial<PersistedState> | null;
-    try {
-      raw = (await this.plugin.loadData()) as Partial<PersistedState> | null;
-    } catch (e) {
-      console.warn("[mailstone] data.json changed on disk but could not be read", errorMessage(e));
-      return;
-    }
-    if (!raw || !isPlainObject(raw.settings)) return;
+  reloadSettings(data: Record<string, unknown>): void {
+    const raw = data as Partial<PersistedState>;
+    if (!isPlainObject(raw.settings)) return;
     // Dieselben Objekte weiterverwenden: Einstellungs-Tab und Dienste halten die Referenz.
     const salt = this.settings.vaultSalt;
     Object.assign(this.settings, loadSettings(raw.settings));
     // Eine aeltere data.json ohne Salz behaelt das laufende; ein neues entstuende sonst bei jedem Einlesen und verwaiste die Eintraege.
     const next = ensureVaultSalt(this.settings.vaultSalt || salt);
     this.settings.vaultSalt = next.salt;
-    const adopted = this.adoptSecrets(obsidianSecretStore(this.plugin.app));
+    this.adoptSecrets(obsidianSecretStore(this.plugin.app));
     Object.assign(this.zoneHashes, raw.zoneHashes ?? {});
-    const runs: RunState = { ...this.runState };
+    const ownRuns = this.runState;
+    const runs: RunState = { ...ownRuns };
     for (const [id, run] of Object.entries(parseRunState(raw.runState))) if (run.at > (runs[id]?.at ?? -Infinity)) runs[id] = run;
     this.runState = runs;
+    // Der naechste Speicherlauf schreibt, was bei Einstellungen und Pruefsummen von der fremden Datei abweicht. Laufstand und UID-Cache sind je Geraet andere:
+    // sie von aussen zu uebernehmen liesse zwei Geraete bei jedem Abgleich schreiben.
+    const onDisk = { settings: raw.settings, zoneHashes: raw.zoneHashes ?? {} } as Partial<PersistedState>;
+    this.persist.adopt(onDisk, { settings: this.settings, zoneHashes: this.zoneHashes, uidCache: this.uidCache.data(), runState: ownRuns });
+    this.status.setVisible(this.settings.showStatusBar);
     this.cockpitChanged.emit("changed", undefined);
-    if (adopted || next.changed) await this.saveSettings();
+    this.settingTab?.update();
   }
 
   /** Alte Passwort-Eintraege unter die feste Kennung je Konto und Vault legen; `true`, wenn sich die Konten geaendert haben. */

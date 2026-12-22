@@ -1,7 +1,7 @@
 {
   "source": "obsidian-kit",
-  "version": "0.159.2",
-  "sha": "68b3191",
-  "vendored": "choice-modal.ts, settings_walker.ts, folder-suggest.ts, confirm.ts, hub.ts, secrets.ts, help-setting.ts, status-bar-item.ts, setting-body-host.ts, plugin-api.ts, capability-apis.ts, pseudonymizer-call.ts, pseudonymizer-call-strings.ts, segmented-control.ts, vault-folder.ts, resolve-link.ts, open-note.ts, plugin-settings.ts, sidebar-view.ts, pick-note.ts, safe-file-name.ts, cli-actions.ts, plan-card.ts, field-diff-modal.ts, status-indicator.ts, run-snapshot.ts, non-utf8-linkers.ts, file-snapshot.ts, path-reservation.ts, write-ports.ts, plugin-language.ts, settings-overview.ts, pseudonymizer-batch.ts, run-restore-modal.ts, snapshot-strings.ts, export-progress.ts, attachment-targets.ts, consent-modal.ts, desktop-require.ts, node-socket.ts, plugin-host.ts, replace-file-safely.ts, secret-link.ts, secret-setting.ts, setting-status.ts, shared-settings.ts",
+  "version": "0.160.0",
+  "sha": "4e7ead8",
+  "vendored": "choice-modal.ts, settings_walker.ts, folder-suggest.ts, confirm.ts, hub.ts, secrets.ts, help-setting.ts, status-bar-item.ts, setting-body-host.ts, plugin-api.ts, capability-apis.ts, pseudonymizer-call.ts, pseudonymizer-call-strings.ts, segmented-control.ts, vault-folder.ts, resolve-link.ts, open-note.ts, plugin-settings.ts, sidebar-view.ts, pick-note.ts, safe-file-name.ts, cli-actions.ts, plan-card.ts, field-diff-modal.ts, status-indicator.ts, run-snapshot.ts, non-utf8-linkers.ts, file-snapshot.ts, path-reservation.ts, write-ports.ts, plugin-language.ts, settings-overview.ts, pseudonymizer-batch.ts, run-restore-modal.ts, snapshot-strings.ts, export-progress.ts, attachment-targets.ts, consent-modal.ts, desktop-require.ts, node-socket.ts, plugin-host.ts, replace-file-safely.ts, secret-link.ts, secret-setting.ts, setting-status.ts, shared-settings.ts, external-settings.ts, schema-form-modal.ts",
   "license": "AGPL-3.0-or-later"
 }

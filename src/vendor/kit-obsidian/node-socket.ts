@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.159.2, src/obsidian/node-socket.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/obsidian/node-socket.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Node-TCP/TLS-Socket hinter dem `SocketTransport`-Vertrag (Welle 48, D37). Vorlage: mailstone `tls-transport.ts`. Nur Desktop: die Module kommen über `desktopRequire`.
 // Die Zertifikatsprüfung ist nicht abschaltbar (`rejectUnauthorized: true` steht ausdrücklich da). Jeder Fehler bei Verbindung, Handshake oder Grenze zerstört den Socket:
 // ein Aufrufer kann danach nicht im Klartext weiterreden. Grenzen: Zeit je Warten (`timeoutMs`), Länge einer Zeile, Länge eines Byte-Blocks, Puffergröße.
@@ -28,13 +28,14 @@ interface NodeSocketLike {
   destroy(): void;
 }
 
-interface TlsOptions { servername?: string; host?: string; rejectUnauthorized: true; ca?: string[] }
+interface TlsOptions { servername?: string; host?: string; rejectUnauthorized: true; ca?: string[]; checkServerIdentity?: (host: string, cert: unknown) => Error | undefined }
 
 interface NetModule {
   connect(opts: { host: string; port: number }, cb: () => void): NodeSocketLike;
 }
 
 interface TlsModule {
+  checkServerIdentity(host: string, cert: unknown): Error | undefined;
   connect(opts: TlsOptions & ({ host: string; port: number } | { socket: NodeSocketLike }), cb: () => void): NodeSocketLike;
 }
 
@@ -148,8 +149,13 @@ export function nodeSocketTransport(limits: SocketLimits = {}): SocketTransport 
     });
   };
 
-  // RFC 6066 verbietet eine IP als SNI; die Prüfung läuft dann gegen `host`.
-  const tlsOptions = (): TlsOptions => ({ ...(isIpHost(hostName) ? {} : { servername: hostName }), rejectUnauthorized: true, ...(extraCa ? { ca: [extraCa] } : {}) });
+  // RFC 6066 verbietet eine IP als SNI. Node prüfte dann gegen `options.host`, implizit also gegen den verbundenen Host und bei STARTTLS gegen `hostName`;
+  // die eigene Prüfung nennt für beide Wege denselben Namen (`servername`, sonst `host`).
+  const tlsOptions = (tlsModule: TlsModule): TlsOptions => ({
+    ...(isIpHost(hostName) ? { checkServerIdentity: (_host: string, cert: unknown) => tlsModule.checkServerIdentity(hostName, cert) } : { servername: hostName }),
+    rejectUnauthorized: true,
+    ...(extraCa ? { ca: [extraCa] } : {}),
+  });
 
   /** Wartet auf einen Node-Rückruf, höchstens `timeoutMs`. */
   const within = (what: string, start: (done: (error?: NetError) => void) => void): Promise<void> =>
@@ -221,7 +227,7 @@ export function nodeSocketTransport(limits: SocketLimits = {}): SocketTransport 
           done();
         };
         const s = implicit
-          ? mods.tls.connect({ host: opts.host, port: opts.port, ...tlsOptions() }, connected)
+          ? mods.tls.connect({ host: opts.host, port: opts.port, ...tlsOptions(mods.tls) }, connected)
           : mods.net.connect({ host: opts.host, port: opts.port }, connected);
         s.once("error", (e: Error) => done(new NetError(implicit ? "tls" : "connect", e.message)));
         attach(s);
@@ -239,7 +245,7 @@ export function nodeSocketTransport(limits: SocketLimits = {}): SocketTransport 
       // Vor `tls.connect`: ab hier liest nur noch TLS vom Klartext-Socket.
       plain.removeAllListeners("data");
       await within("TLS handshake", (done) => {
-        const s = mods.tls.connect({ socket: plain, host: hostName, ...tlsOptions() }, () => {
+        const s = mods.tls.connect({ socket: plain, host: hostName, ...tlsOptions(mods.tls) }, () => {
           secure = true;
           done();
         });
