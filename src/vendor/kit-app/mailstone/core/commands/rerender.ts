@@ -1,4 +1,6 @@
-// vendored from obsidian-kit@0.160.0, src/apps/mailstone/core/commands/rerender.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.161.1, src/apps/mailstone/core/commands/rerender.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+import { withoutEmlLink } from "./eml";
+import { isPseudonymizing } from "../mirror/profile";
 import { blockHeadingOf, mergeNote } from "../merge/merge";
 import { renderMessageBlock } from "../render/body";
 import { buildDerivedFrontmatter } from "../render/frontmatter";
@@ -59,7 +61,8 @@ export const RERENDER_COMMAND: CommandDescriptor = {
       volatileKeys: [p.syncedField],
     });
     if (!r.ok) return { ok: false, code: r.code };
-    if (!r.changed) return { ok: false, code: "nothing-to-do" };
+    const content = isPseudonymizing(p) ? withoutEmlLink(r.content) : r.content;
+    if (!r.changed && content === r.content) return { ok: false, code: "nothing-to-do" };
 
     // `mail_synced` steht in jedem Re-Render neu und saehe in der Tabelle wie eine Aenderung
     // aus, die der Nutzer zu verantworten haette — es ist der Zeitstempel des Vorgangs selbst.
@@ -75,7 +78,7 @@ export const RERENDER_COMMAND: CommandDescriptor = {
         summaryKey: "plan.mail.rerender.summary",
         summaryArgs: [changedFields],
         diff,
-        notes: [{ kind: "update", path: ctx.target.path, content: r.content, mailId: ctx.target.mailId, zoneHash: r.zoneHash, expectedContent: ctx.content }],
+        notes: [{ kind: "update", path: ctx.target.path, content, mailId: ctx.target.mailId, zoneHash: r.zoneHash, expectedContent: ctx.content }],
       },
     };
   },

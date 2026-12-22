@@ -1,4 +1,7 @@
-// vendored from obsidian-kit@0.160.0, src/apps/mailstone/obsidian/vault-notes.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.161.1, src/apps/mailstone/obsidian/vault-notes.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+import { linkPointsTo } from "../../../kit/link-target";
+import { MAIL_EML_KEY } from "../core/commands/eml";
+import { wikilinkOf } from "../../../kit/frontmatter";
 import { MARKER_FIELDS } from "../core/mirror/markers";
 import { normalizePath, TFile, type App } from "obsidian";
 import { createExclusive } from "../../../kit-obsidian/path-reservation";
@@ -25,6 +28,12 @@ async function ensureFolder(app: App, path: string): Promise<void> {
 }
 
 const dirOf = vaultDirname;
+
+/** Ob laut `metadataCache.resolvedLinks` eine andere Notiz als `own` auf `path` zeigt. */
+function linkedElsewhere(app: App, path: string, own: readonly string[]): boolean {
+  const index = app.metadataCache.resolvedLinks as Record<string, Record<string, number> | undefined> | undefined;
+  return Object.entries(index ?? {}).some(([source, targets]) => !own.includes(source) && !!targets && Object.prototype.hasOwnProperty.call(targets, path));
+}
 
 /** Anlegen am geplanten Pfad, ohne je zu ueberschreiben (Kit `createExclusive`); belegt oder gerade von einem anderen Aufruf angelegt zaehlt als
  *  Fehler dieses Plans. Nicht `createNote`: `emlPath` und die Links der Notiz haengen am geplanten Pfad. */
@@ -144,7 +153,11 @@ export function vaultPlanExecutor(app: App, hashes: ZoneHashStore, wrote: PlanWr
           } else if (p.kind === "relocate") {
             const f = app.vault.getFileByPath(normalizePath(p.path));
             if (!f) { skipped.push(missingTarget(p)); continue; }
-            const values = { [p.sourceField]: p.source, [p.stateField]: "live" };
+            const values: Record<string, string> = { [p.sourceField]: p.source, [p.stateField]: "live" };
+            // Den Link auf die .eml selbst mitziehen: `renameFile` tut es nur mit „Interne Links automatisch aktualisieren“.
+            const oldLink: unknown = app.metadataCache.getFileCache(f)?.frontmatter?.[MAIL_EML_KEY];
+            const newLink = p.eml && linkPointsTo(oldLink, p.eml.from) && app.vault.getFileByPath(normalizePath(p.eml.from)) ? wikilinkOf(p.eml.to) : null;
+            if (newLink !== null) values[MAIL_EML_KEY] = newLink;
             // Erst umziehen, dann schreiben: scheitert der Umzug, bleibt die alte Herkunft stehen und der naechste Lauf
             // versucht es wieder; scheitert das Schreiben danach, setzt er nur noch die Felder nach.
             if (p.to !== p.path) {
@@ -155,7 +168,10 @@ export function vaultPlanExecutor(app: App, hashes: ZoneHashStore, wrote: PlanWr
               if (p.eml && eml) {
                 const emlTarget = normalizePath(p.eml.to);
                 await ensureFolder(app, dirOf(emlTarget));
-                await app.fileManager.renameFile(eml, emlTarget);
+                // `renameFile` fragt ohne „Interne Links automatisch aktualisieren“ je Link-Ziel per Dialog und haelt den Lauf an. Den eigenen
+                // Link schreibt dieser Zweig selbst; nur wenn eine weitere Notiz auf die .eml zeigt, zieht Obsidian deren Link mit.
+                if (linkedElsewhere(app, eml.path, [p.path, target])) await app.fileManager.renameFile(eml, emlTarget);
+                else await app.vault.rename(eml, emlTarget);
               }
             }
             if (!(await patchFields(app, f, (existing) => setFrontmatterFields({ existing, values })))) {

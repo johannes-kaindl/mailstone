@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.160.0, src/apps/mailstone/core/commands/execute.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.161.1, src/apps/mailstone/core/commands/execute.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { BusyGuard } from "../../../../code-kit/busy-guard";
 import type { PlanExecutor } from "../mirror/execute";
 import type { NotePlan } from "../mirror/plan";
@@ -46,7 +46,9 @@ export async function executeCommandPlan(plan: MailCommandPlan, deps: CommandExe
     }
     let trashed = 0;
     let trashFailed = false;
-    for (const t of plan.trash ?? []) {
+    // Wurde die Notiz uebersprungen (seit der Vorschau geaendert), behaelt sie ihren Link: dann bleibt auch ihre .eml liegen.
+    const kept = new Set(r.skipped.map((p) => p.mailId));
+    for (const t of (plan.trash ?? []).filter((t) => !kept.has(t.mailId))) {
       // Jede Datei einzeln: ein gesperrter Eintrag haelt die uebrigen nicht auf.
       try { await deps.trash(t.path); trashed++; } catch { trashFailed = true; }
     }

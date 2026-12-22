@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.160.0, src/apps/mailstone/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.161.1, src/apps/mailstone/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // The plugin's actions at the Obsidian CLI (`mailstone:<name>`), under the contract of the kit (`cli-actions`).
 // Each action translates parameters into the call the surface makes and the result into an answer: the note commands are planned by
 // `planCommand` (the same way the palette command takes before it shows its preview), the revocation is the one of the settings
@@ -12,6 +12,7 @@ import { ALIGN_THREAD_FIELDS_COMMAND } from "../core/commands/align-thread-field
 import { RESUME_FOLLOWING_COMMAND, STOP_FOLLOWING_COMMAND } from "../core/commands/follow-commands";
 import { RECOMPUTE_THREADS_COMMAND } from "../core/commands/recompute-threads";
 import { RELINK_COMMAND } from "../core/commands/relink";
+import { LINK_EML_COMMAND } from "../core/commands/link-eml";
 import { REMOVE_EML_COMMAND } from "../core/commands/remove-eml";
 import type { CommandDescriptor, ContextErrorCode, MailCommandPlan } from "../core/commands/types";
 import { effectiveSaveEml } from "../core/mirror/profile";
@@ -176,6 +177,11 @@ export function mailCliActions(host: MailCliHost): CliAction[] {
     reviewed(host, RELINK_COMMAND, {
       name: "relink",
       description: "What \"Relink mail threads\" would change: message ids in the reply fields that become wikilinks, across all mail notes.",
+      scope: ["all"],
+    }),
+    reviewed(host, LINK_EML_COMMAND, {
+      name: "link-eml",
+      description: "Which mail notes \"Link stored .eml files\" would give an .eml link (the mail_eml property), across all mail notes.",
       scope: ["all"],
     }),
     reviewed(host, REMOVE_EML_COMMAND, {

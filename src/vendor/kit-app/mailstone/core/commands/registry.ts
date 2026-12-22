@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.160.0, src/apps/mailstone/core/commands/registry.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.161.1, src/apps/mailstone/core/commands/registry.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die Registry ist code-kit `command-registry`; hier stehen nur der Probe-Typ und der eingebaute Satz. Kommandos registrieren sich
 // als Arrays (keine Seiteneffekte beim Import); ohne `ensureDefaultCommands()` bleibt die Registry leer.
 import { createCommandRegistry } from "../../../../code-kit/command-registry";

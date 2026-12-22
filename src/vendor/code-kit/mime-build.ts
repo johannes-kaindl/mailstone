@@ -1,4 +1,4 @@
-// vendored from code-kit@0.131.0, src/ts/pure/mime-build.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.131.1, src/ts/pure/mime-build.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /**
  * Builds an outgoing MIME message (text, HTML, iCalendar invitation, attachments), hardened against header and SMTP command injection.
  *

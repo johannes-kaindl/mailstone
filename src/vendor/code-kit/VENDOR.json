@@ -1,7 +1,7 @@
 {
   "source": "code-kit",
-  "version": "0.131.0",
-  "sha": "bd1495a",
+  "version": "0.131.1",
+  "sha": "b8a9e18",
   "vendored": "crop.ts, iso-date.ts, timeout.ts, sha256.ts, filename-template.ts, settings.ts, i18n.ts, busy-guard.ts, slug.ts, local-stamp.ts, marker-zone.ts, validate-input.ts, folder-scope.ts, fold-case.ts, rel-path.ts, loopback.ts, text-window.ts, user-regex.ts, string-list.ts, bytes-equal.ts, frontmatter-field.ts, settings_schema.ts, is-record.ts, cli-contract.ts, num.ts, data-url.ts, typed-emitter.ts, filename-policy.ts, secrets.ts, error-message.ts, placeholder.ts, ensure-dir.ts, run-manifest.ts, rotation.ts, fnv1a.ts, fence-body.ts, imap-mailbox.ts, cooperative-yield.ts, run-state.ts, list-summary.ts, regex-ambiguity.ts, secret-value.ts, decode-entities.ts, eml-parse.ts, field-diff.ts, foreign-html.ts, imap-client.ts, imap-wire.ts, mail-headers.ts, mime-build.ts, poll-until.ts, regexp-escape.ts, safe-markdown.ts, smtp-client.ts, socket-transport.ts, command-registry.ts, macrotask-pause.ts, leave-tree.ts, link-guard.ts, link-targets.ts",
   "license": "AGPL-3.0-or-later"
 }

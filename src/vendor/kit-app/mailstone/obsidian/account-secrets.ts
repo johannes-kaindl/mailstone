@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.160.0, src/apps/mailstone/obsidian/account-secrets.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.161.1, src/apps/mailstone/obsidian/account-secrets.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { adoptLinkedSecret, secretIdWithin } from "../../../kit-obsidian/secret-link";
 import type { Account, MailstoneSettings } from "../core/settings";
 import type { SecretStore } from "../../../code-kit/secrets";

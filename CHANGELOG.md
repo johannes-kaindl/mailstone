@@ -4,6 +4,18 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- Mail notes link their stored `.eml` file in the `mail_eml` property, and a new command (CLI `mailstone:link-eml`) adds the link to existing notes.
+
+### Fixed
+
+- A device that does not fetch mail no longer rewrites `data.json` after every fetch on another device.
+
+### Changed
+
+- The plugin is built with obsidian-kit 0.161.1 and code-kit 0.131.1.
+
 ## [0.23.1] — 2026-12-17
 
 ### Security

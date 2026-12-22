@@ -1,4 +1,4 @@
-// vendored from code-kit@0.131.0, src/ts/web/link-targets.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.131.1, src/ts/web/link-targets.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Lifted from mailstone (obsidian-kit, src/apps/mailstone/core/render/safe-body.ts), Welle 48.
 /** Link targets of a Markdown TEXT (not of a DOM): the text-side companion of `web/link-guard`.
  *

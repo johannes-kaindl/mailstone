@@ -1,4 +1,4 @@
-// vendored from code-kit@0.131.0, src/ts/pure/poll-until.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.131.1, src/ts/pure/poll-until.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Asking a condition at a fixed pace until it holds or a time limit is reached — for something that becomes true without
  *  telling (a cache that is filled later, a file another process writes).
  *

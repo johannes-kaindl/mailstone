@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.160.0, src/apps/mailstone/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.161.1, src/apps/mailstone/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { Notice, Platform, Plugin, TFile } from "obsidian";
 import { hasLegacySettings, loadSettings, onCreateInvalidValues, ownAddressesOf, rawOnCreate, type Account, type MailstoneSettings } from "../core/settings";
 import { STRINGS } from "../strings";
@@ -136,23 +136,19 @@ export function syncTargets(accounts: readonly Account[], only?: readonly string
  *  irgendwo zu setzen vergessen wird, verliert Daten still. Der Stand gilt erst NACH erfolgreichem
  *  Schreiben als geschrieben — sonst wuerde eine Aenderung, deren Schreibvorgang scheiterte, beim
  *  naechsten Aufruf uebersprungen. Rueckgabe sagt, ob geschrieben wurde (fuer Tests). */
-export function createPersister<T>(save: (state: T) => Promise<void>, rarely?: { without: (state: T) => unknown; everyMs: number }): ((state: T) => Promise<boolean>) & { adopt(onDisk: Partial<T>, unwritten: T): void } {
+export function createPersister<T>(save: (state: T) => Promise<void>, rarely?: { without: (state: T) => unknown; everyMs: number }, comparable: (state: T) => T = (s) => s): ((state: T) => Promise<boolean>) & { adopt(onDisk: Partial<T>, unwritten: T): void } {
   // Schluessel sortiert: verglichen wird der Inhalt. Eine fremde Datei mit anderer Reihenfolge loeste sonst zwischen zwei Geraeten endloses Hin- und Herschreiben aus.
   const stable = (value: unknown): string => JSON.stringify(value, (_key, v: unknown) => (isPlainObject(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, v[k]])) : v));
-  let last: string | null = null;
-  let lastRest: string | null = null;
   let lastAt = 0;
   let own: T | null = null;
   const persist = async (state: T): Promise<boolean> => {
-    const serialised = stable(state);
-    if (serialised === last) return false;
-    const rest = rarely ? stable(rarely.without(state)) : null;
+    // Verglichen wird erst jetzt, nicht beim Schreiben davor: was `comparable` weglaesst, kann sich zwischendurch aendern.
+    if (own !== null && stable(comparable(state)) === stable(comparable(own))) return false;
     // Hat sich nur geaendert, was `without` weglaesst, genuegt ein Schreiben je `everyMs`.
-    if (rarely && rest === lastRest && Date.now() - lastAt < rarely.everyMs) return false;
+    if (own !== null && rarely && stable(rarely.without(comparable(state))) === stable(rarely.without(comparable(own))) && Date.now() - lastAt < rarely.everyMs) return false;
+    const serialised = stable(state);
     await save(state);
-    last = serialised;
     own = JSON.parse(serialised) as T;
-    lastRest = rest;
     lastAt = Date.now();
     return true;
   };
@@ -160,9 +156,7 @@ export function createPersister<T>(save: (state: T) => Promise<void>, rarely?: {
    *  Die Schreibdrossel laeuft weiter. */
   return Object.assign(persist, {
     adopt(onDisk: Partial<T>, unwritten: T): void {
-      own = { ...(own ?? unwritten), ...onDisk };
-      last = stable(own);
-      lastRest = rarely ? stable(rarely.without(own)) : null;
+      own = JSON.parse(stable({ ...(own ?? unwritten), ...onDisk })) as T;
     },
   });
 }
@@ -286,6 +280,9 @@ export class MailstoneApp {
   zoneHashes: Record<string, string> = {};
   runState: RunState = {};
   private lastRun: Record<string, number> = {};
+  /** Konten, deren Laufstand von einem anderen Geraet uebernommen wurde: er wird angezeigt, zaehlt aber nicht als eigene Aenderung
+   *  (sonst schriebe ein ruhendes Geraet jeden fremden Lauf zurueck). Ein eigener Lauf nimmt das Konto wieder heraus. */
+  private readonly adoptedRuns = new Set<string>();
   /** Sicherungslaeufe, die diese Sitzung beim Zuruecknehmen zurueckstellt (s. backlog-runs.ts). */
   private readonly skippedUndoRuns = new Set<string>();
   sendService!: SendService;
@@ -681,7 +678,11 @@ export class MailstoneApp {
     Object.assign(this.zoneHashes, raw.zoneHashes ?? {});
     const ownRuns = this.runState;
     const runs: RunState = { ...ownRuns };
-    for (const [id, run] of Object.entries(parseRunState(raw.runState))) if (run.at > (runs[id]?.at ?? -Infinity)) runs[id] = run;
+    for (const [id, run] of Object.entries(parseRunState(raw.runState))) {
+      if (run.at <= (runs[id]?.at ?? -Infinity)) continue;
+      runs[id] = run;
+      this.adoptedRuns.add(id);
+    }
     this.runState = runs;
     // Der naechste Speicherlauf schreibt, was bei Einstellungen und Pruefsummen von der fremden Datei abweicht. Laufstand und UID-Cache sind je Geraet andere:
     // sie von aussen zu uebernehmen liesse zwei Geraete bei jedem Abgleich schreiben.
@@ -703,7 +704,7 @@ export class MailstoneApp {
   private readonly persist = createPersister<PersistedState>((state) => this.plugin.saveData(state), {
     without: (s) => ({ ...s, runState: Object.fromEntries(Object.entries(s.runState).map(([id, run]) => [id, { ...run, at: 0 }])) }),
     everyMs: RUN_STAMP_WRITE_MS,
-  });
+  }, (s) => ({ ...s, runState: Object.fromEntries(Object.entries(s.runState).filter(([id]) => !this.adoptedRuns.has(id))) }));
 
   async saveSettings(): Promise<void> {
     // uidCache.data() liefert die interne Referenz, keine Kopie — hier nur lesen, nie
@@ -1103,6 +1104,7 @@ export class MailstoneApp {
       for (const n of notices) notify.info(n.key, ...n.args);
       this.lastDetachSkipped = detachSkipped;
       this.runState = recordRun(this.runState, results, Date.now());
+      for (const r of results) if (r.ok || r.code !== "busy") this.adoptedRuns.delete(r.accountId);
       return results;
     } finally {
       this.cockpitRuns -= 1;

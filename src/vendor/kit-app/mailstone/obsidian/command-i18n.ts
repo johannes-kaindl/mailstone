@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.160.0, src/apps/mailstone/obsidian/command-i18n.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.161.1, src/apps/mailstone/obsidian/command-i18n.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // uebernommen aus calendar-notes/src/obsidian/command-i18n.ts, 2026-08-30
 import { tOr } from "../../../code-kit/i18n";
 import type { CommandDescriptor, ContextErrorCode, MailCommandPlan } from "../core/commands/types";

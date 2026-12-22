@@ -1,9 +1,20 @@
-// vendored from obsidian-kit@0.160.0, src/apps/mailstone/core/commands/eml.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.161.1, src/apps/mailstone/core/commands/eml.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { ParsedMail } from "../../../../code-kit/eml-parse";
 import type { MailProfile } from "../mirror/profile";
 import type { CommandErrorCode } from "./types";
 import { vaultDirname } from "../../../../kit/vault-path";
 import { baseName } from "../../../../code-kit/rel-path";
+import { setFrontmatterFields } from "../merge/merge";
+
+/** Frontmatter-Schluessel mit dem Link auf die .eml (GitHub-Issue 1). Kein verwaltetes Feld: es haengt an der Datei im Vault, nicht an der
+ *  Mail; ein Neu-Aufbau laesst es stehen, und Obsidian zieht den Wikilink beim Umbenennen der .eml selbst mit. */
+export const MAIL_EML_KEY = "mail_eml";
+
+/** Nimmt `mail_eml` aus der Notiz. Fuer pseudonymisierte Notizen: der Link fuehrte zum Klartext-Original. */
+export function withoutEmlLink(content: string): string {
+  const unlinked = setFrontmatterFields({ existing: content, values: {}, remove: [MAIL_EML_KEY] });
+  return unlinked.ok ? unlinked.content : content;
+}
 
 /**
  * Konventionspfad der .eml zu einer Mail-Notiz: der `_eml`-Unterordner NEBEN der Notiz

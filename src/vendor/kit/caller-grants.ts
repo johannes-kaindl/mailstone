@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.160.0, src/pure/caller-grants.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.161.1, src/pure/caller-grants.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Dauerhaft gemerkte Erlaubnisse „Plugin X darf das“ (Welle 48, D25). Vorlage: mailstone `core/api/trust.ts` und `repairTrustedSenders`.
 // Alles fällt zur Seite „Nein“: kaputter Speicher, unbrauchbare ID, unbekannter Aufrufer, werfende Prüfung.
 // **Die Aufrufer-ID ist eine Selbstauskunft.** Obsidian kennt keinen Aufrufer-Kontext; ein Plugin kann jede ID nennen, auch die eines erlaubten. Die Liste schützt vor Versehen

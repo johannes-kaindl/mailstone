@@ -1,11 +1,13 @@
-// vendored from obsidian-kit@0.160.0, src/apps/mailstone/core/mirror/plan.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.161.1, src/apps/mailstone/core/mirror/plan.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { ParsedMail } from "../../../../code-kit/eml-parse";
 import { buildDerivedFrontmatter } from "../render/frontmatter";
 import { renderMessageBlock } from "../render/body";
 import { mailFilename, mailFolder, emlFolder } from "../render/filename";
-import { DEFAULT_NOTE_HEADINGS, keepsEml, managedKeys, type FmVal, type MailProfile } from "./profile";
+import { DEFAULT_NOTE_HEADINGS, isPseudonymizing, keepsEml, managedKeys, type FmVal, type MailProfile } from "./profile";
 import type { OriginalFacts } from "../transform/original-facts";
 import { blockHeadingOf, mergeNote, newNote } from "../merge/merge";
+import { MAIL_EML_KEY, withoutEmlLink } from "../commands/eml";
+import { wikilinkOf } from "../../../../kit/frontmatter";
 import { applyAttachmentTargets, type AttachmentTargets, type PlannedAttachment } from "./attachments";
 
 export type NotePlan =
@@ -131,16 +133,18 @@ export function planMailNote(input: PlanInput): NotePlan {
 
   if (!input.existing) {
     const assigned = input.paths ?? freePaths(mailFolder(profile, mail), emlFolder(profile, mail), mailFilename(profile, mail), input.takenPaths);
-    const made = newNote(derived, profile.onCreate, block, `## ${headings.notes}\n\n`, input.createExtra);
-    const zoneHash = made.zoneHash;
-    // Die Links stehen im freien Bereich vor der Zone: ein Neu-Aufbau ersetzt nur die Zone, die Pruefsumme haengt nicht an ihnen.
-    const withAttachments = input.attachmentTargets ? applyAttachmentTargets(made.content, mail, input.attachmentTargets) : null;
-    const content = withAttachments ? withAttachments.content : made.content;
     // Der .eml-Pfad wird in jedem Fall VERGEBEN (freePaths/assignRunPaths pruefen ihn weiter:
     // eine verwaiste Datei am Konventionspfad bleibt eine Kollision), geschrieben wird er nur,
     // wenn die .eml gebraucht wird. Eine Mail ohne Message-ID ist auf dem Server nicht
     // auffindbar, ihr Original gibt es nur hier.
     const emlPath = keepsEml(profile, mail.id) ? assigned.emlPath : null;
+    const link = emlPath === null ? null : wikilinkOf(emlPath);
+    const extra = link === null ? input.createExtra : { ...input.createExtra, [MAIL_EML_KEY]: link };
+    const made = newNote(derived, profile.onCreate, block, `## ${headings.notes}\n\n`, extra);
+    const zoneHash = made.zoneHash;
+    // Die Links stehen im freien Bereich vor der Zone: ein Neu-Aufbau ersetzt nur die Zone, die Pruefsumme haengt nicht an ihnen.
+    const withAttachments = input.attachmentTargets ? applyAttachmentTargets(made.content, mail, input.attachmentTargets) : null;
+    const content = withAttachments ? withAttachments.content : made.content;
     return { kind: "create", path: assigned.path, emlPath, content, eml: input.eml, mailId: mail.id, zoneHash, ...(withAttachments && withAttachments.writes.length > 0 ? { attachments: withAttachments.writes } : {}) };
   }
 
@@ -155,6 +159,7 @@ export function planMailNote(input: PlanInput): NotePlan {
     volatileKeys: [profile.syncedField],
   });
   if (!r.ok) return { kind: "skip", path: input.existing.path, mailId: mail.id, reason: r.code };
-  if (!r.changed) return { kind: "skip", path: input.existing.path, mailId: mail.id, reason: "unchanged" };
-  return { kind: "update", path: input.existing.path, content: r.content, mailId: mail.id, zoneHash: r.zoneHash };
+  const content = isPseudonymizing(profile) ? withoutEmlLink(r.content) : r.content;
+  if (!r.changed && content === r.content) return { kind: "skip", path: input.existing.path, mailId: mail.id, reason: "unchanged" };
+  return { kind: "update", path: input.existing.path, content, mailId: mail.id, zoneHash: r.zoneHash };
 }
