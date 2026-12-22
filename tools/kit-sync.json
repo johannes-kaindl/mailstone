@@ -67,7 +67,8 @@
         "regexp-escape",
         "safe-markdown",
         "smtp-client",
-        "socket-transport"
+        "socket-transport",
+        "command-registry"
       ]
     },
     {
@@ -119,7 +120,8 @@
         "socket-transport",
         "tasknotes-provider",
         "tool-provider",
-        "pseudonymize-mode"
+        "pseudonymize-mode",
+        "schema-i18n"
       ],
       "rewrite": [
         [
@@ -182,7 +184,9 @@
         "secret-link",
         "secret-setting",
         "setting-status",
-        "shared-settings"
+        "shared-settings",
+        "external-settings",
+        "schema-form-modal"
       ],
       "rewrite": [
         [
