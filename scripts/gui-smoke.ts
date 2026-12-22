@@ -1728,7 +1728,7 @@ async function emlViele(cdp: Cdp): Promise<void> {
     `Vorschau nach ${String(bisVorschau)} ms (${String(v.zeilen)} Zeilen), Aufklappen ${String(klapp.ms)} ms, Knöpfe im Fenster: ${String(klapp.knopfSichtbar)} (Rollbereich ${String(klapp.hoehe)} px); Import ${String(importMs)} ms, Rückfrage nach ${String(frageMs)} ms, Rücknahme ${String(undoMs)} ms, alle Notizen: ${String(alle)}, danach weg: ${String(zurueck)}`);
 }
 
-// ── Verbindungstest (Gegenstellen: scripts/fake-imap.mjs, scripts/fake-smtp.mjs) ─────────
+// ── Verbindungstest (Gegenstellen: scripts/vendor/testing/, Quelle im Kit) ─────────
 
 const FAKE_SMTP_PORT = PORT + 3000;
 const PROBE_KONTO = SMOKE_ACCOUNT_ID + "-probe";
@@ -1736,7 +1736,7 @@ const GUTES_PASSWORT = "gui-smoke-kein-echtes-passwort";
 const FALSCHES_PASSWORT = "falsches-passwort";
 
 async function fakeStarten(skript: string, env: Record<string, string>): Promise<{ ende: () => Promise<void> }> {
-  const kind = spawn(process.execPath, [join(REPO_ROOT, "scripts", skript)], { env: { ...process.env, ...env }, stdio: ["ignore", "pipe", "pipe"] });
+  const kind = spawn(process.execPath, [join(REPO_ROOT, "scripts/vendor/testing", skript)], { env: { ...process.env, ...env }, stdio: ["ignore", "pipe", "pipe"] });
   const ende = beimAbbruch(async () => { kind.kill(); }, `${skript} beenden`);
   await new Promise<void>((bereit, scheitert) => {
     const frist = setTimeout(() => scheitert(new Error(`${skript} startet nicht`)), 5000);
@@ -2045,7 +2045,7 @@ async function versandApiPruefen(cdp: Cdp): Promise<void> {
   }
 }
 
-// ── Unterordner (Gegenstelle: scripts/fake-imap.mjs, Postfach `Baum` mit zwei Ebenen) ────
+// ── Unterordner (Gegenstelle: fake-imap aus dem Kit, Postfach `Baum` mit zwei Ebenen) ────
 
 /** Fester Abstand zum CDP-Port: parallele Laeufe anderer Ports kollidieren nicht. */
 const FAKE_IMAP_PORT = PORT + 2000;
@@ -2074,7 +2074,7 @@ function handleImFake(ordnerName: string, kommando: string): Promise<void> {
 }
 
 async function v27_unterordner(cdp: Cdp): Promise<void> {
-  const kind = spawn(process.execPath, [join(REPO_ROOT, "scripts/fake-imap.mjs")], { env: { ...process.env, PORT: String(FAKE_IMAP_PORT) }, stdio: ["ignore", "pipe", "pipe"] });
+  const kind = spawn(process.execPath, [join(REPO_ROOT, "scripts/vendor/testing/fake-imap.mjs")], { env: { ...process.env, PORT: String(FAKE_IMAP_PORT) }, stdio: ["ignore", "pipe", "pipe"] });
   const ende = beimAbbruch(async () => { kind.kill(); }, "Fake-IMAP beenden");
   const weg = `const f = app.vault.getFolderByPath(${JSON.stringify(BAUM_ORDNER)}); if (f) await app.vault.delete(f, true);`;
   try {

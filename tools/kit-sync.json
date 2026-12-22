@@ -599,6 +599,15 @@
       ]
     },
     {
+      "dir": "scripts/vendor/testing",
+      "source": "obsidian-kit",
+      "from": "src/testing",
+      "modules": [
+        "fake-imap.mjs",
+        "fake-smtp.mjs"
+      ]
+    },
+    {
       "dir": "scripts/vendor",
       "source": "obsidian-kit",
       "from": "src/build",
