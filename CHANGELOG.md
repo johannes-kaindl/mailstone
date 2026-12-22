@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.24.0] — 2026-12-22
+
 ### Added
 
 - Mail notes link their stored `.eml` file in the `mail_eml` property, and a new command (CLI `mailstone:link-eml`) adds the link to existing notes.
