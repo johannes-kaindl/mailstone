@@ -8,7 +8,9 @@
 
 Triage stays where your mail already lives: move a message into one designated IMAP folder — from your phone, from webmail, from a mail rule — and the next sync writes it into the vault as a Markdown note, with the original `.eml` beside it and linked from the note. Sending uses the same account over SMTP, and the plugin delivers iMIP calendar invitations on behalf of the sister plugin [`calendar-notes`](https://github.com/johannes-kaindl/calendar-notes).
 
-<p align="center"><img src="https://raw.githubusercontent.com/johannes-kaindl/mailstone/main/docs/images/hero.png" width="820" alt="The Mailstone sidebar panel next to an imported mail note: two accounts with last run, next run and a "3 new" counter, a Synchronise now button each, and the mail folder tree in the file explorer."></p>
+<p align="center"><img src="https://raw.githubusercontent.com/johannes-kaindl/mailstone/main/docs/images/hero-clip.webp" width="800" alt="The inbox tab beside an open mail note: Move to vault on the mail “Shed roof quote”, Confirm in the dialog, the new note appears in the file explorer and is opened"></p>
+
+<p align="center"><em>Moving a message from the inbox tab to the vault folder turns it into a note. Recorded against a local test server, where the move and sync took 13 ms; the clip stretches this to 0.7 s, and a real server takes longer.</em></p>
 
 ## Features
 
@@ -70,12 +72,14 @@ The plugin’s code lives in the shared library obsidian-kit (app `mailstone`) a
 
 2. **Decide on the server which mail matters.** Move it into your allowlist folder. The next sync — every few minutes, or *Synchronise now* in the sidebar — writes a note under `Mail/<year>/` and the `.eml` under `Mail/<year>/_eml/`. Folders you create below the allowlist folder count too: their mails become notes under `Mail/<folder>/<year>/`, and a mail you move between these folders takes its note along (a note you moved yourself stays where you put it).
 
+<img src="https://raw.githubusercontent.com/johannes-kaindl/mailstone/main/docs/images/hero.png" width="820" alt="The Mailstone sidebar panel next to an imported mail note: two accounts with last run, next run and a “3 new” counter, a Synchronise now button each, and the mail folder tree in the file explorer.">
+
 <img src="https://raw.githubusercontent.com/johannes-kaindl/mailstone/main/docs/images/mail-note.png" width="600" alt="A mail note: front matter with sender, recipients, date and Message-ID, in_reply_to and references as wikilinks to the earlier mail, and the message text below.">
 
 3. **Or work from the inbox tab.** Open the sidebar with the ribbon icon or the command *Mailstone: Open mail cockpit*, switch to **Inbox**, and use *Move to vault* on anything worth keeping. The message moves into the allowlist folder on the server, and the following sync writes the note.
 4. **On a mail note**, the command palette offers *Re-render mail note from its original*, *Relink mail threads*, *Recompute threads*, *Align fields in thread*, *Stop following this thread*, *Follow this thread again*, *Extract an attachment from a mail note*, *Reply to a mail in the external mail client* and *Create a TaskNotes task*. Only the ones that apply to the open note appear; *Relink mail threads* and *Recompute threads* work on all mail notes and are always offered; *Link stored .eml files* (all mail notes, offered while *Pseudonymize* is off) adds the `mail_eml` link to notes that have none; *Remove stored .eml files* works on all mail notes too and is offered while originals are not being kept (*Recompute threads* and *Remove stored .eml files* also as a button below their setting). Each one shows what it would change before it writes:
 
-<img src="https://raw.githubusercontent.com/johannes-kaindl/mailstone/main/docs/images/relink-preview.png" width="820" alt="The "Review before writing" dialog of the Relink mail threads command: one note gets a wikilink in in_reply_to, shown as Before and After, with Cancel and Apply.">
+<img src="https://raw.githubusercontent.com/johannes-kaindl/mailstone/main/docs/images/relink-preview.png" width="820" alt="The “Review before writing” dialog of the Relink mail threads command: one note gets a wikilink in in_reply_to, shown as Before and After, with Cancel and Apply.">
 
 ### Configuration
 

@@ -10,7 +10,9 @@
 
 Die Sichtung bleibt dort, wo die Mail ohnehin liegt: Verschiebe eine Nachricht in einen bestimmten IMAP-Ordner — vom Handy, aus dem Webmailer, per Mail-Regel —, und der nächste Sync schreibt sie als Markdown-Notiz in den Vault, mit der ursprünglichen `.eml` daneben. Der Versand läuft über dasselbe Konto per SMTP, und das Plugin verschickt iMIP-Kalendereinladungen im Auftrag des Schwester-Plugins [`calendar-notes`](https://github.com/johannes-kaindl/calendar-notes).
 
-<p align="center"><img src="https://raw.githubusercontent.com/johannes-kaindl/mailstone/main/docs/images/hero.png" width="820" alt="Das Mailstone-Seitenpanel neben einer importierten Mail-Notiz: zwei Konten mit letztem und nächstem Lauf und dem Zähler „3 new“, je ein Knopf „Synchronise now“, dazu der Ordnerbaum mit den Mail-Notizen im Datei-Explorer."></p>
+<p align="center"><img src="https://raw.githubusercontent.com/johannes-kaindl/mailstone/main/docs/images/hero-clip.webp" width="800" alt="Der Posteingangs-Tab neben einer geöffneten Mail-Notiz: „Move to vault“ bei der Mail „Shed roof quote“, „Confirm“ im Dialog, die neue Notiz erscheint im Datei-Explorer und wird geöffnet"></p>
+
+<p align="center"><em>Wird eine Nachricht aus dem Posteingangs-Tab in den Vault-Ordner verschoben, entsteht daraus eine Notiz. Aufgenommen gegen einen lokalen Testserver, auf dem Verschieben und Sync 13 ms brauchten; der Clip streckt das auf 0,7 s, ein echter Server braucht länger.</em></p>
 
 ## Funktionen
 
@@ -71,6 +73,8 @@ Der Code des Plugins liegt in der gemeinsamen Bibliothek obsidian-kit (App `mail
 <img src="https://raw.githubusercontent.com/johannes-kaindl/mailstone/main/docs/images/account.png" width="600" alt="Der Konto-Dialog: IMAP- und SMTP-Host, Port und TLS-Modus, Benutzername und ein in Obsidians Secret-Storage gespeichertes Passwort.">
 
 2. **Auf dem Server entscheiden, welche Mail wichtig ist.** In den Allowlist-Ordner verschieben. Der nächste Sync — alle paar Minuten oder *Jetzt synchronisieren* in der Seitenleiste — schreibt eine Notiz nach `Mail/<Jahr>/` und die `.eml` nach `Mail/<Jahr>/_eml/`. Ordner, die du unterhalb des Allowlist-Ordners anlegst, zählen mit: ihre Mails werden zu Notizen unter `Mail/<Ordner>/<Jahr>/`, und eine zwischen diesen Ordnern verschobene Mail nimmt ihre Notiz mit (eine Notiz, die du selbst verschoben hast, bleibt, wo sie liegt).
+
+<img src="https://raw.githubusercontent.com/johannes-kaindl/mailstone/main/docs/images/hero.png" width="820" alt="Das Mailstone-Seitenpanel neben einer importierten Mail-Notiz: zwei Konten mit letztem und nächstem Lauf und dem Zähler „3 new“, je ein Knopf „Synchronise now“, dazu der Ordnerbaum mit den Mail-Notizen im Datei-Explorer.">
 
 <img src="https://raw.githubusercontent.com/johannes-kaindl/mailstone/main/docs/images/mail-note.png" width="600" alt="Eine Mail-Notiz: Frontmatter mit Absender, Empfängern, Datum und Message-ID, in_reply_to und references als Wikilinks auf die frühere Mail, darunter der Nachrichtentext.">
 

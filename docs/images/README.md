@@ -10,6 +10,8 @@ Dieser Ordner hält die Bilder, die `README.md` und `README.de.md` einbetten. Di
 
 **Stand 2026-12-15: `account.png` neu aufgenommen** (Obsidian 1.15.1, maskiertes Passwortfeld). Die übrigen vier Bilder sind nicht neu aufgenommen.
 
+**Stand 2026-12-23: der Clip `hero-clip.webp` steht im Kopf beider READMEs.** `hero.png` ist in den Abschnitt Usage gewandert, weil es die Konten mit Laufzustand zeigt, die der Clip nicht zeigt.
+
 **Nicht im Vertrag, mit Grund:**
 
 - **Der Posteingangs-Tab** (`inbox`): er liest live per IMAP und braucht ein Postfach mit gültigem TLS-Zertifikat. Ein Fake-Server hilft nicht, weil sich die Zertifikatsprüfung bewusst nicht abschalten lässt, und ein echtes Postfach kommt in kein Bild. Der Tab ist im README beschrieben, nicht abgebildet.
@@ -23,7 +25,7 @@ Verbindlich ist der workspace-weite Bild-Standard (`_docs/readme/readme-spec.jso
 
 | Klasse | Einbettung | Grenze |
 |---|---|---|
-| `hero` | `width="820"`, zentriert, direkt nach den Badges | Querformat (H ≤ B) |
+| `hero-video` | `width="800"`, zentriert, direkt nach den Badges | animiertes WebP, Querformat |
 | `feature` | `width` bis 820 | H/B ≤ 1.6 |
 | `detail` | Vorschaubild `width="380"`, verlinkt auf die Vollauflösung | keine Höhengrenze |
 
@@ -33,7 +35,8 @@ Aufnahme bei 1200 px Breite, Vorschauen 380 px unter `thumbs/`, Einbettung per `
 
 | Datei | Klasse | Referenziert von | Muss zeigen |
 |---|---|---|---|
-| `hero.png` | hero | `README.md`, `README.de.md` (Kopf) | Das Seitenpanel **Mailstone** neben einer geöffneten Mail-Notiz: zwei Konten (**Work mail**, **Personal**), je mit **Last run**, **Next run**, Zähler (**3 new** bzw. **No changes**) und dem Knopf **Synchronise now**, oben **Synchronise all** und die Tabs **Mailstone**/**Inbox**. Links der Datei-Explorer mit aufgeklapptem Ordner `Mail/2026`, in der Mitte der Text der Mail ohne das Eigenschaften-Fenster. Ruhiges Bild, kein Dialog. Der Laufzustand ist gesetzt, nicht gemessen (s. Status). |
+| `hero-clip.webp` | hero-video | `README.md`, `README.de.md` (Kopf) | Der README-Clip aus clipwerk (`plugins/mailstone`, gebaut mit `bin/plugin-stueck mailstone`), aus der Aufnahme `verschieben/` (§ Store listing): **Move to vault** bei *Shed roof quote* im Tab **Inbox**, **Confirm** im Dialog, die neue Datei im Explorer, die geöffnete Notiz. Jede Handlung wird angesagt, bevor sie geschieht; die Wartezeit ist von gemessenen 13 ms auf 0,7 s gestreckt (Bildunterschrift). 11,5 s, 1280 px breit, animiertes WebP. Nicht von `npm run shots` aufgenommen. |
+| `hero.png` | feature | `README.md`, `README.de.md` (Usage, Schritt 2) | Das Seitenpanel **Mailstone** neben einer geöffneten Mail-Notiz: zwei Konten (**Work mail**, **Personal**), je mit **Last run**, **Next run**, Zähler (**3 new** bzw. **No changes**) und dem Knopf **Synchronise now**, oben **Synchronise all** und die Tabs **Mailstone**/**Inbox**. Links der Datei-Explorer mit aufgeklapptem Ordner `Mail/2026`, in der Mitte der Text der Mail ohne das Eigenschaften-Fenster. Ruhiges Bild, kein Dialog. Der Laufzustand ist gesetzt, nicht gemessen (s. Status). |
 | `mail-note.png` | feature | `README.md`, `README.de.md` (Usage) | Eine Mail-Notiz im Lesemodus mit ausgeklappten **Properties**: `mail_id`, `mail_source`, `mail_state`, `from`, `to`, `subject` und `in_reply_to`/`references` als **Wikilinks** auf die Vorgänger-Mail, darunter der Anfang des Nachrichtentexts. Belegt „der Thread ist verlinkt“. |
 | `relink-preview.png` | feature | `README.md`, `README.de.md` (Usage) | Der Dialog **Review before writing** des Kommandos *Relink mail threads*: die Zusammenfassung „1 note(s) get new wikilinks …“, die Tabelle **Field / Before / After** mit der Message-ID vorher und dem Wikilink nachher, die Knöpfe **Cancel** und **Apply**. Zeigt, dass jedes Kommando vor dem Schreiben eine Vorschau bietet. Entsteht nur im ersten Lauf nach `--setup`: danach sind die Threads verknüpft und es gibt nichts mehr zu planen. |
 | `account.png` | feature | `README.md`, `README.de.md` (Usage) | Der Konto-Dialog **Work mail** ab **Label** bis **Identities**: IMAP und SMTP mit Host, Port und **TLS**-Modus, **Username** und das maskierte **Password**-Feld mit Zeigen-Knopf (nur Punkte, kein Klartext) samt vollständigem Erklärtext. Der Dialog ist dafür im Rezept verbreitert. Nur Beispiel-Hosts (`example.net`), keine echte Adresse. |
