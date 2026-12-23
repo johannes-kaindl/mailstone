@@ -394,7 +394,7 @@ The setting *Pseudonymize* hands new mails to the plugin `pseudonymizer` before 
 Mailstone needs the network only for syncing, the inbox tab and sending. Without a connection:
 
 - A manual run shows a notice with the reason (typically "Could not reach the server."), the status bar shows the same text, and the sidebar panel shows the error for that account.
-- **Nothing in the vault changes.** No note is deleted or detached because the server was unreachable. Mailstone never deletes notes at all: a message that leaves the folder is only marked `detached`.
+- **Nothing in the vault changes.** No note is deleted or detached because the server was unreachable. Sync never deletes notes: a message that leaves the folder is only marked `detached`.
 - The automatic run tries again after the account's sync interval (default five minutes) — or press **Synchronise now** once you are back online.
 - Everything you already have works offline: notes are ordinary Markdown files, and *Relink* uses only the notes. *Re-render* and *Extract an attachment* use the `.eml` beside the note; without one they need the server (see "The original of this mail is neither stored next to the note nor on the server" above).
 
