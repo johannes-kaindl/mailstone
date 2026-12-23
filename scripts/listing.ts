@@ -149,8 +149,11 @@ async function dialogeZu(cdp: Cdp): Promise<void> {
   `);
 }
 
-/** Leerer Mail-Ordner, frisches Postfach, das Demo-Konto im Speicher. */
-async function zuruecksetzen(cdp: Cdp, imap: Imap, o: Parameters<typeof postfach>[1] = {}): Promise<void> {
+/** Felder, die das Profil fuer das Ergebnisbild abschaltet (bei dieser ersten Mail leer, `richtung` traegt einen deutschen Wert). */
+const KURZ_AUS = ["cc", "in_reply_to", "references", "attachments", "richtung"];
+
+/** Leerer Mail-Ordner, frisches Postfach, das Demo-Konto im Speicher. `kurzesProfil`: die Felder aus `KURZ_AUS` sind abgeschaltet. */
+async function zuruecksetzen(cdp: Cdp, imap: Imap, o: NonNullable<Parameters<typeof postfach>[1]> & { kurzesProfil?: boolean } = {}): Promise<void> {
   await dialogeZu(cdp);
   await closeExtraLeaves(cdp).catch(() => undefined);
   await cdp.evaluate(`const f = app.vault.getAbstractFileByPath("Mail"); if (f) await app.vault.delete(f, true); return true;`);
@@ -163,7 +166,9 @@ async function zuruecksetzen(cdp: Cdp, imap: Imap, o: Parameters<typeof postfach
       folders: { inbox: "INBOX", allowlist: "Vault", archive: "Archive", sent: "Sent" },
       sync: { enabled: false, intervalMin: 6000, followThreads: false, subfolders: true } }];
     // Eine Einstellung, die Nutzer auch haben (Filename template): nur der Betreff, damit der Explorer den Namen ganz zeigt.
-    p.settings.profile = { ...p.settings.profile, filename: "{slug}" };
+    // Ein leerer Feldname schaltet das Feld ab (ebenfalls eine Profil-Einstellung).
+    const fields = Object.fromEntries(Object.keys(p.settings.profile.fields).map((k) => [k, ${q(o.kurzesProfil ? KURZ_AUS : [])}.includes(k) ? "" : k]));
+    p.settings.profile = { ...p.settings.profile, filename: "{slug}", fields };
     return true;
   `);
 }
@@ -306,13 +311,22 @@ const DESKTOP: Vorlage[] = [
     },
   },
   {
-    // Lang genug fuer Eigenschaften und Text; clipwerk schneidet ab der Zeile „from“.
+    // Gerollt bis zur Zeile „from“: so stehen Absender, Betreff und Nachricht zusammen im Blatt.
     name: "ergebnis", hauptstelle: absaetze,
     async lauf(cdp, imap) {
-      await zuruecksetzen(cdp, imap, { verschoben: true });
+      await zuruecksetzen(cdp, imap, { verschoben: true, kurzesProfil: true });
       await synchronisieren(cdp, [MAIL.dach]);
       await bereit(cdp);
       const box = await blattNotiz(cdp, MAIL.dach, { eigenschaften: true, breite: 440, hoehe: 800, erwartet: "New boards" });
+      const von = `.workspace-leaf.mod-active .metadata-property[data-property-key="from"]`;
+      await warte(cdp, `document.querySelector(${q(von)})`, "Eigenschaft from fehlt", ".workspace-leaf.mod-active");
+      await cdp.evaluate(`
+        const sicht = document.querySelector(".workspace-leaf.mod-active .markdown-preview-view");
+        sicht.scrollTop += document.querySelector(${q(von)}).getBoundingClientRect().top - ${box.y + 16};
+        await new Promise((r) => setTimeout(r, 600));
+        return true;
+      `);
+      if (await cdp.evaluate<boolean>(`return !!document.querySelector('.workspace-leaf.mod-active .metadata-property[data-property-key="richtung"]');`)) throw new Error("das abgeschaltete Feld richtung steht noch in der Notiz");
       await ganz(cdp, box, `.metadata-property[data-property-key="from"], .metadata-property[data-property-key="subject"], ${absaetze}`);
       return box;
     },
