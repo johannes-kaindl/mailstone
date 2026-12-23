@@ -5,7 +5,7 @@ paths:
   - "src/vendor/kit-app/mailstone/core/inbox/**"
   - "src/vendor/kit-app/mailstone/core/originals/**"
   - "src/vendor/kit-app/mailstone/core/thread/follow*.ts"
-  - "scripts/fake-imap.mjs"
+  - "scripts/vendor/testing/fake-imap.mjs"
 ---
 
 > Der Code liegt seit Welle 42 in obsidian-kit (`src/apps/mailstone/`, Tests `tests/apps/mailstone/`); die Pfade unten zeigen die vendorte Kopie. Geändert wird im Kit, danach Tag und Neu-Vendoring.

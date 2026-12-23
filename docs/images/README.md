@@ -64,7 +64,7 @@ python3 ~/.claude/hooks/obsidian-cdp-lock.py release
 npm run shots:check
 ```
 
-Das Rezept prüft die Oberflächensprache vor dem ersten Bild und bricht sonst ab. Der Import der Mails läuft über das echte Kommando *Import .eml files from a vault folder*, die Threads über *Relink mail threads*. **`relink-preview.png` lässt sich seit B1 (Welle 36) nicht mehr neu aufnehmen**: der Import verknüpft die Threads desselben Laufs schon, das Kommando hat dann nichts zu planen und das Rezept überspringt das Bild mit einem Hinweis (das vorhandene bleibt); früher gab es es nur nach frischem `--setup` samt Neustart der Instanz; einzeln nachziehen lassen sich die anderen vier. Nach einem `--setup` vor dem Lauf `npm run deploy` bzw. den Build prüfen: `buildVault` kopiert den frisch gebauten Stand ins Vault, ein laufendes Obsidian braucht danach den Neustart.
+Das Rezept prüft die Oberflächensprache vor dem ersten Bild und bricht sonst ab. Der Import der Mails läuft über das echte Kommando *Import .eml files from a vault folder*, die Threads über *Relink mail threads*. `relink-preview.png` entsteht nur im ersten Lauf nach `--setup`: dort setzt das Rezept die Verknüpfung der Antwort zurück, damit *Relink mail threads* etwas zu planen hat; einzeln nachziehen lassen sich die anderen vier. Nach einem `--setup` vor dem Lauf `npm run deploy` bzw. den Build prüfen: `buildVault` kopiert den frisch gebauten Stand ins Vault, ein laufendes Obsidian braucht danach den Neustart.
 
 ## Store listing
 

@@ -27,9 +27,8 @@
  *
  * Die Mails entstehen ueber das echte Kommando **Import .eml files from a vault folder** aus
  * synthetischen `.eml` (nur example.org/.net/.com). Das Konto samt Laufzustand des
- * Seitenpanels wird dagegen **gesetzt**: ein erfolgreicher Sync braucht ein echtes Postfach
- * (TLS-Pflicht, Zertifikate lassen sich nicht abschalten), und ein echtes Postfach kommt in
- * kein Bild. Der Vertrag nennt das bei den betroffenen Bildern.
+ * Seitenpanels wird dagegen **gesetzt**: die README-Bilder sollen ohne Gegenstelle
+ * entstehen, und ein echtes Postfach kommt in kein Bild. Der Vertrag nennt das bei den betroffenen Bildern.
  */
 
 import { execFileSync } from "node:child_process";

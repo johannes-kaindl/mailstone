@@ -50,10 +50,9 @@
  *   der Treiber den Server, der Client bekommt seinen Abbruch und der Lauf endet sofort —
  *   ohne dass jemand 30 s wartet.
  *
- * Ein *erfolgreicher* Sync ist hier bewusst nicht herstellbar: `Account["imap"]["tls"]` kennt
- * nur `implicit`/`starttls` (die Settings-UI bietet unverschlüsseltes IMAP nie an), und der
- * getrackte Fake-IMAP spricht kein TLS. Den Typ dafür aufzuweichen wäre der falsche Preis;
- * der Dialog gegen einen echten Socket ist ohnehin in den Integrationstests der App im Kit (obsidian-kit `tests/apps/mailstone/integration/`) abgedeckt.
+ * Für diese zehn Punkte braucht es keinen erfolgreichen Sync. Punkte, die einen brauchen (z. B. V27), legen ihr Konto mit `tls: "none"` auf Loopback nur im Speicher
+ * an (die Settings-UI bietet unverschlüsseltes IMAP nie an) und starten den vendorten Fake-IMAP aus `scripts/vendor/testing/`. Der Dialog gegen einen echten Socket
+ * ist zusätzlich in den Integrationstests der App im Kit (obsidian-kit `tests/apps/mailstone/integration/`) abgedeckt.
  */
 
 import { spawn } from "node:child_process";
@@ -1279,8 +1278,8 @@ async function td_bestaetigungRuftTasksCreate(cdp: Cdp): Promise<void> {
   );
 }
 
-/** Baut eine feste Posteingangs-Zeile, unabhaengig vom echten IMAP-Weg (der fuer einen
- *  erfolgreichen Abruf TLS braucht, s. Kopfkommentar) — `host.viewModel` ist eine PLAIN-
+/** Baut eine feste Posteingangs-Zeile, unabhaengig vom echten IMAP-Weg (dieser Punkt braucht
+ *  keinen Server) — `host.viewModel` ist eine PLAIN-
  *  OBJECT-Eigenschaft (`createInboxHost`, `inbox-host.ts`), also ohne echtes Fremd-Plugin
  *  ersetzbar. `canCreateTask()` bleibt die ECHTE Funktion und liest bei jedem Render frisch,
  *  ob der TaskNotes-Stub da ist — nur die Zeile selbst ist erfunden.
