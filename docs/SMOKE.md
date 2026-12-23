@@ -203,7 +203,7 @@ Nummer 5 und 6 sind dieselbe Familie wie die Nachlese der Handprobe darüber: ei
 
 ### Was der Treiber nicht abdeckt
 
-Postfach-Logik (dafür `tests/integration/` gegen den Fake-IMAP über einen echten Socket) und alles, was ein Urteil verlangt: ob die Anordnung gefällt, ob eine Meldung verständlich ist. Dafür bleibt die Hand-Runde.
+Postfach-Logik (dafür obsidian-kit `tests/apps/mailstone/integration/` gegen den Fake-IMAP über einen echten Socket) und alles, was ein Urteil verlangt: ob die Anordnung gefällt, ob eine Meldung verständlich ist. Dafür bleibt die Hand-Runde.
 
 ## M4 Task 10 — Posteingang im GUI-Smoke, Fake-IMAP kann SELECT und UID MOVE (2026-09-03)
 
