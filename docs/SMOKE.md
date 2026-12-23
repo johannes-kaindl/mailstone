@@ -1,3 +1,9 @@
+---
+plugin: mailstone
+bereich: internal
+summary: "Prüfpunkte des GUI-Smoke von Mailstone gegen ein laufendes Obsidian."
+---
+
 # GUI-Smoke (manuell) — M1: .eml-Import
 
 > Seit Welle 42 liegt der Code in obsidian-kit (`src/apps/mailstone/`, Tests `tests/apps/mailstone/`, Integrationstests dort im normalen Kit-Gate). Pfade `src/…` und `tests/…` in älteren Einträgen meinen den Stand davor.
