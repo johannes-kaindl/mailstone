@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+
+- Requires Obsidian 1.16.2 or later.
+
+### Fixed
+
+- Docs: undoing an .eml import does move the notes it created to the trash; only the sync never deletes a note.
+
 ## [0.24.0] — 2026-12-22
 
 ### Added

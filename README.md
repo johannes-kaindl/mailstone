@@ -25,7 +25,7 @@ Triage stays where your mail already lives: move a message into one designated I
 
 ## Requirements
 
-- **Obsidian 1.15.1 or newer.** Desktop for everything; mobile only reads notes that a desktop already synchronised.
+- **Obsidian 1.16.2 or newer.** Desktop for everything; mobile only reads notes that a desktop already synchronised.
 - **An IMAP/SMTP account** you can reach with an app password. Providers that require OAuth (Gmail with 2FA, Microsoft 365) are not supported — there is no OAuth flow.
 - **A folder on the mail server** that acts as the allowlist (default name `Vault`), and a second one for the archive. Anything you file in the allowlist folder becomes a note; the sync turns nothing else on the server into notes.
 - **TLS is not optional.** Certificate checking cannot be turned off, and plaintext authentication without TLS is refused.
