@@ -39,6 +39,9 @@ data.json
 .gui-smoke.mjs
 .e2e.mjs
 .shots.mjs
+.listing.mjs
+# Store-Aufnahmen (npm run listing), Rohmaterial fuer clipwerk
+out/
 
 # SDD-/Skill-Arbeitsverzeichnisse (git-ignoriert, Scratch)
 .superpowers/
@@ -54,3 +57,5 @@ data.json
 !tests/fixtures/golden/*.eml
 # Aufnahme-Fixture der README-Bilder: ebenfalls nur synthetische Mails (example.org/.net/.com)
 !docs/images/fixture/notes/Import/*.eml
+# Aufnahme-Fixture der Store-Bilder: erfundene Mails (example.org/.com, *.example)
+!docs/images/fixture/listing/**/*.eml

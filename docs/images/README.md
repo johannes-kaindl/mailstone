@@ -62,3 +62,21 @@ npm run shots:check
 ```
 
 Das Rezept prüft die Oberflächensprache vor dem ersten Bild und bricht sonst ab. Der Import der Mails läuft über das echte Kommando *Import .eml files from a vault folder*, die Threads über *Relink mail threads*. **`relink-preview.png` lässt sich seit B1 (Welle 36) nicht mehr neu aufnehmen**: der Import verknüpft die Threads desselben Laufs schon, das Kommando hat dann nichts zu planen und das Rezept überspringt das Bild mit einem Hinweis (das vorhandene bleibt); früher gab es es nur nach frischem `--setup` samt Neustart der Instanz; einzeln nachziehen lassen sich die anderen vier. Nach einem `--setup` vor dem Lauf `npm run deploy` bzw. den Build prüfen: `buildVault` kopiert den frisch gebauten Stand ins Vault, ein laufendes Obsidian braucht danach den Neustart.
+
+## Store listing
+
+Aufnahmen für die Store-Bilder und den README-Clip (`npm run listing`, Treiber `scripts/listing.ts`, Ergebnis `out/listing/`, nicht im Git; clipwerk liest es). Dunkles Standard-Theme, Oberfläche Englisch. Alle Mails sind erfunden (`fixture/listing/`, nur `example.org`, `example.com`, `*.example`) und kommen von `scripts/listing-imap.mjs` auf `127.0.0.1`; das Konto mit `tls: "none"` wird nur im Speicher gesetzt. Abruf, Verschieben und Sync sind echt. Gesetzt wird als Einstellung nur *Filename template* `{slug}`. Der Treiber braucht den Vault aus `npm run shots -- --setup` und stellt ihn danach wieder her.
+
+| Aufnahme | Muss zeigen |
+|---|---|
+| `verschieben/` (Sequenz) | Explorer mit `Mail/2026`, offene Notiz, Tab **Inbox** mit zwei Zeilen; **Move to vault** bei *Shed roof quote*; Dialog mit **Confirm**; Meldung *1 new …* und neue Datei im Explorer; geöffnete neue Notiz |
+| `inbox` | Tab **Inbox** mit drei Mails, je **Move to vault** und **Archive** |
+| `bestaetigen` | Dialog „Move this message to the folder “Vault” on the server?“ mit **Cancel** und **Confirm** |
+| `ergebnis` | Notiz *Shed roof quote* mit Eigenschaften (**from**, **subject**) und Text |
+| `nachher` | dieselbe Notiz, nur Text |
+| `thread` | Antwort-Notiz, **in_reply_to** als Link auf `garden-plan` |
+| `unterordner` | Explorer mit `Mail/Projects/2026` |
+| `html` | HTML-Mail als Markdown: Überschrift und Liste |
+| `ergebnis-mobil`, `liste-mobil`, `thread-mobil`, `unterordner-mobil`, `html-mobil` | dasselbe am Telefon (Emulation) |
+| `panel-mobil` | Seitenpanel mit dem Hinweis, dass der Abgleich nur am Desktop geht; kein Tab **Inbox**, kein Sync-Knopf |
+
