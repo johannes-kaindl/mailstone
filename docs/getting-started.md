@@ -1,3 +1,9 @@
+---
+plugin: mailstone
+bereich: tutorial
+summary: "Install Mailstone by one of the ways in the README — the AnySource Sideloader is the least effort — then enable it under Settings → Community plugins."
+---
+
 # Getting started
 
 > **Diátaxis: Tutorial.** One guided run from nothing to your first mail note. Plan on ten minutes; the last part needs a mailbox you can reach with an app password.

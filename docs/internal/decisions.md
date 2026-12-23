@@ -1,3 +1,9 @@
+---
+plugin: mailstone
+bereich: internal
+summary: "Verdichtete Design-Essenz zu den Regeln im Kern (AGENTS.md)."
+---
+
 # Entscheidungen in mailstone — das Warum
 
 Verdichtete Design-Essenz zu den Regeln im Kern (`AGENTS.md`). Die Herleitungen (Specs und Pläne) liegen im Coding-Cockpit des Maintainers unter `_SDD/` (CORE-META-14, maintainer-lokal). Vor dem Übernehmen einer Altentscheidung gilt: Grund aufsuchen, messen, ob er heute trägt, Ergebnis melden.

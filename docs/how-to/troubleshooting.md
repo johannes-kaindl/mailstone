@@ -1,3 +1,9 @@
+---
+plugin: mailstone
+bereich: how-to
+summary: "What to check when an import does not behave as expected, including how to undo the last .eml import."
+---
+
 # Troubleshooting
 
 > **Diátaxis: How-to.** You have a problem and want it gone. Each entry starts with the message as Mailstone shows it — as a notice, in the status bar, or in the sidebar panel — so you can search this page for it.
