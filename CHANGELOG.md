@@ -10,6 +10,12 @@ All notable changes to this project are documented here. The format follows [Kee
 
 - If the expression under **Thread token in the subject** cannot be used, a notice at startup says so, as long as you use threads or **Follow threads**.
 - `SECURITY.md`: how to report a vulnerability, and what Mailstone connects to, stores and changes.
+- The sidebar shows how many mails moved on the server are waiting because other notes link to them, with a button "Move now"; the same as a command, "Move mails relocated on the server".
+
+### Fixed
+
+- The sync no longer stops at Obsidian's question about links when a mail has moved on the server and another note links to it. It leaves that mail in place and finishes.
+- Mails of the same thread no longer cause that question: the sync corrects their thread fields itself.
 
 ### Changed
 
