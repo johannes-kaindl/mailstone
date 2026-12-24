@@ -1,23 +1,24 @@
 # Security Policy
 
-## Supported versions
+## Supported Versions
 
-The most recently released version receives security fixes.
+Security updates are provided for the most recently released version of Mailstone. Older versions do not receive backported fixes; please update to the latest release.
 
-## Reporting a vulnerability
+## Reporting a Vulnerability
 
-Please do **not** report security issues as public issues. Instead, email **code@jkaindl.de** (PGP-encrypted if you like). You'll get a prompt acknowledgement and updates on the fix.
+Please do **not** report security vulnerabilities through public issues. Report them privately by email to **code@jkaindl.de** (PGP-encrypted mail is welcome). You will receive a prompt acknowledgement and updates as the fix progresses.
 
-## Scope notes
+## Data Handling / Scope
 
-**Connections.** Mailstone talks to the IMAP and SMTP servers you enter in its settings, on the desktop only, and sends nothing anywhere else. Certificate checking cannot be turned off, and Mailstone refuses to sign in without TLS; the only exception is a server on the same computer (`localhost`).
+Mailstone signs in to your mailbox, turns text written by strangers into notes, and can send mail in your name.
 
-**Passwords** are stored in Obsidian's keychain (`app.secretStorage`), not in `data.json` or the vault. The debug log (off by default) writes the dialogue with the server to the developer console, with the password masked.
+- **What is sent, and when?** On the desktop, Mailstone signs in to the IMAP server of every account that has synchronising switched on, without a click: every 5 minutes by default, for the first time one interval after Obsidian has started. The inbox tab, the connection test and the commands that fetch an original from the server connect as well. The phone and tablet apps make no connection.
+- **Where to?** To the IMAP and SMTP servers you enter in the settings. Mailstone makes no other network request of its own. Certificate checking cannot be turned off, and Mailstone does not sign in without TLS; the one exception is a server on the same computer (`localhost`).
+- **What changes on the server?** Reading does not mark a mail as read. A mail is moved after you confirm *Move to vault*, *Archive* or *Create task* in the inbox tab. *Follow threads* (off by default, per account) copies follow-up mails into the allowlist folder without asking. After sending, a copy goes into the *Sent* folder.
+- **Passwords.** They are stored in Obsidian's keychain (`app.secretStorage`), not in `data.json` or in a note. The debug log (off by default) writes the dialogue with the server to the developer console with the password masked; mail addresses and folder names appear in it.
+- **What is written, and what stays?** Notes, the original `.eml` (on by default) and attachments are ordinary files in your vault, readable for everyone with access to it and for whatever synchronises it. `data.json` holds server names, user names, your sender addresses and the Message-IDs of mails Mailstone has seen. Before an `.eml` import and before pseudonymising existing notes, Mailstone keeps a copy of the affected notes in plain text under `.obsidian/plugins/mailstone/snapshots`; the newest ten runs of each kind stay.
+- **Mail text is untrusted.** Before it is written into a note, code blocks, images, raw HTML and unsafe link targets are turned into plain text or removed, so that opening the note does not run code or load images from the sender. Other plugins that act on plain text or links still see that text. The `.eml` and extracted attachments are stored unchanged; treat them like any file from a stranger.
+- **Pseudonymising** (off by default, needs the plugin *Pseudonymizer*) replaces what that plugin recognises, not more, and stores no `.eml`. Attachments you extract, Message-IDs and the copy of a sent mail on the server stay in plain text.
+- **Other plugins and the command line.** Another plugin can ask Mailstone to send a mail. Mailstone shows recipients, subject and text and sends after you agree; you can allow a plugin permanently and revoke that in the settings. The name a plugin gives is its own statement, so this guards against accidents, not against a hostile plugin. *Calendar Notes*, if installed, sends calendar invitations through Mailstone without this question; whether you are asked is up to that plugin. With Obsidian's command line interface switched on, `inbox-list` prints sender and subject of mails and `follow-ups` prints subjects (both left out while pseudonymising is on). No command sends a mail or prints a password.
 
-**Your mailbox.** Synchronising only reads and does not mark mails as read. Mailstone changes something on the server in three cases: you confirm *Move to vault*, *Archive* or *Create task* in the inbox tab, you switched on *Follow threads* for an account (it copies follow-up mails into the allowlist folder), or a mail was sent (a copy goes into the *Sent* folder).
-
-**Sending for other plugins.** Another plugin can ask Mailstone to send a mail. Mailstone shows sender, recipients, subject and text and sends only after you agree. You can allow a plugin permanently; the settings list these plugins and let you revoke the permission.
-
-**Mail text is untrusted.** Before a mail becomes a note, code blocks, images, raw HTML and unsafe link targets in it are turned into plain text or removed, so that opening the note does not run code or load anything from the sender. Other plugins that act on plain text or links still see that text. The original `.eml` and extracted attachments are stored unchanged; treat them like any file from a stranger.
-
-**Notes, `.eml` files and attachments are ordinary files in your vault**, readable for everyone with access to the vault and for whatever synchronises it. With *Pseudonymize* and the plugin of that name, Mailstone writes placeholders instead of personal data and keeps no `.eml`; the README names the limits.
+If you have questions about the plugin's data handling beyond what is described here, the same private contact applies.
