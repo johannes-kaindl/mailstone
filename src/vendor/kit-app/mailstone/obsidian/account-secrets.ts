@@ -1,27 +1,17 @@
-// vendored from obsidian-kit@0.161.1, src/apps/mailstone/obsidian/account-secrets.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-import { adoptLinkedSecret, secretIdWithin } from "../../../kit-obsidian/secret-link";
+// vendored from obsidian-kit@0.164.6, src/apps/mailstone/obsidian/account-secrets.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+import { accountSecretId as kitSecretId, adoptAccountSecrets as kitAdopt } from "../../../kit-obsidian/account-secrets";
 import type { Account, MailstoneSettings } from "../core/settings";
 import type { SecretStore } from "../../../code-kit/secrets";
 
-/** Die Schluesselbund-Kennung eines Kontos: fest je Konto UND Vault (Salz), weil der Schluesselbund am Telefon allen Vaults gemeinsam ist. */
+/** Die Schluesselbund-Kennung eines Kontos: fest je Konto UND Vault (Salz), Kit `account-secrets`. */
 export function accountSecretId(settings: Pick<MailstoneSettings, "vaultSalt">, accountId: string): string {
-  return secretIdWithin("mailstone", accountId, settings.vaultSalt);
+  return kitSecretId("mailstone", settings.vaultSalt, accountId);
 }
 
-/** Uebernimmt bei jedem Laden den Eintrag jedes Kontos unter seine feste Kennung (`adoptLinkedSecret`: loescht und ueberschreibt nichts).
- *  Aendert die Konten an Ort und Stelle (Tab und Dienste halten die Referenz). `conflicts` sind die Konten, unter deren fester Kennung ein
- *  anderer Wert liegt: die Verknuepfung bleibt, bis neu getippt wird. */
+/** Uebernimmt die Eintraege aller Konten unter ihre feste Kennung (Kit `account-secrets`). Das Einstellungs-Objekt bleibt dasselbe (Tab und
+ *  Dienste halten die Referenz), nur `accounts` wird ersetzt; laeuft direkt nach dem Laden, wo noch niemand ein einzelnes Konto haelt. */
 export function adoptAccountSecrets(settings: MailstoneSettings, secrets: SecretStore): { changed: boolean; conflicts: Account[] } {
-  const conflicts: Account[] = [];
-  let changed = false;
-  for (const account of settings.accounts) {
-    const r = adoptLinkedSecret(secrets, { linked: account.secretId, fixed: accountSecretId(settings, account.id), previous: account.previousSecretId ?? "" });
-    if (r.state === "conflict") conflicts.push(account);
-    if (!r.changed) continue;
-    account.secretId = r.id;
-    if (r.previous === "") delete account.previousSecretId;
-    else account.previousSecretId = r.previous;
-    changed = true;
-  }
-  return { changed, conflicts };
+  const r = kitAdopt("mailstone", settings.vaultSalt, settings.accounts, secrets);
+  settings.accounts = r.accounts;
+  return { changed: r.changed, conflicts: r.conflicts };
 }

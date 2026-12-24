@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.1, src/apps/mailstone/core/commands/link-eml.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.6, src/apps/mailstone/core/commands/link-eml.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { isPseudonymizing } from "../mirror/profile";
 import { setFrontmatterFields } from "../merge/merge";
 import { fieldText } from "../../../../code-kit/field-diff";

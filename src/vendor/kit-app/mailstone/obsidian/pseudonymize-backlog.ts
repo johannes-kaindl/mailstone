@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.1, src/apps/mailstone/obsidian/pseudonymize-backlog.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.6, src/apps/mailstone/obsidian/pseudonymize-backlog.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // „Bestehende Mail-Notizen pseudonymisieren“: der Stapel ueber den Bestand (Notizen aus der Zeit vor dem Schalter). Je Notiz derselbe Weg wie „Notiz aus dem
 // Original neu aufbauen“ (`RERENDER_COMMAND`), mit dem Pseudonymizer dazwischen; die Schleife ist der Kit-Stapel (`pseudonymizer-batch`).
 //

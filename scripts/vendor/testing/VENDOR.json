@@ -1,7 +1,7 @@
 {
   "source": "obsidian-kit",
-  "version": "0.161.1",
-  "sha": "5adadc3",
+  "version": "0.164.6",
+  "sha": "a7b590b",
   "vendored": "fake-imap.mjs, fake-smtp.mjs",
   "license": "AGPL-3.0-or-later"
 }

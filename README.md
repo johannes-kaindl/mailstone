@@ -14,12 +14,13 @@ Triage stays where your mail already lives: move a message into one designated I
 
 ## Features
 
-- **Mail as notes.** A server-side folder decides what becomes a note. The Message-ID is the identity, and the original `.eml` stays next to the note, so everything derived from it can be rebuilt.
+- **Mail as notes.** A server-side folder decides what becomes a note. The Message-ID is the identity, and the original `.eml` stays next to the note, so everything derived from it can be rebuilt. Images that a mail loads from the web are not put into the note. Each note also gets the property `richtung` with the value `eingehend` (incoming) or `ausgehend` (sent by one of your own addresses).
 - **A panel in the right sidebar.** Per account: what the last run did, when the next one is due, the counters that are not zero, the error in plain words — and a button to synchronise now, for one account or all of them. The last run survives a restart.
+- **A Bases view “Mail threads”.** One row per thread with the subject of its first mail, the number of mails, date and direction of the latest one, and whether you are waiting for a reply, have received one, or have not answered yet. The base’s filters pick the threads, the counts cover all mail notes, and it needs the thread field setting.
 - **An inbox tab.** The last 100 messages of your inbox, with a tick for everything that is already a note. Three actions per row: *Move to vault* and *Archive* (both server-side, both after a confirmation) and — once [TaskNotes](https://github.com/callumalpass/tasknotes) is installed — *Create task*. *Create task* moves the message into the vault folder on the server first (after the confirmation), waits for the note and only then shows the task form and its preview: the preview covers the task, not the move.
 - **Commands on a mail note.** Re-render from the original (the `.eml`, or the message fetched from the server), relink threads, extract an attachment, reply in your external mail client, create a TaskNotes task. Each shows a preview before it writes.
 - **Import without a server.** *Import .eml files from a vault folder* turns `.eml` files you already have into notes — no account needed. A preview lists what would be new, updated or skipped (with the reason) before anything is written; whatever changes between the preview and your confirmation is skipped, not overwritten. A safety copy is taken first, and *Undo last .eml import* takes the newest import back: files it created go to the trash (as your vault settings say), notes it updated get their previous content, and anything you changed since stays as it is. If a note stays (you edited, moved or deleted it), its `.eml` copy and attachments stay too. The same holds for an attachment or `.eml` copy that any remaining note still embeds or links (links Obsidian knows) or that a canvas shows, and for all of them while Obsidian has not indexed every note yet; the confirmation lists them. Empty folders the import created remain, and a note you moved afterwards is not taken back. The safety copies of the last 10 imports are always kept; older ones are thinned out. Notes written since the import are also searched for the file name, so a link Obsidian has not indexed yet (or an HTML `<img>`) keeps the file. Two `.eml` files of the same mail become one note; the second is listed as skipped. The preview lists notes, not the `.eml` copies and attachments written with them; with *Pseudonymize* on, the pseudonymizer already updates its placeholder table while the preview is built, even if you cancel.
-- **Sending.** SMTP through the same account, including iMIP invitations for `calendar-notes`. Other plugins can send through Mailstone too, after you confirm each one once.
+- **Sending.** SMTP through the same account, including iMIP invitations for `calendar-notes`. Other plugins can send through Mailstone too, after you confirm each one once. That list guards against accidents, it is not authentication: Obsidian does not tell a plugin who is calling, so any installed plugin can use the id of an allowed one. You can revoke an entry in the settings.
 - **Reading never marks anything as read.** Listing, previewing and syncing use `EXAMINE` and `BODY.PEEK`; moving a message carries its flags along. Another tool that keys off "unread" is not disturbed.
 - **Mobile: read what is already synced.** Synchronised notes are ordinary Markdown notes on mobile. Sync, sending and the inbox tab need a network layer mobile Obsidian does not provide and stay off there.
 
@@ -29,6 +30,7 @@ Triage stays where your mail already lives: move a message into one designated I
 - **An IMAP/SMTP account** you can reach with an app password. Providers that require OAuth (Gmail with 2FA, Microsoft 365) are not supported — there is no OAuth flow.
 - **A folder on the mail server** that acts as the allowlist (default name `Vault`), and a second one for the archive. Anything you file in the allowlist folder becomes a note; the sync turns nothing else on the server into notes.
 - **TLS is not optional.** Certificate checking cannot be turned off, and plaintext authentication without TLS is refused.
+- On desktop, Mailstone reads the first bytes of `.eml` files inside your vault with Node's file system to check which note they belong to; it writes nothing outside the vault through it.
 
 ## Install
 
@@ -90,7 +92,7 @@ Settings → Mailstone. Per account (*Add account* / *Edit*):
 | Setting | What it does | Default |
 |---|---|---|
 | IMAP / SMTP: Host, Port, TLS | `Implicit` (usually 993/465) or `STARTTLS` (143/587) | — |
-| Username, Password | The password lives in Obsidian's secret storage, never in `data.json` or the vault | — |
+| Username, Password | The password lives in Obsidian's secret storage, never in `data.json` or the vault. Removing an account deletes the entry Mailstone created for it; an entry named `mailstone-<id>` that an earlier version linked stays in the keychain with its password, because another vault may still use it | — |
 | Identities | Addresses you may send from; one is the default | — |
 | Folders: Inbox | The folder the inbox tab lists | `INBOX` |
 | Folders: Allowlist | The folder that decides what becomes a note | `Vault` |
@@ -109,6 +111,7 @@ Global settings:
 | Save original as .eml | Writes the original next to each new note and links it in the note's `mail_eml` property. Off: no second copy of the personal data in the vault; *Re-render* and *Extract an attachment* then fetch the original from the server by Message-ID (desktop only, read-only), and *Remove stored .eml files* trashes the ones you already have and takes their links out of the notes. Mails without a Message-ID keep their `.eml` | on |
 | Pseudonymize | Off, If available or Required: new mails (and the import and *Re-render*) go through the plugin `pseudonymizer` before a note is written. With anything but Off, **no `.eml` is stored** (an original is plain text), whatever *Save original as .eml* says. See *Pseudonymization (optional)* | Off |
 | Save attachments in the attachment folder | Puts the real attachments (not inline images) of each new mail into Obsidian's attachment folder and links them in the note, above the mail text, for new notes from the sync and from *Import .eml folder*. A file with the same content that is already there is linked, not copied. Inline images stay in the `.eml` only. With *Pseudonymize* on, no attachments are saved (an attachment is plain text) | off |
+| One folder per mail with attachments | Only with *Save attachments*: a new mail with attachments gets its own folder of the same name, holding the note, its attachments and, under `_eml`, the original. Existing notes stay where they are. When the mail moves to another server folder, its folder moves along; after switching this off again, folders already created stay where they are on such a move. With Obsidian’s *Automatically update internal links* switched off, Obsidian asks when another note links to a mail that moves, and the sync waits for your answer | off |
 | Take over star, replied and keywords | Writes `mail_flagged`, `mail_answered` and `mail_keywords` into mail notes and updates them on every sync. Read only: flags on the server are never changed. A field appears only once there is something to say. Whether a server keeps keywords permanently is up to the server. With pseudonymisation on, keywords are left out | **off** |
 | Names for keywords | One `keyword = name` per line; an empty name hides the keyword | Thunderbird’s names for `$label1` to `$label5` |
 | Thread field | Front matter field that links every mail note to the earliest mail of its thread, the first mail to itself. Filled in when a note is created; *Recompute threads* fills it in for existing notes. Empty switches threads off | empty |
@@ -137,7 +140,7 @@ Mailstone can hand every new mail to a separate plugin, `pseudonymizer`, before 
 
 ## Command line
 
-Mailstone adds commands to Obsidian's command line interface (it has to be switched on in Obsidian's general settings). They run as `obsidian <command>`, work against the running desktop app and answer in English. None of them contacts a mail server, sends a mail or reads a password.
+Mailstone adds commands to Obsidian's command line interface (it has to be switched on in Obsidian's general settings). They run as `obsidian <command>`, work against the running desktop app and answer in English. `inbox-list`, `follow-ups` and `sync` contact your mail server like the buttons in the app. No command sends a mail or prints a password.
 
 A plugin command in a vault that is not the default vault is reached only with `vault=<Name>` as the **first** argument; without it the interface answers `Error: Command … not found`. The exit code of the interface is 0 even for errors; `obsidian-shell run` turns a failed call into exit code 20. Add `format=json` for scripts and read `ok` in the answer.
 
@@ -152,6 +155,12 @@ A plugin command in a vault that is not the default vault is reached only with `
 | `mailstone:recompute-threads` | `all`; `limit=`; `dry-run` | Preview of *Recompute threads* across all mail notes; refused without a thread field |
 | `mailstone:align-thread-fields` | exactly one of `path=`, `file=`; `limit=`; `dry-run` | Preview of *Align fields in thread* for the thread of one mail note; refused while no field is passed on |
 | `mailstone:revoke-sender` | `id=<plugin-id>`; `dry-run` | Takes back a plugin's permission to send without asking, like *Revoke* in the settings. Granting a permission is not possible here |
+| `mailstone:inbox-list` | `account=`; `limit=` (at most 100) | Lists the inbox. Gives up after 240 s |
+| `mailstone:follow-ups` | `limit=` | Lists follow-up mails of your threads. Gives up after 240 s |
+| `mailstone:sync` | `all` or `account=`; `dry-run` | Starts a sync run and returns; with *Follow threads* it copies mails on the server, like the command in the app. `status` shows the progress |
+| `mailstone:sync-cancel` | | Stops a run that was started from the command line |
+| `mailstone:reply-external` | `path=` or `file=` | Shows what a reply would contain; opens nothing |
+| `mailstone:create-task` | `path=` or `file=`; `title=`; `due=` | Shows what the TaskNotes task would contain; creates nothing |
 
 **The note commands only preview.** In the app each of them shows what it would change before it writes, so applying stays in the app: with `dry-run` the preview is an ordinary answer, without it the answer is the error `needs-review` with the same preview. Note paths and changed values name your mails, so both lists end at `limit=` (default 20, at most 1000; the list of changes is a sample of at most 30). `data.total` counts all.
 
@@ -178,7 +187,7 @@ $ obsidian mailstone:revoke-sender id=calendar-notes format=json
 {"ok":true,"effect":"changed","paths":[],"state_only":true,"data":{"id":"calendar-notes","trusted_plugins_left":1}, …}
 ```
 
-Synchronising, the inbox tab, follow-up mails, importing, attachments, replying, tasks, accounts and sending are not available from the command line.
+Importing, attachments, accounts and sending are not available from the command line.
 
 ## Documentation
 

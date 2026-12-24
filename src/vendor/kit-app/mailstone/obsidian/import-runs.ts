@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.1, src/apps/mailstone/obsidian/import-runs.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.6, src/apps/mailstone/obsidian/import-runs.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Der Rueckholweg des `.eml`-Imports: je Lauf ein Schnappschuss (Kit `run-snapshot`) unter dem Plugin-Ordner, und der Befehl, der den juengsten
 // Import zuruecknimmt. Angelegtes geht in den Papierkorb (wie in den Vault-Einstellungen), Aktualisiertes bekommt seinen Inhalt von vorher, die
 // Zonen-Pruefsumme dazu. Eine Datei, die seit dem Import geaendert wurde, bleibt unberuehrt und wird genannt. Eine Mail wird als Gruppe
@@ -16,6 +16,7 @@ import { errorMessage } from "../../../code-kit/error-message";
 import type { NotePlan } from "../core/mirror/plan";
 import type { Notifier } from "./notifier";
 import type { ZoneHashStore } from "./vault-notes";
+import { baseName } from "../../../code-kit/rel-path";
 
 export const IMPORT_ORIGIN = "eml-import";
 
@@ -116,7 +117,7 @@ async function stillLinked(app: App, files: readonly string[], leaving: Readonly
     try { text = await app.vault.cachedRead(file); }
     catch { return new Set(files); }
     for (const f of files) {
-      const name = f.slice(f.lastIndexOf("/") + 1);
+      const name = baseName(f);
       if (f !== file.path && (text.includes(name) || text.includes(encodeURI(name)))) held.add(f);
     }
   }
@@ -188,7 +189,7 @@ export async function undoImport(app: App, pluginId: string, undo: ImportUndo, h
   const bound = new Set(groups.filter((g) => !noteLets(manifest, g.note, first.steps, (s) => gone.has(s.path))).flatMap((g) => g.files));
   const files = paths.filter((p) => isFile(p, grouped));
   const left = new Set(first.steps.filter((s) => gone.has(s.path) && s.actions.some((a) => a.op === "delete")).map((s) => s.path));
-  const linked = await stillLinked(app, files.filter((p) => !bound.has(p) && app.vault.getAbstractFileByPath(p) !== null), left, Date.parse(manifest.at));
+  const linked = await stillLinked(app, files.filter((p) => !bound.has(p) && app.vault.getFileByPath(p) !== null), left, Date.parse(manifest.at));
   const free = new Set(files.filter((p) => !bound.has(p) && !linked.has(p)));
   const second = await restoreRun(app, { pluginId, id: undo.runId, only: [...free] });
   const held: RestoreRunResult = await restoreRun(app, { pluginId, id: undo.runId, only: files.filter((p) => !free.has(p)), dryRun: true });

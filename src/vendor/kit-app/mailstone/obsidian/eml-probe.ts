@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.1, src/apps/mailstone/obsidian/eml-probe.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.6, src/apps/mailstone/obsidian/eml-probe.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { FileSystemAdapter, normalizePath, TFile, type App } from "obsidian";
 import { desktopRequire } from "../../../kit-obsidian/desktop-require";
 import { emlPathFor } from "../core/commands/eml";

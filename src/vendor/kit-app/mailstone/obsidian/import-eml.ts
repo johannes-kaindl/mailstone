@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.1, src/apps/mailstone/obsidian/import-eml.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.6, src/apps/mailstone/obsidian/import-eml.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { normalizePath, TFile, type App } from "obsidian";
 import { isInFolder } from "../../../code-kit/folder-scope";
 import type { BusyGuard } from "../../../code-kit/busy-guard";
@@ -10,7 +10,7 @@ import { threadNotes } from "./thread-index";
 import { threadExtrasForRun } from "../core/thread/for-run";
 import type { OriginalFacts } from "../core/transform/original-facts";
 import { transformMail, type TransformPort } from "../core/transform/transform-mail";
-import { notePathFor, type AttachmentResolver, type AttachmentTargets } from "../core/mirror/attachments";
+import { notePathFor, usesNoteFolder, type AttachmentResolver, type AttachmentTargets } from "../core/mirror/attachments";
 import { effectiveSaveAttachments } from "../core/mirror/profile";
 import { findMailNotes, vaultPlanExecutor, type ZoneHashStore } from "./vault-notes";
 import { openImportRun } from "./import-runs";
@@ -140,7 +140,8 @@ export async function planEmlImport(deps: ImportDeps, folder: string): Promise<I
   if (effectiveSaveAttachments(profile) && deps.attachments) {
     const resolve = deps.attachments();
     for (const item of fresh) {
-      if (!item.mail.attachments.some((a) => !a.inline)) continue;
+      // Mit Ordner je Notiz stehen die Ziele erst mit dem Notizpfad fest (`planMailNote`).
+      if (!item.mail.attachments.some((a) => !a.inline) || usesNoteFolder(profile, item.mail)) continue;
       try { attachmentTargets.set(item.mail.id, await resolve(item.mail, notePathFor(profile, item.mail))); }
       catch (e) { errors.push({ path: item.mail.id, message: `attachments: ${errorMessage(e)}` }); }
     }
@@ -187,6 +188,7 @@ async function recheck(deps: ImportDeps, plan: ImportPlan): Promise<{ ready: Not
     }
     return ok;
   };
+  // Bewusst `getAbstractFileByPath`: auch ein Ordner belegt den Namen.
   const exists = (path: string): boolean => app.vault.getAbstractFileByPath(normalizePath(path)) !== null;
   for (const { source, plan: p } of plan.items) {
     if (p.kind !== "create" && p.kind !== "update") { skipped.push(p); continue; }

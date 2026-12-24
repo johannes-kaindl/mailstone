@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.1, src/apps/mailstone/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.6, src/apps/mailstone/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import {
   Notice,
   Platform,
@@ -73,7 +73,7 @@ export class MailstoneSettingTab extends PluginSettingTab {
   ) {
     super(app, plugin);
     // Kurzwert und Warnzeichen der Unterseiten ziehen nach, wenn ein gespeicherter Wert sie ändert.
-    installSettingsOverviewRefresh(this, () => this.areas());
+    installSettingsOverviewRefresh(this, () => this.areas(), plugin);
   }
 
   /** Text fuer den Sync-Stand-Hinweis: Sync/Versand/Posteingang laufen nur am Desktop
@@ -126,6 +126,17 @@ export class MailstoneSettingTab extends PluginSettingTab {
       },
       areas: this.areas(),
       lang: getLang() === "de" ? "de" : "en",
+      // Zeile „Aufbau der Einstellungen“ in der Darstellung; ein Wert des Settings Assistant geht vor.
+      layout: {
+        tab: this,
+        value: () => this.host.settings.settingsLayout,
+        onChange: async (value) => {
+          const before = this.host.settings.settingsLayout;
+          this.host.settings.settingsLayout = value;
+          // Scheitert das Speichern, gilt weiter der gespeicherte Stand (der Baustein meldet den Fehler und zeichnet neu).
+          try { await this.host.saveSettings(); } catch (e) { this.host.settings.settingsLayout = before; throw e; }
+        },
+      },
     });
   }
 
@@ -215,6 +226,11 @@ export class MailstoneSettingTab extends PluginSettingTab {
         name: t("settings.saveAttachments"),
         desc: this.saveAttachmentsDesc(),
         control: { type: "toggle", key: "profile.saveAttachments" },
+      },
+      {
+        name: t("settings.attachmentNoteFolder"),
+        desc: t("settings.attachmentNoteFolder.desc"),
+        control: { type: "toggle", key: "profile.attachmentNoteFolder" },
       },
         ],
       },
@@ -672,6 +688,10 @@ export class MailstoneSettingTab extends PluginSettingTab {
       "profile.saveAttachments": {
         get: () => s.profile.saveAttachments,
         set: (value) => { s.profile.saveAttachments = Boolean(value); },
+      },
+      "profile.attachmentNoteFolder": {
+        get: () => s.profile.attachmentNoteFolder,
+        set: (value) => { s.profile.attachmentNoteFolder = Boolean(value); },
       },
       "profile.pseudonymize": {
         get: () => s.profile.pseudonymize,

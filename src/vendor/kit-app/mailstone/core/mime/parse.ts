@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.1, src/apps/mailstone/core/mime/parse.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.6, src/apps/mailstone/core/mime/parse.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import PostalMime from "postal-mime";
 import { parseEml as parseEmlWith, type ParsedMail } from "../../../../code-kit/eml-parse";
 

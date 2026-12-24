@@ -1,9 +1,9 @@
-// vendored from obsidian-kit@0.161.1, src/testing/fake-smtp.mjs — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.6, src/testing/fake-smtp.mjs — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Fake-SMTP-Server fuer den lokalen Versand-Test (M2 Task 7): kein TLS, akzeptiert AUTH PLAIN
 // mit beliebigem Inhalt, spricht nur so viel RFC 5321, wie smtpSend/smtpProbe fuer den
 // Happy-Path brauchen. NUR fuer 127.0.0.1 gedacht — SmtpSendOptions.allowInsecureAuth wird
 // vom SendService ausschliesslich fuer Loopback + smtp.tls==="none" gesetzt (s.
-// core/smtp/client.ts, core/send/service.ts isLoopback der App).
+// code-kit pure/smtp-client, core/send/service.ts isLoopback der App).
 //
 // Start: `node <vendor-ordner>/fake-smtp.mjs` (Port 2525, override per PORT env fuer parallele Laeufe
 // im GUI-Smoke oder Integrationstest). Jede empfangene Nachricht landet als `.fake-smtp/<n>.eml` im CWD und

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.1, src/apps/mailstone/core/merge/merge.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.6, src/apps/mailstone/core/merge/merge.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { parseFrontmatter, serializeFrontmatter, type FmValue } from "../../../../kit/frontmatter";
 import { patchFrontmatter, type FmLiteral, type FrontmatterPatchResult } from "../../../../kit/frontmatter-patch";
 import type { FmVal } from "../mirror/profile";
@@ -90,7 +90,8 @@ export function mergeNote(input: MergeInput): MergeResult {
   const existingFm = parseFrontmatter(input.existing);
   const { block } = splitBody(existingFm.body);
   if (block === null) return { ok: false, code: "fences-missing" };
-  if (input.expectedZoneHash !== null && zoneHash(block) !== input.expectedZoneHash) {
+  // Mehrere Werte, durch Leerzeichen getrennt: zwei Geraete hatten verschiedene Stempel (`reloadSettings`); jeder stammt von einem Schreiben des Plugins.
+  if (input.expectedZoneHash !== null && !input.expectedZoneHash.split(" ").includes(zoneHash(block))) {
     return { ok: false, code: "zone-edited" };
   }
   if (!patched.ok) return { ok: false, code: "frontmatter-unparseable" };

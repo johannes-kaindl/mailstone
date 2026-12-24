@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.1, src/apps/mailstone/obsidian/thread-index.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.6, src/apps/mailstone/obsidian/thread-index.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { App } from "obsidian";
 import type { MailNoteRef } from "../core/commands/types";
 import { normalizeMessageId } from "../../../code-kit/mail-headers";
@@ -7,8 +7,9 @@ import { resolveLinkTarget } from "../../../kit-obsidian/resolve-link";
 import type { KnownThreadNote } from "../core/thread/create-links";
 import { effectiveInheritFields } from "../core/thread/field";
 import { noteSubject } from "../core/thread/token";
+import { stringOr } from "../../../code-kit/read-value";
 
-const text = (v: unknown): string => (typeof v === "string" ? v : "");
+const text = (v: unknown): string => stringOr(v, "");
 
 /** Die Mail-ID hinter einem Wikilink-Wert oder einer rohen ID. Ein Wikilink wird ueber Obsidians
  *  Linkaufloesung zur Zieldatei und deren `mail_id` (E6): kurze Links, Aliase und umbenannte Notizen

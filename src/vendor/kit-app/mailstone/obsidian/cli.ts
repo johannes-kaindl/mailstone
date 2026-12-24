@@ -1,8 +1,10 @@
-// vendored from obsidian-kit@0.161.1, src/apps/mailstone/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.6, src/apps/mailstone/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // The plugin's actions at the Obsidian CLI (`mailstone:<name>`), under the contract of the kit (`cli-actions`).
 // Each action translates parameters into the call the surface makes and the result into an answer: the note commands are planned by
 // `planCommand` (the same way the palette command takes before it shows its preview), the revocation is the one of the settings
-// button. Nothing here contacts a mail server, sends a mail or reads a password. The answers are English and do not go through i18n.
+// button. The actions that talk to the mail server are in `cli-net.ts`; nothing here or there sends a mail, and no answer carries a
+// password. The previews of "Reply in the external mail client" and "Create a TaskNotes task" are reading actions: they open and
+// create nothing. The answers are English and do not go through i18n.
 import type { App } from "obsidian";
 import { cliMarkdownFile, type CliAction, type CliCall } from "../../../kit-obsidian/cli-actions";
 import { CliActionError, cliNumberParam, cliStateText, type CliOutcome } from "../../../code-kit/cli-contract";
@@ -10,17 +12,27 @@ import { forgetGrant } from "../../../kit/caller-grants";
 import type { TrustedSender } from "../core/api/types";
 import { ALIGN_THREAD_FIELDS_COMMAND } from "../core/commands/align-thread-fields";
 import { RESUME_FOLLOWING_COMMAND, STOP_FOLLOWING_COMMAND } from "../core/commands/follow-commands";
+import { CREATE_TASK_COMMAND } from "../core/commands/create-task";
 import { RECOMPUTE_THREADS_COMMAND } from "../core/commands/recompute-threads";
 import { RELINK_COMMAND } from "../core/commands/relink";
 import { LINK_EML_COMMAND } from "../core/commands/link-eml";
 import { REMOVE_EML_COMMAND } from "../core/commands/remove-eml";
+import { REPLY_EXTERNAL_COMMAND } from "../core/commands/reply";
 import type { CommandDescriptor, ContextErrorCode, MailCommandPlan } from "../core/commands/types";
 import { effectiveSaveEml } from "../core/mirror/profile";
 import type { MailstoneSettings } from "../core/settings";
 import { latestSuccessfulSyncAt, type RunState } from "../core/sync/run-state";
 import { effectiveFollowField, effectiveThreadField } from "../core/thread/field";
+import { mailServerCliActions } from "./cli-net";
+import type { CliSyncRun } from "./cli-sync-run";
 import { planCommand, type CommandFlowDeps } from "./command-flow";
+import type { ImapConnectOptions, ImapConnectResult } from "../../../code-kit/imap-client";
+import type { BusyGuard } from "../../../code-kit/busy-guard";
+import type { SocketTransport } from "../../../code-kit/socket-transport";
+import type { TimeoutTimers } from "../../../code-kit/timeout";
+import type { SyncRunResult } from "../core/sync/service";
 import { findMailNotes } from "./vault-notes";
+import { utcIso } from "../../../code-kit/local-stamp";
 
 /** What the actions need from the plugin. Everything is read per call. */
 export interface MailCliHost {
@@ -35,6 +47,17 @@ export interface MailCliHost {
   sendReady(): boolean;
   /** Replaces the list of plugins allowed to send and saves it. */
   saveTrusted(list: TrustedSender[]): Promise<void>;
+  /** The guard shared with the surface: one run against server and vault at a time. */
+  busy: BusyGuard;
+  /** The password of a key chain id, `null` without an entry. */
+  secret(secretId: string): string | null;
+  transport(): SocketTransport;
+  /** A reading session (`imapConnect`, never a writable one). */
+  imap(transport: SocketTransport, options: ImapConnectOptions): Promise<ImapConnectResult>;
+  timers: TimeoutTimers;
+  syncRun: CliSyncRun;
+  /** One account as the command "Synchronize" runs it, never with a review window. */
+  syncAccount(accountId: string): Promise<SyncRunResult | undefined>;
 }
 
 const DEFAULT_LIMIT = 20;
@@ -57,8 +80,11 @@ export function mailCliState(host: MailCliHost): Record<string, unknown> {
     accounts_sync_enabled: s.accounts.filter((a) => a.sync.enabled).length,
     accounts_follow_threads: s.accounts.filter((a) => a.sync.followThreads).length,
     accounts_last_run_failed: s.accounts.filter((a) => runs[a.id]?.ok === false).length,
-    last_successful_sync: latest === null ? "never" : new Date(latest).toISOString(),
-    sync_running: host.syncRunning(),
+    last_successful_sync: utcIso(latest) ?? "never",
+    sync_running: host.syncRun.running() || host.syncRunning(),
+    sync_last: host.syncRun.last(),
+    sync_accounts_done: host.syncRun.progress().done,
+    sync_accounts_total: host.syncRun.progress().total,
     send_ready: host.sendReady(),
     mail_notes: findMailNotes(host.app, s.profile.idField).size,
     mail_folder: cliStateText(s.profile.folder),
@@ -151,6 +177,63 @@ function reviewed(
   };
 }
 
+/** The preview of a note command that takes form values or plans no note change. No placeholder is restored: the answer shows
+ *  what the note holds, never the clear text behind it. */
+async function notePreview(host: MailCliHost, descriptor: CommandDescriptor, call: CliCall): Promise<{ about: string; plan: MailCommandPlan }> {
+  const file = call.target?.kind === "file" ? cliMarkdownFile(call.target.file) : null;
+  const about = file ? file.path : "";
+  const deps = { ...host.commandDeps() };
+  delete deps.restore;
+  const planned = await planCommand(deps, descriptor, file, (schema) => {
+    const subject = (schema.properties?.["title"] as { default?: unknown } | undefined)?.default;
+    const title = call.values["title"] ?? (typeof subject === "string" ? subject : "");
+    return Promise.resolve({ title, due: call.values["due"] ?? "" });
+  });
+  if (planned.kind === "planned") return { about, plan: planned.plan };
+  if (planned.kind === "cancelled") throw new CliActionError("refused", "the command asks for input, which the command line does not give");
+  if (planned.code === "invalid-input") throw new CliActionError("usage", "the task needs a title, and due= has the form YYYY-MM-DD", "Give title= and, if any, due=.");
+  if (planned.code === "restore-held" || planned.code === "no-recipient") {
+    throw new CliActionError("refused", `${about} has no sender address the command line may show`, "Use the command in the app.");
+  }
+  throw noPlan(descriptor, planned.code, about);
+}
+
+function notePreviewActions(host: MailCliHost): CliAction[] {
+  return [
+    {
+      name: "reply-external",
+      description: "What \"Reply in the external mail client\" would hand to your mail client for a mail note. Opens nothing and sends nothing.",
+      writes: false,
+      scope: ["path", "file"],
+      run: async (call) => {
+        const { about, plan } = await notePreview(host, REPLY_EXTERNAL_COMMAND, call);
+        const url = plan.openUrl ?? "";
+        return { summary: `Preview for ${about}, nothing opened: ${plan.summary}`, details: [url], effect: "none", data: { target: about, url } };
+      },
+    },
+    {
+      name: "create-task",
+      description: "Which TaskNotes task \"Create a TaskNotes task\" would create for a mail note. Creates nothing; creating stays in the app.",
+      writes: false,
+      scope: ["path", "file"],
+      params: [
+        { name: "title", value: "<text>", description: "The task title (default: the subject of the mail)" },
+        { name: "due", value: "<date>", description: "Due date, YYYY-MM-DD" },
+      ],
+      run: async (call) => {
+        const { about, plan } = await notePreview(host, CREATE_TASK_COMMAND, call);
+        const task = plan.createTask;
+        if (!task) throw new CliActionError("failed", "the command planned no task");
+        return {
+          summary: `Preview for ${about}, nothing created: ${plan.summary}`,
+          effect: "none",
+          data: { target: about, title: task.title, due: task.due, note_link: task.noteLink },
+        };
+      },
+    },
+  ];
+}
+
 function revocation(host: MailCliHost, call: CliCall): { id: string; remaining: TrustedSender[] } {
   const id = call.values["id"] ?? "";
   const before = host.settings().trustedSenders;
@@ -229,5 +312,7 @@ export function mailCliActions(host: MailCliHost): CliAction[] {
         return revocationOutcome(r.id, r.remaining.length, true);
       },
     },
+    ...mailServerCliActions(host),
+    ...notePreviewActions(host),
   ];
 }

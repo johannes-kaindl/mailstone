@@ -50,10 +50,9 @@
  *   der Treiber den Server, der Client bekommt seinen Abbruch und der Lauf endet sofort —
  *   ohne dass jemand 30 s wartet.
  *
- * Ein *erfolgreicher* Sync ist hier bewusst nicht herstellbar: `Account["imap"]["tls"]` kennt
- * nur `implicit`/`starttls` (die Settings-UI bietet unverschlüsseltes IMAP nie an), und der
- * getrackte Fake-IMAP spricht kein TLS. Den Typ dafür aufzuweichen wäre der falsche Preis;
- * der Dialog gegen einen echten Socket ist ohnehin in den Integrationstests der App im Kit (obsidian-kit `tests/apps/mailstone/integration/`) abgedeckt.
+ * Für diese zehn Punkte braucht es keinen erfolgreichen Sync. Punkte, die einen brauchen (z. B. V27), legen ihr Konto mit `tls: "none"` auf Loopback nur im Speicher
+ * an (die Settings-UI bietet unverschlüsseltes IMAP nie an) und starten den vendorten Fake-IMAP aus `scripts/vendor/testing/`. Der Dialog gegen einen echten Socket
+ * ist zusätzlich in den Integrationstests der App im Kit (obsidian-kit `tests/apps/mailstone/integration/`) abgedeckt.
  */
 
 import { spawn } from "node:child_process";
@@ -95,7 +94,7 @@ const TASKNOTES_NOTIZ_PFAD = "gui-smoke-tasknotes-notiz.md";
 const NAMEN = {
   V4: "V4 genau ein View-Type",
   V8: "V8 Kommandoname nennt die Handlung",
-  V26: "V26 Öffner nennt den Gegenstand des Ansichtstitels (§11 Variante A)",
+  V26: "V26 Haupt-Öffner heißt „Open sidebar“, die Ansicht trägt den Gegenstand-Titel (§11)",
   V25: "V25 Import fragt den Ordner im Suchdialog (pickFolder), Escape importiert nichts",
   V10: "V10 Lauf-Anzeige dreht in der Kopfzeile, nicht in der Kontozeile",
   V3a: "V3a Ribbon öffnet, ohne einen Lauf zu starten",
@@ -380,8 +379,8 @@ async function v8_kommandoname(cdp: Cdp): Promise<void> {
   );
 }
 
-/** UI-STANDARD §11 Variante A (Welle 39): die Ansicht traegt einen Gegenstand-Titel, der Oeffnen-Befehl nennt ihn („Open mail cockpit“ zu
- *  „Mail cockpit“). Gelesen am registrierten Befehl und an `getDisplayText()` einer offenen Ansicht, nicht am Wortlaut im Quelltext. */
+/** UI-STANDARD §11 (Ausnahme Johannes 2026-12-23): der Haupt-Oeffner jeder App mit Seitenansicht heisst „Open sidebar“; die Ansicht behaelt
+ *  ihren Gegenstand-Titel. Gelesen am registrierten Befehl und an `getDisplayText()` einer offenen Ansicht, nicht am Wortlaut im Quelltext. */
 async function v26_oeffnerNenntAnsichtstitel(cdp: Cdp): Promise<void> {
   await cockpitOeffnen(cdp);
   const r = await pollUntil<{ name: string; titel: string }>(
@@ -393,9 +392,9 @@ async function v26_oeffnerNenntAnsichtstitel(cdp: Cdp): Promise<void> {
     5000, 200,
   );
   if (r === null) { nichtErreicht("V26", "Ansicht oder Befehl open-cockpit nicht gefunden"); return; }
-  const rumpf = r.name.replace(/^Mailstone:\s*/i, "").trim().toLowerCase();
+  const rumpf = r.name.replace(/^Mailstone:\s*/i, "").trim();
   const titel = r.titel.trim().toLowerCase();
-  pruefe("V26", titel !== "mailstone" && rumpf.includes(titel), `Befehl „${r.name}“, Ansichtstitel „${r.titel}“`);
+  pruefe("V26", titel !== "mailstone" && rumpf === "Open sidebar", `Befehl „${r.name}“, Ansichtstitel „${r.titel}“`);
   await cockpitSchliessen(cdp);
 }
 
@@ -1211,8 +1210,8 @@ async function tc_modalZeigtTitelUndFaelligkeit(cdp: Cdp): Promise<void> {
   const messung = await evaluieren<{ modalDa: boolean; titelDa: boolean; faelligkeitDa: boolean; typDatum: boolean }>(
     cdp,
     `const modalDa = !!document.querySelector(".modal");
-     const titel = ${settingControlAusdruck("title")};
-     const faelligkeit = ${settingControlAusdruck("due")};
+     const titel = ${settingControlAusdruck("Title")};
+     const faelligkeit = ${settingControlAusdruck("Due date")};
      const dateInput = faelligkeit ? faelligkeit.querySelector("input[type=date]") : null;
      return {
        modalDa,
@@ -1237,8 +1236,8 @@ async function td_bestaetigungRuftTasksCreate(cdp: Cdp): Promise<void> {
   const FAELLIGKEIT = "2026-12-31";
   const gefuellt = await evaluieren<boolean>(
     cdp,
-    `const titelInput = (${settingControlAusdruck("title")})?.querySelector("input");
-     const faelligkeitInput = (${settingControlAusdruck("due")})?.querySelector("input[type=date]");
+    `const titelInput = (${settingControlAusdruck("Title")})?.querySelector("input");
+     const faelligkeitInput = (${settingControlAusdruck("Due date")})?.querySelector("input[type=date]");
      if (!titelInput || !faelligkeitInput) return false;
      const setzen = (el, wert) => {
        const proto = Object.getPrototypeOf(el);
@@ -1279,8 +1278,8 @@ async function td_bestaetigungRuftTasksCreate(cdp: Cdp): Promise<void> {
   );
 }
 
-/** Baut eine feste Posteingangs-Zeile, unabhaengig vom echten IMAP-Weg (der fuer einen
- *  erfolgreichen Abruf TLS braucht, s. Kopfkommentar) — `host.viewModel` ist eine PLAIN-
+/** Baut eine feste Posteingangs-Zeile, unabhaengig vom echten IMAP-Weg (dieser Punkt braucht
+ *  keinen Server) — `host.viewModel` ist eine PLAIN-
  *  OBJECT-Eigenschaft (`createInboxHost`, `inbox-host.ts`), also ohne echtes Fremd-Plugin
  *  ersetzbar. `canCreateTask()` bleibt die ECHTE Funktion und liest bei jedem Render frisch,
  *  ob der TaskNotes-Stub da ist — nur die Zeile selbst ist erfunden.

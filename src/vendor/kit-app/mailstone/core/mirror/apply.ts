@@ -1,10 +1,11 @@
-// vendored from obsidian-kit@0.161.1, src/apps/mailstone/core/mirror/apply.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.6, src/apps/mailstone/core/mirror/apply.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Server-Stand x Vault-Stand -> NotePlan[]. Der Sync legt Neues an und setzt mail_state; er
 // rendert nie eine bestehende Notiz neu (Spec § 2.2, Merge-Regel 5) — deshalb geht hier
 // ausnahmslos allowUpdate: false an planMailNote.
 import type { ParsedMail } from "../../../../code-kit/eml-parse";
-import { assignRunPaths, freePaths, planMailNote, type NotePlan } from "./plan";
-import { vaultDirname } from "../../../../kit/vault-path";
+import { assignRunPaths, pathsFor, planMailNote, type NotePlan } from "./plan";
+import { emlPathFor } from "../commands/eml";
+import { isFolderNote, vaultDirname } from "../../../../kit/vault-path";
 import type { MailProfile } from "./profile";
 import { markerPatch, type MarkerValues, type Markers } from "./markers";
 import type { OriginalFacts } from "../transform/original-facts";
@@ -16,7 +17,7 @@ import type { AttachmentTargets } from "./attachments";
  *  einer zu diesem Lauf passenden `source` ergibt das einen detach-Plan, sobald die Mail nicht
  *  mehr auf dem Server liegt: der Zweig prueft auf `!== "detached"`, nicht auf `=== "live"`.
  *  Eine fremde `source` schuetzt die Notiz dagegen unabhaengig vom Zustand. */
-export interface MailIndexEntry { path: string; state: string | null; source: string | null; markers?: MarkerValues }
+export interface MailIndexEntry { path: string; state: string | null; source: string | null; markers?: MarkerValues; /** Verlinkte Ziele der Notiz, nur mit „Ordner je Notiz“. */ links?: string[] }
 export type MailIndex = Map<string, MailIndexEntry>;
 
 /** Wo eine Mail liegt: `source` = "<accountId>/<serverordner>", `folder` = der Vault-Basisordner dazu (vor dem Jahr). */
@@ -62,18 +63,37 @@ export interface ApplyInput {
 }
 
 /** Wohin eine Notiz zieht, deren Mail den Ordner gewechselt hat. Bewegt wird nur, was noch dort liegt, wo Mailstone es ablegte
- *  (Basisordner des alten Serverordners, bei `yearSubfolder` darunter das Jahr); alles andere hat der Nutzer selbst einsortiert. */
-function relocation(profile: MailProfile, path: string, from: string, to: string, taken: Set<string>): { to: string; eml: { from: string; to: string } | null } {
+ *  (Basisordner des alten Serverordners, bei `yearSubfolder` darunter das Jahr, mit „Ordner je Notiz“ darunter der Ordner der Notiz);
+ *  alles andere hat der Nutzer selbst einsortiert. Aus einem Notizordner ziehen alle Dateien mit, ausser denen anderer Mail-Notizen
+ *  darin: liegt eine in einem Unterordner, bleibt er ganz; liegt sie direkt daneben, bleiben sie, ihre `.eml` und was sie verlinkt. */
+function relocation(profile: MailProfile, path: string, from: string, to: string, taken: Set<string>, mailNotes: ReadonlyMap<string, readonly string[]>): Pick<Extract<NotePlan, { kind: "relocate" }>, "to" | "eml" | "files"> {
+  const yearOf = (dir: string): string | null => {
+    if (dir === from) return "";
+    return profile.yearSubfolder && dir.startsWith(`${from}/`) && /^\d{4}$/.test(dir.slice(from.length + 1)) ? dir.slice(from.length) : null;
+  };
   const dir = vaultDirname(path);
-  let year: string | null = dir === from ? "" : null;
-  if (year === null && profile.yearSubfolder && dir.startsWith(`${from}/`) && /^\d{4}$/.test(dir.slice(from.length + 1))) year = dir.slice(from.length);
+  let year = yearOf(dir);
+  let nested = false;
+  if (year === null && profile.attachmentNoteFolder && isFolderNote(path)) {
+    year = yearOf(vaultDirname(dir));
+    nested = year !== null;
+  }
   if (year === null || from === to) return { to: path, eml: null };
-  const target = `${to}${year}`;
   const base = path.slice(dir.length + 1).replace(/\.md$/, "");
-  const free = freePaths(target, `${target}/${profile.emlSubfolder}`, base, taken);
-  taken.add(free.path); taken.add(free.emlPath);
   const eml = `${dir}/${profile.emlSubfolder}/${base}.eml`;
-  return { to: free.path, eml: taken.has(eml) ? { from: eml, to: free.emlPath } : null };
+  const others = new Set<string>([path, eml]);
+  const otherDirs: string[] = [];
+  for (const [other, links] of nested ? mailNotes : []) {
+    if (other === path || !other.startsWith(`${dir}/`)) continue;
+    const sub = vaultDirname(other);
+    if (sub !== dir) otherDirs.push(`${sub}/`);
+    else for (const p of [other, emlPathFor(profile, other), ...links]) others.add(p);
+  }
+  const rest = nested ? [...taken].filter((p) => p.startsWith(`${dir}/`) && !others.has(p) && !otherDirs.some((d) => p.startsWith(d))) : [];
+  const free = pathsFor(profile, `${to}${year}`, base, taken, nested);
+  const files = rest.map((p) => ({ from: p, to: `${vaultDirname(free.path)}${p.slice(dir.length)}` }));
+  for (const p of [free.path, free.emlPath, ...files.map((f) => f.to)]) taken.add(p);
+  return { to: free.path, eml: taken.has(eml) ? { from: eml, to: free.emlPath } : null, ...(files.length > 0 ? { files } : {}) };
 }
 
 export function planSync(input: ApplyInput): NotePlan[] {
@@ -130,6 +150,7 @@ export function planSync(input: ApplyInput): NotePlan[] {
     }));
   });
 
+  const mailNotes = new Map([...index.values()].map((e) => [e.path, e.links ?? []]));
   for (const [mailId, entry] of index) {
     // Fremde Notiz (anderes Konto/Ordner) oder Altbestand ohne Herkunft: nicht unsere Sache.
     const source = entry.source;
@@ -139,7 +160,7 @@ export function planSync(input: ApplyInput): NotePlan[] {
     const at = found?.[0];
     let path = entry.path;
     if (at && input.baseFolderOf && !found.some((f) => f.source === source)) {
-      const moved = relocation(profile, entry.path, input.baseFolderOf(source), at.folder, taken);
+      const moved = relocation(profile, entry.path, input.baseFolderOf(source), at.folder, taken, mailNotes);
       path = moved.to;
       plans.push({ kind: "relocate", path: entry.path, ...moved, mailId, source: at.source, sourceField: profile.sourceField, stateField: profile.stateField });
     } else if (here && entry.state === "detached") {

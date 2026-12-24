@@ -16,12 +16,13 @@ Die Sichtung bleibt dort, wo die Mail ohnehin liegt: Verschiebe eine Nachricht i
 
 ## Funktionen
 
-- **Mail als Notiz.** Ein Ordner auf dem Server entscheidet, was zur Notiz wird. Die Message-ID ist die Identität, und die ursprüngliche `.eml` bleibt neben der Notiz liegen und ist aus ihr verlinkt — alles Abgeleitete lässt sich daraus neu aufbauen.
+- **Mail als Notiz.** Ein Ordner auf dem Server entscheidet, was zur Notiz wird. Die Message-ID ist die Identität, und die ursprüngliche `.eml` bleibt neben der Notiz liegen und ist aus ihr verlinkt — alles Abgeleitete lässt sich daraus neu aufbauen. Bilder, die eine Mail aus dem Netz lädt, kommen nicht in die Notiz. Jede Notiz bekommt außerdem das Feld `richtung` mit dem Wert `eingehend` oder `ausgehend` (von einer deiner eigenen Adressen gesendet).
 - **Ein Panel in der rechten Seitenleiste.** Pro Konto: was der letzte Lauf getan hat, wann der nächste fällig ist, die Zähler, die nicht null sind, der Fehler in Klartext — und ein Knopf zum sofortigen Synchronisieren, für ein Konto oder alle. Der letzte Lauf überlebt einen Neustart.
+- **Eine Bases-Ansicht „Vorgänge“.** Eine Zeile je Vorgang mit dem Betreff der ersten Mail, der Zahl der Mails, Datum und Richtung der letzten und ob eine Antwort aussteht, da ist oder du noch nicht geantwortet hast. Die Filter der Base wählen die Vorgänge, gezählt werden alle Mail-Notizen; sie braucht das eingestellte Vorgangsfeld.
 - **Ein Posteingangs-Tab.** Die letzten 100 Nachrichten deines Posteingangs, mit einem Häkchen für alles, was schon als Notiz vorliegt. Drei Aktionen je Zeile: *Ins Vault übernehmen* und *Archivieren* (beides serverseitig, beides erst nach einer Rückfrage) und — sobald [TaskNotes](https://github.com/callumalpass/tasknotes) installiert ist — *Aufgabe erstellen*. *Aufgabe erstellen* verschiebt die Mail zuerst auf dem Server in den Vault-Ordner (nach der Rückfrage), wartet auf die Notiz und zeigt erst dann das Aufgaben-Formular samt Vorschau: Die Vorschau gilt der Aufgabe, nicht dem Verschieben.
 - **Kommandos auf einer Mail-Notiz.** Neu aufbauen aus der `.eml`, Threads neu verknüpfen, einen Anhang herausholen, im externen Mailprogramm antworten, eine TaskNotes-Aufgabe anlegen. Jedes zeigt eine Vorschau, bevor es schreibt.
 - **Import ohne Server.** *.eml-Dateien aus einem Vault-Ordner importieren* macht aus `.eml`-Dateien, die du schon hast, Notizen — ganz ohne Konto. Eine Vorschau zeigt vor dem Schreiben, was neu wäre, was aktualisiert oder übersprungen würde (mit Grund); was sich zwischen Vorschau und Bestätigung ändert, wird übersprungen, nie überschrieben. Vorher wird eine Sicherung angelegt, und *Letzten .eml-Import zurücknehmen* nimmt den jüngsten Import zurück: Von ihm angelegte Dateien gehen in den Papierkorb (wie in den Vault-Einstellungen), aktualisierte Notizen bekommen ihren vorherigen Inhalt, und was du seitdem geändert hast, bleibt, wie es ist. Bleibt eine Notiz (von dir bearbeitet, verschoben oder gelöscht), bleiben auch ihre `.eml`-Kopie und Anhänge. Dasselbe gilt für einen Anhang oder eine `.eml`-Kopie, die irgendeine bleibende Notiz noch einbettet oder verlinkt (Verweise, die Obsidian kennt) oder die ein Canvas zeigt, und für alle, solange Obsidian noch nicht jede Notiz erfasst hat; die Rückfrage nennt sie. Vom Import angelegte leere Ordner bleiben, und eine danach verschobene Notiz wird nicht zurückgenommen. Die Sicherungen der letzten 10 Importe bleiben immer; ältere werden ausgedünnt. Seit dem Import geschriebene Notizen werden zusätzlich nach dem Dateinamen durchsucht, sodass auch ein Verweis die Datei hält, den Obsidian noch nicht erfasst hat (oder ein HTML-`<img>`). Zwei `.eml`-Dateien derselben Mail ergeben eine Notiz; die zweite steht unter Übersprungen. Die Vorschau nennt Notizen, nicht die mitgeschriebenen `.eml`-Kopien und Anhänge; bei eingeschaltetem *Pseudonymisieren* schreibt der Pseudonymizer seine Platzhalter-Tabelle schon beim Erstellen der Vorschau fort, auch wenn du abbrichst.
-- **Versand.** SMTP über dasselbe Konto, einschließlich iMIP-Einladungen für `calendar-notes`. Auch andere Plugins können über Mailstone senden, nachdem du jedes einmal bestätigt hast.
+- **Versand.** SMTP über dasselbe Konto, einschließlich iMIP-Einladungen für `calendar-notes`. Auch andere Plugins können über Mailstone senden, nachdem du jedes einmal bestätigt hast. Diese Liste schützt vor Versehen, sie ist keine Authentifizierung: Obsidian sagt einem Plugin nicht, wer es aufruft, jedes installierte Plugin kann also die Kennung eines erlaubten nennen. Einen Eintrag kannst du in den Einstellungen widerrufen.
 - **Lesen markiert nie etwas als gelesen.** Auflisten, Vorschau und Sync nutzen `EXAMINE` und `BODY.PEEK`; beim Verschieben reisen die Flags mit. Ein anderes Werkzeug, das auf „ungelesen“ reagiert, wird nicht gestört.
 - **Mobil: lesen, was schon synchronisiert ist.** Synchronisierte Notizen sind auf Mobilgeräten gewöhnliche Markdown-Notizen. Sync, Versand und Posteingangs-Tab brauchen eine Netzwerkschicht, die mobiles Obsidian nicht bietet, und bleiben dort aus.
 
@@ -31,6 +32,7 @@ Die Sichtung bleibt dort, wo die Mail ohnehin liegt: Verschiebe eine Nachricht i
 - **Ein IMAP/SMTP-Konto**, das du mit einem App-Passwort erreichst. Anbieter, die OAuth verlangen (Gmail mit 2FA, Microsoft 365), werden nicht unterstützt — es gibt keinen OAuth-Ablauf.
 - **Ein Ordner auf dem Mailserver**, der als Allowlist dient (Standardname `Vault`), und ein zweiter für das Archiv. Was du in den Allowlist-Ordner legst, wird zur Notiz; sonst macht der Sync nichts auf dem Server zur Notiz.
 - **TLS ist nicht optional.** Die Zertifikatsprüfung lässt sich nicht abschalten, und Klartext-Anmeldung ohne TLS wird verweigert.
+- Am Desktop liest Mailstone die ersten Bytes von `.eml`-Dateien in deinem Vault über Nodes Dateisystem, um sie ihrer Notiz zuzuordnen; darüber schreibt es nichts außerhalb des Vaults.
 
 ## Installation
 
@@ -92,7 +94,7 @@ Einstellungen → Mailstone. Pro Konto (*Konto hinzufügen* / *Bearbeiten*):
 | Einstellung | Wirkung | Standard |
 |---|---|---|
 | IMAP / SMTP: Host, Port, TLS | `Implizit` (meist 993/465) oder `STARTTLS` (143/587) | — |
-| Benutzername, Passwort | Das Passwort liegt in Obsidians Secret-Storage, nie in `data.json` oder im Vault | — |
+| Benutzername, Passwort | Das Passwort liegt in Obsidians Secret-Storage, nie in `data.json` oder im Vault. Beim Entfernen eines Kontos wird der von Mailstone angelegte Eintrag gelöscht; ein früher verknüpfter Eintrag `mailstone-<id>` bleibt samt Passwort im Schlüsselbund, weil ein anderer Vault ihn noch nutzen kann | — |
 | Identitäten | Adressen, von denen du senden darfst; eine ist der Standard | — |
 | Ordner: Posteingang | Der Ordner, den der Posteingangs-Tab auflistet | `INBOX` |
 | Ordner: Allowlist | Der Ordner, der entscheidet, was zur Notiz wird | `Vault` |
@@ -111,6 +113,7 @@ Globale Einstellungen:
 | Original als .eml speichern | Legt das Original neben jede neue Notiz und verlinkt es in der Eigenschaft `mail_eml`. Aus: keine zweite Kopie der personenbezogenen Daten im Vault; *Neu aufbauen* und *Anhang extrahieren* holen das Original dann per Message-ID vom Server (nur Desktop, nur lesend), und *Gespeicherte .eml-Dateien entfernen* legt die vorhandenen in den Papierkorb und nimmt ihre Links aus den Notizen. Mails ohne Message-ID behalten ihre `.eml` | an |
 | Pseudonymisieren | Aus, Wenn verfügbar oder Verlangt: neue Mails (und der Import sowie *Neu aufbauen*) gehen durch das Plugin `pseudonymizer`, bevor eine Notiz geschrieben wird. Bei allem außer Aus **wird keine `.eml` gespeichert** (ein Original ist Klartext), egal was *Original als .eml speichern* sagt. Siehe *Pseudonymisierung (optional)* | Aus |
 | Anhänge im Anhangordner speichern | Legt die echten Anhänge (keine Inline-Bilder) jeder neuen Mail in den Anhangordner von Obsidian und verlinkt sie in der Notiz, oberhalb des Mailtextes, für neue Notizen aus dem Sync und aus *.eml-Ordner importieren*. Liegt dort schon eine Datei mit demselben Inhalt, wird sie verlinkt statt kopiert. Inline-Bilder bleiben der `.eml` vorbehalten. Bei eingeschaltetem *Pseudonymisieren* werden keine Anhänge gespeichert (ein Anhang ist Klartext) | aus |
+| Ordner je Mail mit Anhängen | Nur mit *Anhänge im Anhangordner speichern*: eine neue Mail mit Anhängen bekommt einen eigenen, gleichnamigen Ordner mit Notiz, Anhängen und unter `_eml` dem Original. Bestehende Notizen bleiben, wo sie sind. Wechselt die Mail auf dem Server den Ordner, zieht ihr Ordner mit; nach dem Wiederausschalten bleiben schon angelegte Ordner bei einem solchen Umzug liegen. Ist in Obsidian *Interne Links immer aktualisieren* ausgeschaltet, fragt Obsidian nach, wenn eine andere Notiz auf eine umziehende Mail verweist, und der Abgleich wartet auf deine Antwort | aus |
 | Stern, beantwortet und Schlagwörter übernehmen | Schreibt `mail_flagged`, `mail_answered` und `mail_keywords` in die Mail-Notizen und zieht sie bei jedem Abgleich nach. Nur lesend: Markierungen auf dem Server werden nie geändert. Ein Feld entsteht erst, wenn es etwas zu sagen hat. Ob ein Server Schlagwörter dauerhaft hält, bestimmt der Server. Mit Pseudonymisierung bleiben die Schlagwörter weg | **aus** |
 | Namen der Schlagwörter | Je Zeile `keyword = Name`; ein leerer Name blendet das Schlagwort aus | `$label1` bis `$label5` wie in Thunderbird |
 | Vorgangsfeld | Frontmatter-Feld, das jede Mail-Notiz mit der frühesten Mail ihres Vorgangs verknüpft, die erste Mail mit sich selbst. Wird beim Anlegen gefüllt; *Vorgänge neu berechnen* trägt es in bestehenden Notizen nach. Leer schaltet Vorgänge aus | leer |
@@ -139,7 +142,7 @@ Mailstone kann jede neue Mail vor dem Schreiben der Notiz an ein eigenes Plugin,
 
 ## Befehlszeile
 
-Mailstone ergänzt Befehle im Kommandozeilen-Interface von Obsidian (es muss in den allgemeinen Einstellungen von Obsidian eingeschaltet sein). Sie laufen als `obsidian <befehl>`, arbeiten gegen die laufende Desktop-App und antworten auf Englisch. Keiner davon spricht mit einem Mailserver, versendet eine Mail oder liest ein Passwort.
+Mailstone ergänzt Befehle im Kommandozeilen-Interface von Obsidian (es muss in den allgemeinen Einstellungen von Obsidian eingeschaltet sein). Sie laufen als `obsidian <befehl>`, arbeiten gegen die laufende Desktop-App und antworten auf Englisch. `inbox-list`, `follow-ups` und `sync` sprechen wie die Knöpfe in der App mit deinem Mailserver. Kein Befehl versendet eine Mail oder gibt ein Passwort aus.
 
 Ein Plugin-Befehl in einem Vault, der nicht der Standard-Vault ist, wird nur mit `vault=<Name>` an **erster** Stelle erreicht; ohne das antwortet das Interface `Error: Command … not found`. Der Exit-Code des Interface ist auch bei Fehlern 0; `obsidian-shell run` macht aus einem gescheiterten Aufruf den Exit-Code 20. Für Skripte `format=json` anhängen und `ok` in der Antwort lesen.
 
@@ -154,6 +157,12 @@ Ein Plugin-Befehl in einem Vault, der nicht der Standard-Vault ist, wird nur mit
 | `mailstone:recompute-threads` | `all`; `limit=`; `dry-run` | Vorschau von *Vorgänge neu berechnen* über alle Mail-Notizen; ohne Vorgangsfeld abgelehnt |
 | `mailstone:align-thread-fields` | genau eines von `path=`, `file=`; `limit=`; `dry-run` | Vorschau von *Felder im Vorgang angleichen* für den Vorgang einer Mail-Notiz; abgelehnt, solange kein Feld weitergegeben wird |
 | `mailstone:revoke-sender` | `id=<plugin-id>`; `dry-run` | Nimmt einem Plugin die Erlaubnis, ohne Rückfrage zu senden, wie *Widerrufen* in den Einstellungen. Eine Erlaubnis lässt sich hier nicht erteilen |
+| `mailstone:inbox-list` | `account=`; `limit=` (höchstens 100) | Listet den Posteingang. Gibt nach 240 s auf |
+| `mailstone:follow-ups` | `limit=` | Listet Folge-Mails deiner Vorgänge. Gibt nach 240 s auf |
+| `mailstone:sync` | `all` oder `account=`; `dry-run` | Startet einen Abgleich und kehrt zurück; mit *Vorgängen folgen* kopiert er Mails auf dem Server, wie der Befehl in der App. `status` zeigt den Stand |
+| `mailstone:sync-cancel` | | Bricht einen über die Befehlszeile gestarteten Lauf ab |
+| `mailstone:reply-external` | `path=` oder `file=` | Zeigt, was eine Antwort enthielte; öffnet nichts |
+| `mailstone:create-task` | `path=` oder `file=`; `title=`; `due=` | Zeigt, was die TaskNotes-Aufgabe enthielte; legt nichts an |
 
 **Die Notiz-Befehle zeigen nur die Vorschau.** In der App zeigt jeder vor dem Schreiben, was er ändern würde, deshalb bleibt das Anwenden dort: mit `dry-run` ist die Vorschau eine normale Antwort, ohne ihn ist die Antwort der Fehler `needs-review` mit derselben Vorschau. Pfade und geänderte Werte nennen deine Mails, darum enden beide Listen bei `limit=` (Standard 20, höchstens 1000; die Liste der Änderungen ist eine Stichprobe von höchstens 30). `data.total` zählt alle.
 
@@ -180,7 +189,7 @@ $ obsidian mailstone:revoke-sender id=calendar-notes format=json
 {"ok":true,"effect":"changed","paths":[],"state_only":true,"data":{"id":"calendar-notes","trusted_plugins_left":1}, …}
 ```
 
-Synchronisieren, Posteingang, Folge-Mails, Import, Anhänge, Antworten, Aufgaben, Konten und Versand gibt es nicht über die Befehlszeile.
+Import, Anhänge, Konten und Versand gibt es nicht über die Befehlszeile.
 
 ## Dokumentation
 

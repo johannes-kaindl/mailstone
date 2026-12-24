@@ -1,5 +1,5 @@
-// vendored from obsidian-kit@0.161.1, src/testing/fake-imap.mjs — do not hand-edit; re-vendor via tools/sync-kit.sh
-// Fake-IMAP-Server fuer den GUI-Smoke des Plugins und die Integrationstests der App im Kit (Quelle im Kit, das Plugin vendort sie per kit-sync) — spricht nur das Subset, das core/imap/client.ts
+// vendored from obsidian-kit@0.164.6, src/testing/fake-imap.mjs — do not hand-edit; re-vendor via tools/sync-kit.sh
+// Fake-IMAP-Server fuer den GUI-Smoke des Plugins und die Integrationstests der App im Kit (Quelle im Kit, das Plugin vendort sie per kit-sync) — spricht nur das Subset, das code-kit pure/imap-client
 // benutzt: CAPABILITY, AUTHENTICATE PLAIN, LIST, EXAMINE, SELECT, UID STORE (nur Messung), UID SEARCH ALL, UID SEARCH HEADER MESSAGE-ID, UID FETCH
 // (Header/Body), UID MOVE, UID COPY, LOGOUT. Kein TLS, bindet ausschliesslich an 127.0.0.1. Nie fuer
 // echte Postfaecher gedacht.
@@ -9,7 +9,7 @@
 // leer, `Fehlt` gibt es nicht (EXAMINE antwortet NO), `Ziel` hat eine eigene Liste (ZIEL_MAILS, der Allowlist-Ordner des Kopier-Tests); JEDER ANDERE Name (INBOX, Vault, Vault/Belege, …) liefert dieselbe gemeinsame Liste
 // MAILS — so laufen die aelteren Tests, die den Ordnernamen beliebig waehlen, unveraendert.
 //
-// SELECT und UID MOVE sind absichtlich NUR fuer den schreibenden Pfad da (client.ts
+// SELECT und UID MOVE sind absichtlich NUR fuer den schreibenden Pfad da (code-kit pure/imap-client
 // imapConnectWritable / select() / uidMove()) — der Sync-Pfad bleibt bei EXAMINE +
 // BODY.PEEK und setzt nie \Seen (AGENTS.md "Ein Sync-Lauf darf \Seen nie setzen"). Dieser Fake
 // unterscheidet nur `Sent` und `Leer` von dem Rest (s.o.) — MAILS ist fuer alle uebrigen Namen
@@ -127,7 +127,7 @@ const MONATE = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "
 // SELECT oder BODY[]) — und zwar ueber einen ganzen Sync-Lauf hinweg, nicht Kommando fuer
 // Kommando wie die Unit-Tests. Ein \Seen-Vergleich taete das nicht: ein RFC-treuer Server setzt
 // im EXAMINE-Modus ohnehin keine Flags (s. Kommentar bei UID FETCH).
-// Zugangsdaten werden dabei maskiert, wie client.ts es fuer seine eigenen Logs tut.
+// Zugangsdaten werden dabei maskiert, wie code-kit pure/imap-client es fuer seine eigenen Logs tut.
 function protokolliere(tag, rest) {
   const roh = rest.join(" ");
   const gross = roh.toUpperCase();
@@ -193,7 +193,7 @@ function handleLine(socket, line, sitzung) {
     }
   } else if (cmd.startsWith("SELECT")) {
     // Wie EXAMINE, aber [READ-WRITE] — das ist die einzige Antwort, die den Ordner fuer
-    // client.ts als schreibbar ausweist (imapConnectWritable liest genau dieses Flag).
+    // code-kit pure/imap-client als schreibbar ausweist (imapConnectWritable liest genau dieses Flag).
     sitzung.schreibbar = true;
     sitzung.offen = true;
     sitzung.mails = mailsOf(rest);

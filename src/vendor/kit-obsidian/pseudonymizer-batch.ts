@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.1, src/obsidian/pseudonymizer-batch.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.6, src/obsidian/pseudonymizer-batch.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Der Stapel-Aufruf der Pseudonymisierung (Welle 46, k2): viele Dokumente nacheinander durch `pseudonymizeFor`. Gehoben aus der Schleife in
 // `apps/mailstone/core/sync/service.ts`; Erstverbraucher ist der Bestands-Befehl von mailstone, später Docs Mirror. Schnittstelle abgestimmt mit der
 // Design-Session des Pseudonymizer-Stapel-Laufs (2026-12-11).

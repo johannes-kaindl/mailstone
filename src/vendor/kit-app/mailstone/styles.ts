@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.1, src/apps/mailstone/styles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.6, src/apps/mailstone/styles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Styles der App Mailstone (nur eigene Regeln, die Kit-Bausteine kommen aus ihren eigenen `*_CSS`-Konstanten). Das Plugin erzeugt daraus `styles.css`. Nur Theme-Variablen (UI-STANDARD). */
 export const MAILSTONE_CSS = `/* mailstone — nur Theme-Variablen, keine Farben (UI-STANDARD) */
 
@@ -77,6 +77,18 @@ export const MAILSTONE_CSS = `/* mailstone — nur Theme-Variablen, keine Farben
 .mailstone-inbox-status.is-checking svg { animation: mailstone-spin 1s linear infinite; }
 
 /* Zustimmungs-Dialog der Versand-API */
+/* Bases-Ansicht Vorgänge (A4): eine Zeile je Vorgang als Knopf, vertikale Grammatik (UI-STANDARD §8) */
+.mailstone-threads { padding: 0 var(--size-4-2); }
+.mailstone-threads button.mailstone-threads-row { display: flex; flex-direction: column; align-items: flex-start; gap: var(--size-4-1);
+  width: 100%; height: auto; padding: var(--size-4-2); text-align: start; white-space: normal; background: transparent; box-shadow: none;
+  border-radius: 0; border-bottom: 1px solid var(--background-modifier-border); }
+.mailstone-threads button.mailstone-threads-row:hover { background: var(--background-modifier-hover); }
+.mailstone-threads button.mailstone-threads-row:focus-visible { box-shadow: 0 0 0 2px var(--background-modifier-border-focus); }
+.mailstone-threads-subject { font-size: var(--font-ui-small); font-weight: var(--font-medium); overflow-wrap: anywhere; }
+.mailstone-threads-meta { color: var(--text-muted); font-size: var(--font-ui-smaller); }
+.mailstone-threads-empty { text-align: center; color: var(--text-muted); padding: var(--size-4-4) 0; }
+.mailstone-threads-hint { color: var(--text-muted); font-size: var(--font-ui-smaller); margin-top: var(--size-4-2); }
+
 .mailstone-consent-caller { font-size: var(--font-ui-small); color: var(--text-muted); }
 .mailstone-consent-from { display: flex; align-items: center; gap: var(--size-4-2); margin-block: var(--size-4-2); }
 .mailstone-consent-body { max-height: 12em; overflow: auto; white-space: pre-wrap; font-size: var(--font-ui-smaller); background: var(--background-secondary); padding: var(--size-4-2); border-radius: var(--radius-s); }

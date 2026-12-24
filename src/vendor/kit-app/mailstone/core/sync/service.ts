@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.1, src/apps/mailstone/core/sync/service.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.6, src/apps/mailstone/core/sync/service.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Ein Sync-Lauf pro Konto: eine Verbindung, EXAMINE auf den Allowlist-Ordner, UID-Abgleich
 // gegen den Vault-Index, Plaene ueber den PlanExecutor. Der Service kennt weder Vault noch
 // Obsidian (siehe scripts/check-pure.mjs) — Index, Pfade und Executor kommen als Deps.
@@ -8,7 +8,7 @@ import { effectiveSaveAttachments, type MailProfile } from "../mirror/profile";
 import type { SocketTransport } from "../../../../code-kit/socket-transport";
 import { NetError } from "../../../../code-kit/socket-transport";
 import type { PlanExecutionResult, PlanExecutor } from "../mirror/execute";
-import { notePathFor, type AttachmentResolver, type AttachmentTargets } from "../mirror/attachments";
+import { notePathFor, usesNoteFolder, type AttachmentResolver, type AttachmentTargets } from "../mirror/attachments";
 import type { NotePlan } from "../mirror/plan";
 import { planSync, type MailIndex, type Placement } from "../mirror/apply";
 import type { KnownThreadNote } from "../thread/create-links";
@@ -385,7 +385,9 @@ export function createSyncService(deps: SyncDeps): SyncService {
       const resolve = deps.attachmentResolver();
       attachmentTargets = new Map();
       for (const item of toPlan) {
-        if (!item.mail.attachments.some((a) => !a.inline)) continue;
+        // Mit Ordner je Notiz stehen die Ziele erst mit dem Notizpfad fest (`planMailNote`).
+        const own = placement.get(item.mail.id);
+        if (!item.mail.attachments.some((a) => !a.inline) || usesNoteFolder(own ? { ...profile, folder: own.folder } : profile, item.mail)) continue;
         try {
           const at = placement.get(item.mail.id);
           attachmentTargets.set(item.mail.id, await resolve(item.mail, notePathFor(at ? { ...profile, folder: at.folder } : profile, item.mail)));

@@ -1,7 +1,8 @@
-// vendored from obsidian-kit@0.161.1, src/apps/mailstone/core/commands/create-task.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.6, src/apps/mailstone/core/commands/create-task.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { fmKeyFor } from "../mirror/profile";
 import { validateInput, type ObjectSchema } from "./schema";
 import type { CommandContext, CommandDescriptor, CommandProbe, PlanResult } from "./types";
+import { stringOr } from "../../../../code-kit/read-value";
 
 /** Betreff als Vorbelegung fuer das Titelfeld des Formulars — seit `default: subject` (unten)
  *  ist er der tatsaechliche Startwert: wer das Feld unveraendert absendet, uebernimmt ihn.
@@ -11,7 +12,7 @@ import type { CommandContext, CommandDescriptor, CommandProbe, PlanResult } from
 function subjectOf(probe: CommandProbe): string {
   const key = fmKeyFor(probe.profile, "subject");
   const raw = key ? probe.frontmatter[key] : undefined;
-  return typeof raw === "string" ? raw : "";
+  return stringOr(raw, "");
 }
 
 function createTaskSchema(ctx: CommandContext): ObjectSchema {

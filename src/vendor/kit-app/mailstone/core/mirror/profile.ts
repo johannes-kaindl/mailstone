@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.1, src/apps/mailstone/core/mirror/profile.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.6, src/apps/mailstone/core/mirror/profile.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { PseudonymizeMode } from "../../../../kit/pseudonymize-mode";
 export type FmVal = string | number | boolean | string[];
 export const MAIL_SERVER_FIELDS = ["title", "date", "time", "from", "to", "cc", "subject", "in_reply_to", "references", "attachments", "richtung"] as const;
@@ -18,6 +18,10 @@ export interface MailProfile {
    *  verlinken (A6). Standard `false`: kein Vault bekommt ungefragt Dateien. Wirksam nur ohne Pseudonymisierung
    *  (`effectiveSaveAttachments`). Inline-Bilder bleiben der `.eml` vorbehalten und fehlen ohne sie. */
   saveAttachments: boolean;
+  /** Ordner je Mail-Notiz mit Anhaengen (Welle 50): `<Ordner>/<Name>/<Name>.md`, die Anhaenge daneben statt im Anhangordner, die `.eml`
+   *  unter `<Name>/_eml`. Gewaehlt wird beim Planen, nachtraeglich verschoben wird nichts. Standard `false`; wirksam nur mit
+   *  `saveAttachments` (`effectiveAttachmentNoteFolder`). Der Server-Ordner-Umzug liest das Feld roh, damit er solche Ordner mitnimmt. */
+  attachmentNoteFolder: boolean;
   /** Stern, „beantwortet“ und Schlagwoerter des Servers ins Frontmatter uebernehmen und bei jedem Lauf nachziehen (nur lesend,
    *  s. markers.ts). Standard `false`: kein Vault bekommt ungefragt neue Felder. */
   serverMarkers: boolean;
@@ -77,6 +81,10 @@ export const effectiveSaveEml = (p: Pick<MailProfile, "saveEml" | "pseudonymize"
  *  (ein Anhang ist Klartext, sein Name traegt Namen). Die EINE Stelle, die `saveAttachments` liest. */
 export const effectiveSaveAttachments = (p: Pick<MailProfile, "saveAttachments" | "pseudonymize">): boolean => p.saveAttachments && !isPseudonymizing(p);
 
+/** Ob neue Mails mit Anhang einen eigenen Ordner bekommen: nur dort, wo ihre Anhaenge ueberhaupt gespeichert werden. */
+export const effectiveAttachmentNoteFolder = (p: Pick<MailProfile, "saveAttachments" | "attachmentNoteFolder" | "pseudonymize">): boolean =>
+  p.attachmentNoteFolder && effectiveSaveAttachments(p);
+
 /** Ob zu dieser Mail eine `.eml` geschrieben wird: `effectiveSaveEml`, oder eine Mail ohne Message-ID (auf dem Server nicht
  *  auffindbar, ihr Original gibt es nur hier) — beides nie bei Pseudonymisierung. */
 export const keepsEml = (p: Pick<MailProfile, "saveEml" | "pseudonymize">, mailId: string): boolean =>
@@ -99,6 +107,7 @@ export function defaultMailProfile(): MailProfile {
     emlSubfolder: "_eml",
     saveEml: true,
     saveAttachments: false,
+    attachmentNoteFolder: false,
     serverMarkers: false,
     keywordNames: "",
     pseudonymize: "off",
