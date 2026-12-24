@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- `SECURITY.md`: how to report a vulnerability, and what Mailstone connects to, stores and changes.
+
 ## [0.25.0] — 2026-12-24
 
 ### Added
