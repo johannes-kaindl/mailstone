@@ -4,6 +4,21 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- Command "Open sidebar".
+- Opt-in setting that files each new mail with attachments, its attachments and .eml in its own folder.
+- Bases view "Mail threads".
+- Command line actions inbox-list, follow-ups, sync, sync-cancel and read-only previews reply-external, create-task (no command line action sends mail).
+
+### Fixed
+
+- The command form shows translated field names and errors.
+- An occupied note path no longer leaves stray .eml or attachment files.
+- A sync between devices no longer replaces the checksum that fits the note (older versions on another device may report edited zones until updated).
+- Invalid port hint.
+- Moving a mail no longer opens the link dialog unless another note links to it.
+
 ## [0.24.2] — 2026-12-23
 
 ### Fixed

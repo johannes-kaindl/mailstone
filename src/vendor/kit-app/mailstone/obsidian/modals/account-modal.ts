@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.1, src/apps/mailstone/obsidian/modals/account-modal.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.6, src/apps/mailstone/obsidian/modals/account-modal.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Konto-Editor: feste Felder statt Schema-Formular (Muster fuer das Layout, nicht fuer die
 // Deklarativitaet: `SchemaFormModal` des Kits) — ein imperatives Modal ist hier zulaessig,
 // die `settings-tab/prefer-setting-definitions`-Regel des Store-Scanners betrifft nur den Settings-
@@ -15,6 +15,7 @@ import { isLoopback } from "../../core/send/service";
 import type { SocketTransport, TlsMode } from "../../../../code-kit/socket-transport";
 import { getLang, t } from "../../../../code-kit/i18n";
 import { secretSettingDefinition } from "../../../../kit-obsidian/secret-setting";
+import { parseNumberControl } from "../../../../code-kit/num";
 
 // Als Funktion statt Modul-Konstante: `t()` liest das aktuell geladene Sprachwoerterbuch, das
 // erst beim Plugin-`onload()` (initI18n) gesetzt wird — zum Zeitpunkt des Modul-Imports waere
@@ -129,8 +130,8 @@ export class AccountModal extends Modal {
     );
     new Setting(this.contentEl).setName(t("settings.account.sync.interval")).addText((c) =>
       c.setValue(String(this.draft.sync.intervalMin)).onChange((v) => {
-        const n = Number(v);
-        if (Number.isFinite(n) && n > 0) this.draft.sync.intervalMin = n;
+        const n = parseNumberControl(v);
+        if (n !== null && n > 0) this.draft.sync.intervalMin = n;
       }),
     );
     new Setting(this.contentEl).setName(t("settings.account.sync.subfolders")).setDesc(t("settings.account.sync.subfolders.desc")).addToggle((c) =>
@@ -194,12 +195,17 @@ export class AccountModal extends Modal {
     new Setting(this.contentEl).setName(t("settings.account.host")).addText((c) =>
       c.setValue(target.host).onChange((v) => { target.host = v; }),
     );
-    new Setting(this.contentEl).setName(t("settings.account.port")).addText((c) =>
+    // Eine ungültige Eingabe lässt sonst ihren gültigen Anfang stehen (70000 → 7000): dann gilt wieder der Port von vor dem Tippen, mit Hinweis.
+    const row = new Setting(this.contentEl).setName(t("settings.account.port"));
+    row.addText((c) => {
+      let before = target.port;
+      c.inputEl.addEventListener("focus", () => { before = target.port; });
       c.setValue(String(target.port)).onChange((v) => {
-        const n = Number(v);
-        if (Number.isFinite(n) && n > 0) target.port = n;
-      }),
-    );
+        const n = parseNumberControl(v, { min: 1, max: 65535, integer: true });
+        target.port = n ?? before;
+        row.setDesc(n === null ? t("settings.account.port.invalid", String(before)) : "");
+      });
+    });
     new Setting(this.contentEl).setName(t("settings.account.tls")).addDropdown((c) => {
       c.addOptions(tlsOptions());
       // "none" (nur data.json, lokaler Fake-Server — s. core/send/service.ts isLoopback) bietet

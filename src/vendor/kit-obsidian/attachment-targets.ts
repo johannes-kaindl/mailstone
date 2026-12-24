@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.1, src/obsidian/attachment-targets.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.6, src/obsidian/attachment-targets.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Anhänge (Name und Bytes) auf Ziele im Anhang-Ordner auflösen, ohne etwas zu schreiben. Herkunft: App `mailstone` `obsidian/attachment-targets.ts` (gehoben Welle 48, D19).
 // Unterschiede zur Vorlage, je mit Grund: (1) Eingabe `{key,name,data}[]` statt der Mail, inline-Teile filtert der Aufrufer; (2) Namen werden ohne Groß-/Kleinschreibung verglichen (Fehler der Vorlage:
 // `Rechnung.pdf` und `rechnung.pdf` im selben Lauf bekamen auf macOS, Windows und iOS zwei Ziele, die dieselbe Datei sind, das zweite Schreiben scheiterte);

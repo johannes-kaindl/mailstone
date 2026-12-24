@@ -1,4 +1,4 @@
-// vendored from code-kit@0.131.1, src/ts/pure/mail-headers.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.140.0, src/ts/pure/mail-headers.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /**
  * Mail header values: RFC 2047 encoded words, folding, Message-ID and References reading, address checks.
  *
@@ -116,4 +116,23 @@ export function foldHeader(name: string, value: string): string {
 /** A stable id for a mail without Message-ID: `noid-` plus 32 hex characters. */
 export function fallbackId(date: string, from: string, subject: string): string {
   return `noid-${sha256HexUtf8(`${date}|${from}|${subject}`).slice(0, 32)}`;
+}
+
+/** No second "Re:" in front, and none in front of a German "AW:" either. */
+const REPLY_PREFIX = /^(re|aw)\s*:/i;
+
+/** The subject of a reply. From mailstone `core/commands/reply.ts` (Welle 50). */
+export function replySubject(subject: string): string {
+  const s = subject.trim();
+  if (s === "") return "Re:";
+  return REPLY_PREFIX.test(s) ? s : `Re: ${s}`;
+}
+
+/** A `mailto:` URL for a reply (RFC 6068). `@` stays raw: `%40` is allowed but older mail clients treat it differently. Every value is
+ *  percent-encoded, so none of them can add a second parameter or header. From mailstone `core/commands/reply.ts` (Welle 50). */
+export function buildMailtoUrl(input: { to: string; subject: string; inReplyTo: string | null }): string {
+  const to = encodeURIComponent(input.to).replace(/%40/g, "@");
+  const params = [`subject=${encodeURIComponent(replySubject(input.subject))}`];
+  if (input.inReplyTo) params.push(`in-reply-to=${encodeURIComponent(`<${input.inReplyTo}>`)}`);
+  return `mailto:${to}?${params.join("&")}`;
 }

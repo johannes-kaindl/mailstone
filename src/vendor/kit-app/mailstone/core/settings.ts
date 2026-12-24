@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.1, src/apps/mailstone/core/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.6, src/apps/mailstone/core/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { slugify } from "../../../code-kit/slug";
 import { adoptRenamedKey, mergeSettings } from "../../../code-kit/settings";
 import { secretIdFor as kitSecretIdFor } from "../../../code-kit/secrets";
@@ -9,6 +9,7 @@ import type { TrustedSender } from "./api/types";
 import { repairGrants } from "../../../kit/caller-grants";
 import { isMailAddress } from "../../../code-kit/mail-headers";
 import { isPlainObject } from "../../../code-kit/settings_schema";
+import { boolOr, stringOr } from "../../../code-kit/read-value";
 
 export interface Identity { id: string; address: string; name: string }
 export interface Account {
@@ -41,7 +42,9 @@ export interface MailstoneSettings {
   /** Salz der Schluesselbund-Kennungen (`ensureVaultSalt`, beim Laden gefuellt); kein Geheimnis, wandert mit dem Vault. */
   vaultSalt: string; schemaVersion: 1; accounts: Account[]; profile: MailProfile; onCreateAllowedValues: string[]; debugLog: boolean; openSidebarOnStartup: boolean; trustedSenders: TrustedSender[];
   /** Eintrag in der Statusleiste (Standard an; UI-STANDARD § 8). */
-  showStatusBar: boolean }
+  showStatusBar: boolean;
+  /** Aufbau der Einstellungsseite (Kit `settings-overview`: „jump“ Sprungmenü, sonst Unterseiten). */
+  settingsLayout: string }
 
 /** Der Benutzername eines Kontos, wenn er eine Mailadresse ist (bei den meisten Anbietern ist er es), sonst `null`. */
 function usernameAddress(a: Account): string | null {
@@ -147,7 +150,7 @@ function repairAccount(raw: unknown): Account {
 // Seitenleiste draengt, ist ein Aergernis (REGISTRY: Opt-in-Gate fuer Startup-Seiteneffekt,
 // n=2 in vim-dojo und kuro-gamification).
 export const DEFAULT_SETTINGS: MailstoneSettings = {
-  vaultSalt: "", schemaVersion: 1, accounts: [], profile: defaultMailProfile(), onCreateAllowedValues: ["mail"], debugLog: false, openSidebarOnStartup: false, trustedSenders: [], showStatusBar: true };
+  vaultSalt: "", schemaVersion: 1, accounts: [], profile: defaultMailProfile(), onCreateAllowedValues: ["mail"], debugLog: false, openSidebarOnStartup: false, trustedSenders: [], showStatusBar: true, settingsLayout: "jump" };
 
 /** Das Feld in `profile.onCreate`, das `onCreateAllowedValues` bewacht: die Kategorie der Notiz (`mail`, `task` …). Alle anderen
  *  Felder in onCreate sind Freitext des Nutzers (die Zusatzfelder aus dem Einstellungs-Tab) und werden nicht gegen die Liste geprueft;
@@ -244,7 +247,11 @@ export function loadSettings(rawStored: unknown): MailstoneSettings {
   // D1: die gespeicherte Sprache fällt weg (mergeSettings übernähme jeden Rohschlüssel).
   Reflect.deleteProperty(s, "language");
   s.accounts = (Array.isArray(s.accounts) ? s.accounts : []).map((a) => repairAccount(a));
-  s.vaultSalt = typeof s.vaultSalt === "string" ? s.vaultSalt : "";
+  s.vaultSalt = stringOr(s.vaultSalt, "");
+  s.settingsLayout = stringOr(s.settingsLayout, DEFAULT_SETTINGS.settingsLayout);
+  // Kein `validateSettings`: es verwürfe unbekannte Schlüssel (offene Welt, `mergeSettings`), und `profile`, `accounts` und die Migrationen haben eigene Prüfer.
+  s.debugLog = boolOr(s.debugLog, DEFAULT_SETTINGS.debugLog);
+  s.openSidebarOnStartup = boolOr(s.openSidebarOnStartup, DEFAULT_SETTINGS.openSidebarOnStartup);
   s.onCreateAllowedValues = repairOnCreateAllowedValues(isPlainObject(raw) ? raw.onCreateAllowedValues : undefined);
   s.trustedSenders = repairTrustedSenders(isPlainObject(raw) ? raw.trustedSenders : undefined);
   // Nur ein Boolean gilt; fehlt der Schluessel (alte data.json), startet das Plugin mit an — ein gespeichertes `false` bleibt aus.
@@ -260,6 +267,7 @@ export function loadSettings(rawStored: unknown): MailstoneSettings {
     saveEml: typeof rawProfile.saveEml === "boolean" ? rawProfile.saveEml : true,
     // Nur ein Boolean gilt; fehlt der Schluessel (alte data.json) oder ist er etwas anderes, bleibt es aus (nichts wird ungefragt geschrieben).
     saveAttachments: typeof rawProfile.saveAttachments === "boolean" ? rawProfile.saveAttachments : false,
+    attachmentNoteFolder: rawProfile.attachmentNoteFolder === true,
     serverMarkers: rawProfile.serverMarkers === true,
     keywordNames: typeof rawProfile.keywordNames === "string" ? rawProfile.keywordNames : "",
     // Nur eine der drei Stellungen gilt; fehlt der Schluessel (alte data.json) oder ist er etwas anderes, bleibt es aus.

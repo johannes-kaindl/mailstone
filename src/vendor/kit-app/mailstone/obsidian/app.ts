@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.1, src/apps/mailstone/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.6, src/apps/mailstone/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { Notice, Platform, Plugin, TFile } from "obsidian";
 import { hasLegacySettings, loadSettings, onCreateInvalidValues, ownAddressesOf, rawOnCreate, type Account, type MailstoneSettings } from "../core/settings";
 import { STRINGS } from "../strings";
@@ -42,6 +42,7 @@ import { recordRun, parseRunState, type RunState } from "../core/sync/run-state"
 import { isPlainObject } from "../../../code-kit/settings_schema";
 import { vaultRelinkDeps } from "./relink-run";
 import { threadNotes } from "./thread-index";
+import { registerThreadsBasesView } from "./threads-bases-view";
 import { openFollowUps } from "./follow-ups";
 import { followContext } from "./follow-context";
 import { findNotePathForMailId, mailIndex, trashEml, vaultPlanExecutor, writeAttachment, type ZoneHashStore } from "./vault-notes";
@@ -74,6 +75,8 @@ import type { MailstoneApi, TrustedSender } from "../core/api/types";
 import { MailstoneView, VIEW_TYPE_MAILSTONE, activateMailstoneView } from "./views/mailstone-view";
 import { registerCliActions } from "../../../kit-obsidian/cli-actions";
 import { mailCliActions, mailCliState, type MailCliHost } from "./cli";
+import { createCliSyncRun } from "./cli-sync-run";
+import { addOpenSidebarCommand } from "../../../kit-obsidian/sidebar-view";
 
 // runState ist Laufzeitzustand wie zoneHashes und uidCache, keine Einstellung — s.
 // Task-Brief M5: bewusst NICHT in MailstoneSettings.
@@ -278,6 +281,8 @@ export class MailstoneApp {
   settings: MailstoneSettings = loadSettings(undefined);
   private settingTab: MailstoneSettingTab | null = null;
   zoneHashes: Record<string, string> = {};
+  /** Je Notiz die juengste hier allein stehende Pruefsumme, gemerkt beim Einlesen fremder Staende (`reloadSettings`). */
+  private readonly ownZoneHashes = new Map<string, string>();
   runState: RunState = {};
   private lastRun: Record<string, number> = {};
   /** Konten, deren Laufstand von einem anderen Geraet uebernommen wurde: er wird angezeigt, zaehlt aber nicht als eigene Aenderung
@@ -305,6 +310,8 @@ export class MailstoneApp {
    *  Cockpit gerade?" ist er damit unbrauchbar, obwohl er fuer seine eigene Frage
    *  („darf ich jetzt schreiben?") richtig ist. */
   private cockpitRuns = 0;
+  /** Der vom Obsidian-CLI gestartete Sync (`mailstone:sync`). */
+  private readonly cliSync = createCliSyncRun();
 
   /** Alle eigenen Adressen (Identitaeten aller Konten, dazu Adress-Benutzernamen): daraus leitet der Render `richtung` ab. */
   private ownAddresses(): string[] {
@@ -395,7 +402,7 @@ export class MailstoneApp {
       // Die Zusatzfelder stehen in onCreate — planMailNote wendet onCreate ausschliesslich im create-Zweig an (M5 § 5).
       profile: () => this.writeProfile(),
       secret: (id) => secrets.get(id),
-      transport: () => nodeSocketTransport(),
+      transport: () => this.cliSync.track(nodeSocketTransport()),
       index: () => mailIndex(this.plugin.app, this.settings.profile),
       takenPaths: () => new Set(this.plugin.app.vault.getFiles().map((f) => f.path)),
       threadNotes: () => threadNotes(this.plugin.app, this.settings.profile),
@@ -452,10 +459,12 @@ export class MailstoneApp {
     // es startet keinen Lauf mehr — "sync-mailbox" in der Befehlspalette bleibt der Weg fuer
     // einen direkten Sync ohne die Seitenleiste zu oeffnen.
     this.plugin.registerView(VIEW_TYPE_MAILSTONE, (leaf) => new MailstoneView(leaf, this.cockpitHost(notify), this.inboxHost(notify, secrets)));
+    // Bases-Ansicht Vorgaenge (A4): liest nur den Metadata-Cache, deshalb auch mobil.
+    registerThreadsBasesView(this.plugin, () => this.settings.profile);
     this.plugin.addRibbonIcon("mail", t("view.title"), () => { void activateMailstoneView(this.plugin.app); });
     // UI-STANDARD §11 Variante A (Entscheidung 2026-11-25): die Ansicht traegt den Gegenstand-Titel „Mail cockpit“, der Befehl
     // folgt ihm („Open mail cockpit“); Obsidian stellt den Plugin-Namen selbst voran.
-    this.plugin.addCommand({ id: "open-cockpit", name: t("cmd.openCockpit.name"), callback: () => { void activateMailstoneView(this.plugin.app); } });
+    addOpenSidebarCommand(this.plugin, { id: "open-cockpit", lang: getLang(), open: () => { void activateMailstoneView(this.plugin.app); } });
     // Auto-Oeffnen ist Opt-in, Default aus (REGISTRY: Opt-in-Gate fuer Startup-Seiteneffekt).
     this.plugin.app.workspace.onLayoutReady(() => {
       if (this.settings.openSidebarOnStartup) void activateMailstoneView(this.plugin.app);
@@ -607,12 +616,20 @@ export class MailstoneApp {
     }
 
     // Die Befehle am Obsidian-CLI (`mailstone:status` und die Aktionen aus `obsidian/cli.ts`); ohne die API meldet die Kit-Hilfe nichts an.
-    const cli = this.cliHost();
+    const cli = this.cliHost(notify);
     registerCliActions(this.plugin, mailCliActions(cli), { state: () => mailCliState(cli) });
   }
 
-  private cliHost(): MailCliHost {
+  private cliHost(notify: Notifier): MailCliHost {
+    const secrets = obsidianSecretStore(this.plugin.app);
     return {
+      busy: this.busy,
+      secret: (id) => secrets.get(id),
+      transport: () => nodeSocketTransport(),
+      imap: imapConnect,
+      timers: window,
+      syncRun: this.cliSync,
+      syncAccount: async (id) => (await this.runSync(notify, true, [id]))[0],
       app: this.plugin.app,
       settings: () => this.settings,
       commandDeps: () => this.commandFlowDeps(),
@@ -662,7 +679,7 @@ export class MailstoneApp {
 
   /** `data.json` wurde von aussen geschrieben (Obsidian Sync vom anderen Geraet; Kit `external-settings`, dort das Lesen). Gespeichert wird hier nicht. Ohne Neuladen schriebe der naechste
    *  Sync-Takt den Stand aus dem Speicher darueber, und die Aenderung vom anderen Geraet (Konto, Regel, vertrauter Absender) waere weg.
-   *  Pruefsummen werden vereinigt (aussen gewinnt; eine dort fehlende bleibt, denn „dort geloescht“ und „dort nie angekommen“ sehen gleich aus, und
+   *  Pruefsummen werden vereinigt (verschiedene Werte bleiben beide; eine dort fehlende bleibt, denn „dort geloescht“ und „dort nie angekommen“ sehen gleich aus, und
    *  eine zu Unrecht verworfene naehme der Zone den Schutz vor dem Ueberschreiben, eine zu Unrecht behaltene laesst sie nur stehen), je Konto gilt der juengere Lauf; der UID-Cache ist nur Beschleunigung und bleibt. Eine
    *  unlesbare oder halbe Datei aendert nichts. */
   reloadSettings(data: Record<string, unknown>): void {
@@ -675,7 +692,18 @@ export class MailstoneApp {
     const next = ensureVaultSalt(this.settings.vaultSalt || salt);
     this.settings.vaultSalt = next.salt;
     this.adoptSecrets(obsidianSecretStore(this.plugin.app));
-    Object.assign(this.zoneHashes, raw.zoneHashes ?? {});
+    // Verschiedene Werte bleiben beide (fremde zuerst, damit zwei Geraete zur Ruhe kommen): welcher zur Notiz passt, haengt davon ab, ob sie
+    // selbst schon angekommen ist. `mergeNote` nimmt jeden davon an. Die Liste schrumpft erst, wenn die Zone hier neu geschrieben wird, und das
+    // muss nie geschehen; deshalb ist sie auf vier gedeckelt. Beim Kuerzen bleibt der juengste eigene Wert (der zuletzt allein stehende).
+    for (const [key, foreign] of Object.entries(raw.zoneHashes ?? {})) {
+      const own = this.zoneHashes[key];
+      if (own === undefined) { this.zoneHashes[key] = foreign; continue; }
+      if (!own.includes(" ")) this.ownZoneHashes.set(key, own);
+      const merged = [...new Set([...foreign.split(" "), ...own.split(" ")])];
+      const mine = this.ownZoneHashes.get(key);
+      const kept = mine === undefined || merged.slice(0, 4).includes(mine) ? merged : [mine, ...merged];
+      this.zoneHashes[key] = kept.slice(0, 4).join(" ");
+    }
     const ownRuns = this.runState;
     const runs: RunState = { ...ownRuns };
     for (const [id, run] of Object.entries(parseRunState(raw.runState))) {

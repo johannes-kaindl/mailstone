@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.1, src/apps/mailstone/core/commands/relink.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.6, src/apps/mailstone/core/commands/relink.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { mergeFrontmatterOnly } from "../merge/merge";
 import { wikilinkOf } from "../../../../kit/frontmatter";
 import { parseLinkTarget } from "../../../../kit/link-target";

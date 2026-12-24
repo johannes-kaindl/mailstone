@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.1, src/apps/mailstone/obsidian/follow-context.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.6, src/apps/mailstone/obsidian/follow-context.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { App } from "obsidian";
 import { fmKeyFor, type MailProfile } from "../core/mirror/profile";
 import { stoppedRoots } from "../core/thread/field";
@@ -6,8 +6,9 @@ import type { FollowContext } from "../core/thread/follow-run";
 import { groupThreads, type ThreadEntry } from "../core/thread/group";
 import { noteSubject, tokenRegexOf } from "../core/thread/token";
 import { threadRefsFor } from "./thread-index";
+import { stringOr } from "../../../code-kit/read-value";
 
-const text = (v: unknown): string => (typeof v === "string" ? v : "");
+const text = (v: unknown): string => stringOr(v, "");
 
 export interface VaultFollowContext extends FollowContext {
   /** Pfad der Notiz zu einer Mail-ID (mit `.md`), `null` ohne Notiz. Fuer den Link auf die Wurzel im Dialog. */

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.1, src/apps/mailstone/core/mirror/execute.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.6, src/apps/mailstone/core/mirror/execute.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { NotePlan } from "./plan";
 
 export interface PlanExecutionResult {

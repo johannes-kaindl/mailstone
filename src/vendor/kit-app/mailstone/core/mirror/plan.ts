@@ -1,14 +1,17 @@
-// vendored from obsidian-kit@0.161.1, src/apps/mailstone/core/mirror/plan.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.6, src/apps/mailstone/core/mirror/plan.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { ParsedMail } from "../../../../code-kit/eml-parse";
 import { buildDerivedFrontmatter } from "../render/frontmatter";
 import { renderMessageBlock } from "../render/body";
-import { mailFilename, mailFolder, emlFolder } from "../render/filename";
-import { DEFAULT_NOTE_HEADINGS, isPseudonymizing, keepsEml, managedKeys, type FmVal, type MailProfile } from "./profile";
+import { mailFilename, mailFolder } from "../render/filename";
+import { DEFAULT_NOTE_HEADINGS, effectiveAttachmentNoteFolder, isPseudonymizing, keepsEml, managedKeys, type FmVal, type MailProfile } from "./profile";
 import type { OriginalFacts } from "../transform/original-facts";
 import { blockHeadingOf, mergeNote, newNote } from "../merge/merge";
 import { MAIL_EML_KEY, withoutEmlLink } from "../commands/eml";
 import { wikilinkOf } from "../../../../kit/frontmatter";
-import { applyAttachmentTargets, type AttachmentTargets, type PlannedAttachment } from "./attachments";
+import { applyAttachmentTargets, noteFolderTargets, usesNoteFolder, type AttachmentTargets, type PlannedAttachment } from "./attachments";
+import { planNoteFolder, type NoteFolderLookup } from "../../../../kit/note-folder-plan";
+import { foldCase } from "../../../../code-kit/fold-case";
+import { vaultDirname } from "../../../../kit/vault-path";
 
 export type NotePlan =
   | { kind: "create"; path: string; /** null = keine .eml schreiben (`profile.saveEml: false`). */ emlPath: string | null; content: string; eml: Uint8Array; mailId: string; zoneHash: string;
@@ -42,7 +45,7 @@ export type NotePlan =
   /** Die Mail liegt jetzt in einem anderen gespiegelten Serverordner: Herkunft (`source`) und Zustand `live` werden gesetzt, die
    *  Notiz (und ihre `.eml`) zieht nach `to`. `to === path`: die Notiz bleibt liegen (der Nutzer hat sie selbst verschoben). */
   | { kind: "setMarkers"; path: string; mailId: string; values: Record<string, FmVal> }
-  | { kind: "relocate"; path: string; to: string; eml: { from: string; to: string } | null; mailId: string; source: string; sourceField: string; stateField: string };
+  | { kind: "relocate"; path: string; to: string; eml: { from: string; to: string } | null; /** Uebrige Dateien des Notizordners (Anhaenge), nur wenn die Notiz ihren eigenen Ordner hat. */ files?: { from: string; to: string }[]; mailId: string; source: string; sourceField: string; stateField: string };
 
 export interface ExistingNote {
   path: string;
@@ -94,6 +97,37 @@ export function freePaths(folder: string, emlDir: string, base: string, taken: S
   }
 }
 
+/** Die Belegt-Menge als Lage im Vault fuer die Ordnerregel: ein Ordner ist belegt, sobald eine Datei darunter liegt. */
+function lookupOf(taken: Set<string>): NoteFolderLookup {
+  return {
+    kind: (path) => {
+      if (taken.has(path)) return "file";
+      const wanted = foldCase(path);
+      for (const p of taken) if (p.length > path.length && p[path.length] === "/" && foldCase(p.slice(0, path.length)) === wanted) return "folder";
+      return null;
+    },
+    isEmpty: () => false,
+  };
+}
+
+/** Die Pfade einer neuen (oder umziehenden) Notiz in `folder`. `nested`: sie bekommt ihren eigenen Ordner (Regel: `planNoteFolder`).
+ *  Ohne wirksamen Schalter und ohne `nested` ist das genau `freePaths`. Mit Schalter darf auch keine gleichnamige Notiz in der jeweils
+ *  anderen Form (flach oder im Ordner) liegen. */
+export function pathsFor(profile: MailProfile, folder: string, base: string, taken: Set<string>, nested: boolean): AssignedPaths {
+  if (!nested && !effectiveAttachmentNoteFolder(profile)) return freePaths(folder, `${folder}/${profile.emlSubfolder}`, base, taken);
+  const lookup = lookupOf(taken);
+  for (let n = 1; ; n++) {
+    const name = n === 1 ? base : `${base}-${n}`;
+    const flat = `${folder}/${name}.md`;
+    const inner = `${folder}/${name}/${name}.md`;
+    if (taken.has(flat) || taken.has(inner)) continue;
+    if (nested && !planNoteFolder(flat, [], lookup).ok) continue;
+    const path = nested ? inner : flat;
+    const emlPath = `${vaultDirname(path)}/${profile.emlSubfolder}/${name}.eml`;
+    if (!taken.has(emlPath)) return { path, emlPath };
+  }
+}
+
 /** Vergibt die Pfade aller NEUEN Notizen eines Laufs vorab, in Eingabereihenfolge, und traegt
  *  sie in `taken` ein. `paths[i]` gehoert zu `mails[i]`; `targets` bildet Mail-ID auf den
  *  Notizpfad ohne `.md` ab (bei doppelter ID gewinnt die erste) und dient als Linkziel fuer
@@ -109,7 +143,7 @@ export function assignRunPaths(
   const targets = new Map<string, string>();
   for (const mail of mails) {
     const own = profileOf(mail);
-    const p = freePaths(mailFolder(own, mail), emlFolder(own, mail), mailFilename(own, mail), taken);
+    const p = pathsFor(own, mailFolder(own, mail), mailFilename(own, mail), taken, usesNoteFolder(own, mail));
     taken.add(p.path); taken.add(p.emlPath);
     paths.push(p);
     if (!targets.has(mail.id)) targets.set(mail.id, p.path.replace(/\.md$/, ""));
@@ -132,8 +166,9 @@ export function planMailNote(input: PlanInput): NotePlan {
   const block = renderMessageBlock(mail, { heading: (input.existing && blockHeadingOf(input.existing.content)) || headings.message });
 
   if (!input.existing) {
-    const assigned = input.paths ?? freePaths(mailFolder(profile, mail), emlFolder(profile, mail), mailFilename(profile, mail), input.takenPaths);
-    // Der .eml-Pfad wird in jedem Fall VERGEBEN (freePaths/assignRunPaths pruefen ihn weiter:
+    const nested = usesNoteFolder(profile, mail);
+    const assigned = input.paths ?? pathsFor(profile, mailFolder(profile, mail), mailFilename(profile, mail), input.takenPaths, nested);
+    // Der .eml-Pfad wird in jedem Fall VERGEBEN (pathsFor/assignRunPaths pruefen ihn weiter:
     // eine verwaiste Datei am Konventionspfad bleibt eine Kollision), geschrieben wird er nur,
     // wenn die .eml gebraucht wird. Eine Mail ohne Message-ID ist auf dem Server nicht
     // auffindbar, ihr Original gibt es nur hier.
@@ -143,7 +178,8 @@ export function planMailNote(input: PlanInput): NotePlan {
     const made = newNote(derived, profile.onCreate, block, `## ${headings.notes}\n\n`, extra);
     const zoneHash = made.zoneHash;
     // Die Links stehen im freien Bereich vor der Zone: ein Neu-Aufbau ersetzt nur die Zone, die Pruefsumme haengt nicht an ihnen.
-    const withAttachments = input.attachmentTargets ? applyAttachmentTargets(made.content, mail, input.attachmentTargets) : null;
+    const targets = nested ? noteFolderTargets(profile, mail, assigned.path) : input.attachmentTargets;
+    const withAttachments = targets ? applyAttachmentTargets(made.content, mail, targets) : null;
     const content = withAttachments ? withAttachments.content : made.content;
     return { kind: "create", path: assigned.path, emlPath, content, eml: input.eml, mailId: mail.id, zoneHash, ...(withAttachments && withAttachments.writes.length > 0 ? { attachments: withAttachments.writes } : {}) };
   }

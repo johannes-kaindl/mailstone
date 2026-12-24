@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.1, src/apps/mailstone/obsidian/vault-notes.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.6, src/apps/mailstone/obsidian/vault-notes.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { linkPointsTo } from "../../../kit/link-target";
 import { MAIL_EML_KEY } from "../core/commands/eml";
 import { wikilinkOf } from "../../../kit/frontmatter";
@@ -35,10 +35,78 @@ function linkedElsewhere(app: App, path: string, own: readonly string[]): boolea
   return Object.entries(index ?? {}).some(([source, targets]) => !own.includes(source) && !!targets && Object.prototype.hasOwnProperty.call(targets, path));
 }
 
+/** Wie `linkedElsewhere`, dazu Canvas-Dateien, die den vollen Pfad nennen (der Link-Index kennt sie nicht). Der blosse Dateiname genuegt
+ *  nicht: jede Mail kann ein `Bericht.pdf` haben. Ein unlesbares Canvas zaehlt als Verweis. */
+async function usedElsewhere(app: App, path: string, own: readonly string[]): Promise<boolean> {
+  if (linkedElsewhere(app, path, own)) return true;
+  const names = [JSON.stringify(path).slice(1, -1), encodeURI(path), ...(path.endsWith(".md") ? [`[[${path.slice(0, -3)}`] : [])];
+  for (const canvas of app.vault.getFiles().filter((x) => x.extension === "canvas")) {
+    try {
+      const text = await app.vault.cachedRead(canvas);
+      if (names.some((n) => text.includes(n))) return true;
+    } catch { return true; }
+  }
+  return false;
+}
+
+/** Zieht Notiz, `.eml` und die Dateien des Notizordners um (Reihenfolge: Notiz zuletzt). `renameFile` fragt ohne „Interne Links
+ *  automatisch aktualisieren“ je Link-Ziel per Dialog und haelt den Lauf an; die eigenen Links schreibt der Aufrufer selbst, nur wenn
+ *  jemand anderes auf eine Datei zeigt, zieht Obsidian dessen Verweis mit. */
+async function relocateFiles(app: App, note: TFile, p: Extract<NotePlan, { kind: "relocate" }>): Promise<void> {
+  const target = normalizePath(p.to);
+  const own = [p.path, target];
+  // `linked` sagt, ob mit Link-Nachzug verschoben wurde. Zurueck geht es auf demselben Weg: den neuen Ort kennt der Link-Index noch nicht.
+  const move = async (from: string, to: string, linked?: boolean): Promise<boolean | null> => {
+    const file = app.vault.getFileByPath(normalizePath(from));
+    if (!file) return null;
+    await ensureFolder(app, dirOf(normalizePath(to)));
+    const withLinks = linked ?? (await usedElsewhere(app, file.path, own));
+    if (withLinks) await app.fileManager.renameFile(file, normalizePath(to));
+    else await app.vault.rename(file, normalizePath(to));
+    return withLinks;
+  };
+  const moved: { from: string; to: string; linked: boolean }[] = [];
+  // Verweise der Notiz auf sich selbst (`mail_thread` der Wurzel): ohne Link-Nachzug, auch nach einem abgelehnten, schreibt sie niemand um.
+  const self = [{ from: p.path, to: target }, { from: p.path.replace(/\.md$/, ""), to: target.replace(/\.md$/, "") }];
+  try {
+    for (const m of [...(p.eml ? [p.eml] : []), ...(p.files ?? [])]) {
+      const linked = await move(m.from, m.to);
+      if (linked !== null) moved.push({ ...m, linked });
+    }
+    await ensureFolder(app, dirOf(target));
+    // Relative Links in der Notiz zieht nur `renameFile` nach.
+    if (/\]\(\.\.?\/|\[\[\.\.?\//.test(await app.vault.cachedRead(note)) || (await usedElsewhere(app, note.path, own))) await app.fileManager.renameFile(note, target);
+    else await app.vault.rename(note, target);
+  } catch (e) {
+    // Wirft erst der Link-Nachzug nach dem Verschieben der Notiz, liegt sie schon am Ziel: dann bleiben ihre Dateien auch dort.
+    const stuck: { from: string; to: string }[] = note.path === target ? [...moved] : [];
+    for (const m of note.path === target ? [] : [...moved].reverse()) {
+      try { await move(m.to, m.from, m.linked); } catch { stuck.push(m); }
+    }
+    const eml = stuck.find((m) => m.from === p.eml?.from);
+    await relinkOwn(app, note, [...stuck.filter((m) => m !== eml), ...(note.path === target ? self : [])]);
+    const link = eml ? wikilinkOf(eml.to) : null;
+    if (link !== null) await patchFields(app, note, (existing) => setFrontmatterFields({ existing, values: { [MAIL_EML_KEY]: link } }));
+    throw e;
+  }
+  await relinkOwn(app, note, [...moved.filter((m) => m.from !== p.eml?.from), ...self]);
+}
+
+/** Die eigenen Anhang-Links (voller Pfad, `attachmentLink`, auch mit `|…` oder `#…`) folgen ihren Dateien. */
+async function relinkOwn(app: App, note: TFile, moved: readonly { from: string; to: string }[]): Promise<void> {
+  if (moved.length === 0) return;
+  await app.vault.process(note, (text) => moved.reduce((out, m) => ["]]", "|", "#"].reduce((acc, end) => acc.split(`[[${m.from}${end}`).join(`[[${m.to}${end}`), out), text));
+}
+
 /** Anlegen am geplanten Pfad, ohne je zu ueberschreiben (Kit `createExclusive`); belegt oder gerade von einem anderen Aufruf angelegt zaehlt als
  *  Fehler dieses Plans. Nicht `createNote`: `emlPath` und die Links der Notiz haengen am geplanten Pfad. */
 async function createAt(app: App, path: string, data: string | ArrayBuffer): Promise<void> {
   if ((await createExclusive(app, path, data)) === null) throw new Error(`Datei existiert bereits: ${path}`);
+}
+
+async function assertFree(app: App, path: string): Promise<void> {
+  const target = normalizePath(path);
+  if (app.vault.getAbstractFileByPath(target) !== null || (await app.vault.adapter.exists(target))) throw new Error(`Datei existiert bereits: ${path}`);
 }
 
 /** `vault.process` gibt den BOM mit, `vault.read` (und damit jeder Plan und der Zeilenleser) nicht. */
@@ -77,12 +145,18 @@ export function vaultPlanExecutor(app: App, hashes: ZoneHashStore, wrote: PlanWr
       let stateChanged = 0;
       const skipped: NotePlan[] = [];
       const errors: { plan: NotePlan; message: string }[] = [];
+      // Im selben Lauf angelegte Antworten nennen den alten Pfad einer umziehenden Mail, der Link-Index kennt sie noch nicht.
+      const fresh: NotePlan[] = [];
+      const relocated: { from: string; to: string }[] = [];
 
       for (const p of plans) {
         try {
           if (p.kind === "create") {
-            // Die Anhaenge zuerst: scheitert die Notiz danach, liegt hoechstens eine Datei zu viel da, und der naechste Lauf
-            // verlinkt sie (byte-gleich) statt eine zweite zu schreiben.
+            // Vor dem ersten Schreiben: an einem belegten Ziel bliebe der Anhang oder die .eml ohne Notiz liegen.
+            // Der Wettlauf danach bleibt und zaehlt in `createAt`.
+            for (const path of p.emlPath === null ? [p.path] : [p.emlPath, p.path]) await assertFree(app, path);
+            // Die Anhaenge zuerst: scheitert die Notiz danach, liegt hoechstens eine Datei zu viel da. Bewusst wird nichts wieder
+            // geloescht: auf demselben Pfad kann inzwischen die Datei des anderen Geraets liegen (Sync), oder eine zweite Mail verlinkt sie.
             for (const a of p.attachments ?? []) {
               await writeAttachment(app)(a.path, a.data);
               wrote(a.path, new Uint8Array(a.data).buffer);
@@ -95,6 +169,7 @@ export function vaultPlanExecutor(app: App, hashes: ZoneHashStore, wrote: PlanWr
             }
             await createAt(app, p.path, p.content);
             wrote(p.path, p.content);
+            fresh.push(p);
             hashes.set(p.mailId, p.zoneHash);
             created++;
           } else if (p.kind === "update") {
@@ -158,21 +233,12 @@ export function vaultPlanExecutor(app: App, hashes: ZoneHashStore, wrote: PlanWr
             const oldLink: unknown = app.metadataCache.getFileCache(f)?.frontmatter?.[MAIL_EML_KEY];
             const newLink = p.eml && linkPointsTo(oldLink, p.eml.from) && app.vault.getFileByPath(normalizePath(p.eml.from)) ? wikilinkOf(p.eml.to) : null;
             if (newLink !== null) values[MAIL_EML_KEY] = newLink;
-            // Erst umziehen, dann schreiben: scheitert der Umzug, bleibt die alte Herkunft stehen und der naechste Lauf
-            // versucht es wieder; scheitert das Schreiben danach, setzt er nur noch die Felder nach.
+            // Erst umziehen, dann schreiben, die Notiz zuletzt: scheitert eine Datei, geht das schon Verschobene zurueck, die alte Herkunft
+            // bleibt stehen und der naechste Lauf versucht denselben Umzug wieder. Was sich nicht zuruecklegen laesst, bekommt seine Links.
             if (p.to !== p.path) {
-              const target = normalizePath(p.to);
-              await ensureFolder(app, dirOf(target));
-              await app.fileManager.renameFile(f, target);
-              const eml = p.eml ? app.vault.getFileByPath(normalizePath(p.eml.from)) : null;
-              if (p.eml && eml) {
-                const emlTarget = normalizePath(p.eml.to);
-                await ensureFolder(app, dirOf(emlTarget));
-                // `renameFile` fragt ohne „Interne Links automatisch aktualisieren“ je Link-Ziel per Dialog und haelt den Lauf an. Den eigenen
-                // Link schreibt dieser Zweig selbst; nur wenn eine weitere Notiz auf die .eml zeigt, zieht Obsidian deren Link mit.
-                if (linkedElsewhere(app, eml.path, [p.path, target])) await app.fileManager.renameFile(eml, emlTarget);
-                else await app.vault.rename(eml, emlTarget);
-              }
+              await relocateFiles(app, f, p);
+              const to = normalizePath(p.to);
+              relocated.push({ from: p.path, to }, { from: p.path.replace(/\.md$/, ""), to: to.replace(/\.md$/, "") });
             }
             if (!(await patchFields(app, f, (existing) => setFrontmatterFields({ existing, values })))) {
               await app.fileManager.processFrontMatter(f, (fm: Record<string, unknown>) => { Object.assign(fm, values); });
@@ -181,6 +247,14 @@ export function vaultPlanExecutor(app: App, hashes: ZoneHashStore, wrote: PlanWr
           } else {
             skipped.push(p);
           }
+        } catch (e) {
+          errors.push({ plan: p, message: errorMessage(e) });
+        }
+      }
+      for (const p of relocated.length > 0 ? fresh : []) {
+        try {
+          const f = app.vault.getFileByPath(normalizePath(p.path));
+          if (f) await relinkOwn(app, f, relocated);
         } catch (e) {
           errors.push({ plan: p, message: errorMessage(e) });
         }
@@ -203,8 +277,8 @@ export function writeAttachment(app: App): (path: string, data: Uint8Array) => P
 }
 
 /** Legt eine .eml in den Papierkorb (`fileManager.trashFile` folgt der Einstellung des Vaults;
- *  je nach Einstellung loescht das endgueltig). Der EINZIGE Weg im Plugin, der eine Datei
- *  entfernt, und deshalb eng: nur eine `.eml`, nie eine Notiz oder ein Anhang. Eine Datei, die
+ *  je nach Einstellung loescht das endgueltig). Der einzige Weg, der eine
+ *  Datei entfernt, und deshalb eng: nur eine `.eml`, nie eine Notiz oder ein Anhang. Eine Datei, die
  *  nicht mehr da ist, gilt als erledigt. */
 export function trashEml(app: App): (path: string) => Promise<void> {
   return async (path) => {
@@ -235,6 +309,7 @@ export function mailIndex(app: App, profile: MailProfile): MailIndex {
     const source: unknown = fm?.[profile.sourceField];
     out.set(id, {
       path: f.path, state: typeof state === "string" ? state : null, source: typeof source === "string" ? source : null,
+      ...(profile.attachmentNoteFolder ? { links: Object.keys(app.metadataCache.resolvedLinks?.[f.path] ?? {}) } : {}),
       ...(profile.serverMarkers ? { markers: { flagged: fm?.[MARKER_FIELDS.flagged], answered: fm?.[MARKER_FIELDS.answered], keywords: fm?.[MARKER_FIELDS.keywords] } } : {}),
     });
   }

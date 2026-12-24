@@ -1,34 +1,17 @@
-// vendored from obsidian-kit@0.161.1, src/apps/mailstone/core/commands/reply.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-import { addressOf } from "../../../../code-kit/mail-headers";
+// vendored from obsidian-kit@0.164.6, src/apps/mailstone/core/commands/reply.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+import { addressOf, buildMailtoUrl } from "../../../../code-kit/mail-headers";
 import { fmKeyFor } from "../mirror/profile";
 import { restoreFormatted, restoreText } from "../transform/restore";
 import { findPlaceholders } from "../../../../code-kit/placeholder";
 import { validateInput } from "./schema";
 import { EMPTY_SCHEMA, type CommandContext, type CommandDescriptor, type CommandProbe, type PlanResult } from "./types";
-
-/** Kein zweites "Re:" davorstellen — auch nicht vor ein deutsches "AW:". */
-const REPLY_PREFIX_RE = /^(re|aw)\s*:/i;
-
-export function replySubject(subject: string): string {
-  const s = subject.trim();
-  if (s === "") return "Re:";
-  return REPLY_PREFIX_RE.test(s) ? s : `Re: ${s}`;
-}
-
-/** RFC 6068. `@` bleibt roh — encodeURIComponent macht sonst %40 daraus, was zwar zulaessig
- *  ist, aber von aelteren Mailclients unterschiedlich behandelt wird. */
-export function buildMailtoUrl(input: { to: string; subject: string; inReplyTo: string | null }): string {
-  const to = encodeURIComponent(input.to).replace(/%40/g, "@");
-  const params = [`subject=${encodeURIComponent(replySubject(input.subject))}`];
-  if (input.inReplyTo) params.push(`in-reply-to=${encodeURIComponent(`<${input.inReplyTo}>`)}`);
-  return `mailto:${to}?${params.join("&")}`;
-}
+import { stringOr } from "../../../../code-kit/read-value";
 
 /** Der Wert des Absenderfeldes, wie die Notiz ihn fuehrt (in einer pseudonymisierten Notiz: Platzhalter statt Name und Adresse). */
 function fromOf(probe: CommandProbe): string | null {
   const key = fmKeyFor(probe.profile, "from");
   const raw = key ? probe.frontmatter[key] : undefined;
-  return typeof raw === "string" ? raw : null;
+  return stringOr(raw, null);
 }
 
 function recipientOf(probe: CommandProbe): string | null {
@@ -70,7 +53,7 @@ export const REPLY_EXTERNAL_COMMAND: CommandDescriptor = {
 
     const subjectKey = fmKeyFor(ctx.profile, "subject");
     const rawSubject = subjectKey ? ctx.frontmatter[subjectKey] : undefined;
-    let subject = typeof rawSubject === "string" ? rawSubject : "";
+    let subject = stringOr(rawSubject, "");
     if (ctx.restore && subject !== "") {
       const r = restoreText(subject, ctx.restore);
       if (!r.ok) return { ok: false, code: "restore-held" };

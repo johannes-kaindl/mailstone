@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.1, src/apps/mailstone/obsidian/command-flow.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.6, src/apps/mailstone/obsidian/command-flow.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { TFile, normalizePath, type App } from "obsidian";
 import { parseEml } from "../core/mime/parse";
 import { emlPathFor, verifyEml } from "../core/commands/eml";
@@ -13,10 +13,10 @@ import type { RestorePort } from "../core/transform/restore";
 import type { ParsedMail } from "../../../code-kit/eml-parse";
 import { noMailText } from "./transform-text";
 import { pickSchemaForm, type SchemaFormOptions } from "../../../kit-obsidian/schema-form-modal";
-import { t } from "../../../code-kit/i18n";
+import { t, tOr } from "../../../code-kit/i18n";
 import { previewMailPlan } from "./modals/plan-preview-modal";
 import { trTitle } from "./command-i18n";
-import { trFieldDescription } from "../../../kit/schema-i18n";
+import { describeIssue, trFieldDescription } from "../../../kit/schema-i18n";
 import { probeEml } from "./eml-probe";
 import { threadRefsFor } from "./thread-index";
 import { findMailNotes, type ZoneHashStore } from "./vault-notes";
@@ -295,7 +295,8 @@ export async function planCommand(
 
 /** Das Kommando-Formular fuer den Kit-Dialog: Feldnamen bleiben die Schluessel, Beschreibungen uebersetzt. */
 export function commandFormOptions(descriptor: CommandDescriptor, schema: ObjectSchema): SchemaFormOptions {
-  return { title: trTitle(descriptor), schema, cls: "mailstone", strings: { cancel: t("form.cancel"), submit: t("form.submit") }, fieldDescription: trFieldDescription };
+  return { title: trTitle(descriptor), schema, cls: "mailstone", strings: { cancel: t("form.cancel"), submit: t("form.submit") },
+    fieldName: (key) => tOr(`form.field.${key}`, key), fieldDescription: trFieldDescription, describeIssue: (s, issue) => describeIssue(s, issue, t) };
 }
 
 /**

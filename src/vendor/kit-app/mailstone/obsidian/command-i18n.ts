@@ -1,23 +1,9 @@
-// vendored from obsidian-kit@0.161.1, src/apps/mailstone/obsidian/command-i18n.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-// uebernommen aus calendar-notes/src/obsidian/command-i18n.ts, 2026-08-30
+// vendored from obsidian-kit@0.164.6, src/apps/mailstone/obsidian/command-i18n.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// Titel, Beschreibung und Plan-Satz uebersetzt Kit `pure/command-i18n`; hier nur, was Mailstone dazu hat.
 import { tOr } from "../../../code-kit/i18n";
-import type { CommandDescriptor, ContextErrorCode, MailCommandPlan } from "../core/commands/types";
+import type { ContextErrorCode } from "../core/commands/types";
 
-export function trTitle(d: CommandDescriptor): string {
-  return tOr(d.titleKey, d.title);
-}
-
-export function trDescription(d: CommandDescriptor): string {
-  return tOr(d.descriptionKey, d.description);
-}
-
-export function tr(d: CommandDescriptor): { title: string; description: string } {
-  return { title: trTitle(d), description: trDescription(d) };
-}
-
-export function trPlan(plan: MailCommandPlan): string {
-  return tOr(plan.summaryKey, plan.summary, ...plan.summaryArgs);
-}
+export { tr, trDescription, trPlan, trTitle } from "../../../kit/command-i18n";
 
 /** Feldname fuer die Diff-Tabelle. Frontmatter-Keys (`subject`, `to`) bleiben, wie sie in
  *  der Notiz stehen — sie sind der Sache nach schon der richtige Name. Nur die wenigen

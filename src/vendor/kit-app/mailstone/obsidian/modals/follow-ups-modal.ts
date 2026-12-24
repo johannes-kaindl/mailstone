@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.1, src/apps/mailstone/obsidian/modals/follow-ups-modal.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.6, src/apps/mailstone/obsidian/modals/follow-ups-modal.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { Modal, setIcon, type App } from "obsidian";
 import { t } from "../../../../code-kit/i18n";
 import type { FollowRunProblem, FollowRunResult } from "../../core/thread/follow-run";
@@ -6,6 +6,7 @@ import { FOLLOW_WINDOW_DAYS } from "../../core/thread/follow";
 import { groupFollowUps, type FollowGroup } from "../../core/view/follow-vm";
 import type { VaultFollowContext } from "../follow-context";
 import { errorMessage } from "../../../../code-kit/error-message";
+import { noteName } from "../../../../code-kit/rel-path";
 
 export type FollowUpsState =
   | { kind: "loading" }
@@ -84,7 +85,7 @@ export function renderFollowUps(root: HTMLElement, state: FollowUpsState): void 
       const kopf = block.createEl("h4", { cls: "mailstone-follow-title" });
       const link = kopf.createEl("a", {
         cls: "mailstone-follow-thread",
-        text: path.replace(/^.*\//, "").replace(/\.md$/, ""),
+        text: noteName(path),
         attr: { href: "#", "aria-label": t("followUps.openThread") },
       });
       link.addEventListener("click", (e) => { e.preventDefault(); state.open(path); });

@@ -17,6 +17,7 @@ const SOURCES = [
   ["src/vendor/kit-obsidian/settings-overview.ts", "SETTINGS_OVERVIEW_CSS"],
   ["src/vendor/kit-obsidian/consent-modal.ts", "CONSENT_MODAL_CSS"],
   ["src/vendor/kit-obsidian/setting-status.ts", "SETTING_STATUS_CSS"],
+  ["src/vendor/kit-obsidian/confirm.ts", "MODAL_TITLE_CSS"],
 ];
 
 export function buildStyles() {
