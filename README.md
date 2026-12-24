@@ -30,6 +30,7 @@ Triage stays where your mail already lives: move a message into one designated I
 - **An IMAP/SMTP account** you can reach with an app password. Providers that require OAuth (Gmail with 2FA, Microsoft 365) are not supported — there is no OAuth flow.
 - **A folder on the mail server** that acts as the allowlist (default name `Vault`), and a second one for the archive. Anything you file in the allowlist folder becomes a note; the sync turns nothing else on the server into notes.
 - **TLS is not optional.** Certificate checking cannot be turned off, and plaintext authentication without TLS is refused.
+- On desktop, Mailstone reads the first bytes of `.eml` files inside your vault with Node's file system to check which note they belong to; it writes nothing outside the vault through it.
 
 ## Install
 
