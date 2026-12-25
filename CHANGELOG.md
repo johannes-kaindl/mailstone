@@ -21,6 +21,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - With *One folder per mail with attachments* switched off again, a folder that holds the original of its mail still moves along.
 - When a mail with a folder of its own moves, or its import is undone, the empty folder and its `_eml` folder go to the trash instead of staying behind. A folder that still holds anything stays.
 - *Pseudonymize existing mail notes* signs in to the server once per account for missing originals, not once per mail.
+- Attachments of new mails are saved next to the mail note, or in the subfolder there, when Obsidian's setting for new attachments says so. Until now they ended up in the vault root. Those already there stay, and their links keep working.
 
 ### Changed
 
