@@ -4,20 +4,16 @@ Dieser Ordner hält die Bilder, die `README.md` und `README.de.md` einbetten. Di
 
 ## Status
 
-**Stand 2026-09-26: alle fünf Bilder stehen.** Aufgenommen in einer Zweitinstanz (Obsidian 1.14.2, eigenes Profil, eigener Port), Oberfläche Englisch, helles Standard-Theme, Fensterbreite 1400 px. Die Mails stammen aus synthetischen `.eml` (nur `example.org`/`.net`/`.com`, `docs/images/fixture/notes/Import/`), kein echtes Postfach kommt in ein Bild.
+**Stand 2026-12-25: alle fünf Bilder neu aufgenommen.** Zweitinstanz (Obsidian 1.16.2, eigenes Profil, eigener Port), Oberfläche Englisch, helles Standard-Theme, Fensterbreite 1400 px. Die Mails stammen aus synthetischen `.eml` (nur `example.org`/`.net`/`.com`, `docs/images/fixture/notes/Import/`), kein echtes Postfach kommt in ein Bild. Die Uhrzeiten im Panel erscheinen mit `--lang=en-US` im 12-Stunden-Format.
 
-**Stand 2026-10-25: `hero.png` neu aufgenommen** (Obsidian 1.14.5, Fensterhöhe 440 statt 640). Die alte Aufnahme war zu 42 % leere App-Fläche unter Notiz und Seitenpanel (`readme_lint` `image-whitespace`, Grenze 25 %); die Höhe ist ein Parameter des Rezepts (`hero()` in `scripts/shots.ts`), kein Zuschnitt, jetzt 16 %. Die Uhrzeiten im Panel erscheinen mit `--lang=en-US` im 12-Stunden-Format.
-
-**Stand 2026-12-15: `account.png` neu aufgenommen** (Obsidian 1.15.1, maskiertes Passwortfeld). Die übrigen vier Bilder sind nicht neu aufgenommen.
+`hero.png` hat Fensterhöhe 440: Bei 640 war das Bild zu 42 % leere App-Fläche (`readme_lint` `image-whitespace`, Grenze 25 %). Die Höhe ist ein Parameter des Rezepts (`hero()` in `scripts/shots.ts`), kein Zuschnitt.
 
 **Stand 2026-12-23: der Clip `hero-clip.webp` steht im Kopf beider READMEs.** `hero.png` ist in den Abschnitt Usage gewandert, weil es die Konten mit Laufzustand zeigt, die der Clip nicht zeigt.
 
 **Nicht im Vertrag, mit Grund:**
 
 - **Der Posteingangs-Tab** (`inbox`): er liest live per IMAP und braucht ein Postfach mit gültigem TLS-Zertifikat. Ein Fake-Server hilft nicht, weil sich die Zertifikatsprüfung bewusst nicht abschalten lässt, und ein echtes Postfach kommt in kein Bild. Der Tab ist im README beschrieben, nicht abgebildet.
-- **Ein Sync-Lauf mit echtem Ergebnis** aus demselben Grund: der Laufzustand im Seitenpanel von `hero.png` ist **gesetzt** (`runState` in `data.json`), nicht gemessen. Das Panel zeigt damit den Zustand nach einem erfolgreichen Lauf, wie ihn das Plugin nach einem echten Sync führt (Zähler, Zeitpunkte), aber kein Lauf hat ihn erzeugt. Die Konten sind ebenfalls gesetzt (Hosts `imap.example.net` bzw. `.org`); das Passwort ist ein Platzhalter im Schlüsselbund des Aufnahme-Vaults.
-
-**Befunde am Prüfling, beim Aufnehmen gefunden** (nicht Teil dieses Auftrags, an den Master gemeldet): die Überschriften **„Notizen“ und „Nachricht“** in jeder geschriebenen Mail-Notiz sind fest deutsch (`src/vendor/kit-app/mailstone/core/merge/merge.ts`, `src/vendor/kit-app/mailstone/core/render/body.ts`) und in `mail-note.png`/`hero.png` bei englischer Oberfläche sichtbar; die Konten-Zeile in den Einstellungen zeigt „1 identities“ (Plural nicht behandelt).
+- **Ein Sync-Lauf mit echtem Ergebnis** aus demselben Grund: der Laufzustand im Seitenpanel von `hero.png` ist **gesetzt** (`runState` in `data.json`, geschrieben, solange das Plugin aus ist: am laufenden Plugin lässt er sich nur lesen), nicht gemessen. Das Panel zeigt damit den Zustand nach einem erfolgreichen Lauf, wie ihn das Plugin nach einem echten Sync führt (Zähler, Zeitpunkte), aber kein Lauf hat ihn erzeugt. Die Konten sind ebenfalls gesetzt (Hosts `imap.example.net` bzw. `.org`); das Passwort ist ein Platzhalter im Schlüsselbund des Aufnahme-Vaults.
 
 ## Konventionen
 
@@ -37,10 +33,10 @@ Aufnahme bei 1200 px Breite, Vorschauen 380 px unter `thumbs/`, Einbettung per `
 |---|---|---|---|
 | `hero-clip.webp` | hero-video | `README.md`, `README.de.md` (Kopf) | Der README-Clip aus clipwerk (`plugins/mailstone`, gebaut mit `bin/plugin-stueck mailstone`), aus der Aufnahme `verschieben/` (§ Store listing): **Move to vault** bei *Shed roof quote* im Tab **Inbox**, **Confirm** im Dialog, die neue Datei im Explorer, die geöffnete Notiz. Jede Handlung wird angesagt, bevor sie geschieht; die Wartezeit ist von gemessenen 13 ms auf 0,7 s gestreckt (Bildunterschrift). 11,5 s, 1280 px breit, animiertes WebP. Nicht von `npm run shots` aufgenommen. |
 | `hero.png` | feature | `README.md`, `README.de.md` (Usage, Schritt 2) | Das Seitenpanel **Mailstone** neben einer geöffneten Mail-Notiz: zwei Konten (**Work mail**, **Personal**), je mit **Last run**, **Next run**, Zähler (**3 new** bzw. **No changes**) und dem Knopf **Synchronise now**, oben **Synchronise all** und die Tabs **Mailstone**/**Inbox**. Links der Datei-Explorer mit aufgeklapptem Ordner `Mail/2026`, in der Mitte der Text der Mail ohne das Eigenschaften-Fenster. Ruhiges Bild, kein Dialog. Der Laufzustand ist gesetzt, nicht gemessen (s. Status). |
-| `mail-note.png` | feature | `README.md`, `README.de.md` (Usage) | Eine Mail-Notiz im Lesemodus mit ausgeklappten **Properties**: `mail_id`, `mail_source`, `mail_state`, `from`, `to`, `subject` und `in_reply_to`/`references` als **Wikilinks** auf die Vorgänger-Mail, darunter der Anfang des Nachrichtentexts. Belegt „der Thread ist verlinkt“. |
+| `mail-note.png` | feature | `README.md`, `README.de.md` (Usage) | Eine Mail-Notiz im Lesemodus mit ausgeklappten **Properties**: `mail_id`, `mail_source`, `mail_state`, `mail_eml` als Link auf das Original, `from`, `to`, `subject` und `in_reply_to`/`references` als **Wikilinks** auf die Vorgänger-Mail, darunter der Anfang des Nachrichtentexts. Belegt „der Thread ist verlinkt“. |
 | `relink-preview.png` | feature | `README.md`, `README.de.md` (Usage) | Der Dialog **Review before writing** des Kommandos *Relink mail threads*: die Zusammenfassung „1 note(s) get new wikilinks …“, die Tabelle **Field / Before / After** mit der Message-ID vorher und dem Wikilink nachher, die Knöpfe **Cancel** und **Apply**. Zeigt, dass jedes Kommando vor dem Schreiben eine Vorschau bietet. Entsteht nur im ersten Lauf nach `--setup`: danach sind die Threads verknüpft und es gibt nichts mehr zu planen. |
-| `account.png` | feature | `README.md`, `README.de.md` (Usage) | Der Konto-Dialog **Work mail** ab **Label** bis **Identities**: IMAP und SMTP mit Host, Port und **TLS**-Modus, **Username** und das maskierte **Password**-Feld mit Zeigen-Knopf (nur Punkte, kein Klartext) samt vollständigem Erklärtext. Der Dialog ist dafür im Rezept verbreitert. Nur Beispiel-Hosts (`example.net`), keine echte Adresse. |
-| `settings.png` | detail | `README.md`, `README.de.md` (Configuration) | Der Einstellungen-Tab **Mailstone** von **Help** bis zur Zeile **Status bar**: **Language**, **Notes folder**, **Subfolder per year**, **Filename template**, **Save original as .eml**, der Segment-Schalter **Pseudonymize** (Stellung Off), **Save attachments in the attachment folder**, **Take over star, replied and keywords** (Standard aus), **Names for keywords**, die Vorgangsfelder, die Kontenliste, **Extra fields for new mail notes** und der Schalter **Status bar** (Standard an). Die ganze Seite in drei lückenlos untereinandergesetzten Teilen (`stapeln` in `scripts/shots.ts`, ffmpeg), weil das Fenster nicht höher sein kann als der Bildschirm und der Renderer außerhalb des Fensters nichts zeichnet; als Vorschau eingebettet. |
+| `account.png` | feature | `README.md`, `README.de.md` (Usage) | Der Konto-Dialog **Work mail** ab **Label** bis **Identities**: IMAP und SMTP mit Host, Port und **TLS**-Modus, **Username** und das maskierte **Password**-Feld mit Zeigen-Knopf (nur Punkte, kein Klartext) samt vollständigem Erklärtext (gespeichert wird mit **OK**). Der Dialog ist dafür im Rezept verbreitert. Nur Beispiel-Hosts (`example.net`), keine echte Adresse. |
+| `settings.png` | detail | `README.md`, `README.de.md` (Configuration) | Der obere Teil des Einstellungen-Tabs **Mailstone** im Vorgabe-Aufbau **Jump menu**: **Help**, die **Overview** mit den sechs Bereichen (darunter **Appearance** mit **Settings layout**), dann die Bereiche **Threads and marks** und **Privacy** mit dem Segment-Schalter **Pseudonymize** (Stellung Off). Das Bild endet vor der Überschrift **Storage**: Die ganze Seite ist über 5000 px hoch und als Vorschau unlesbar. Zusammengesetzt aus lückenlos untereinanderliegenden Teilen (`stapeln` in `scripts/shots.ts`, ffmpeg), weil das Fenster nicht höher sein kann als der Bildschirm und der Renderer außerhalb des Fensters nichts zeichnet; als Vorschau eingebettet. |
 
 ## Reproduktion
 
@@ -51,7 +47,7 @@ npm run build
 npm run shots -- --setup      # Vault <staging>/mailstone-shots aus docs/images/fixture bauen
 
 UD=/tmp/obs-test-mailstone; mkdir -p "$UD"
-cp ~/Library/Application\ Support/obsidian/obsidian-<version>.asar "$UD"/   # minAppVersion 1.13.0: Pflicht
+cp ~/Library/Application\ Support/obsidian/obsidian-<version>.asar "$UD"/   # mindestens die minAppVersion aus manifest.json
 # $UD/obsidian.json: {"language":"en","vaults":{"shots":{"path":"<staging>/mailstone-shots","ts":<ms>,"open":true}}}
 lsof -nP -iTCP:9327 -sTCP:LISTEN                                             # muss leer sein
 /Applications/Obsidian.app/Contents/MacOS/Obsidian --user-data-dir="$UD" --remote-debugging-port=9327 &

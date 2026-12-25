@@ -8,6 +8,11 @@ All notable changes to this project are documented here. The format follows [Kee
 
 - The sidebar shows how many mails moved on the server are waiting because other notes link to them, with a button **Move now**; the same as a command, **Move mails relocated on the server**.
 
+### Changed
+
+- A password typed in the account dialog is saved when you confirm with **OK**, no longer when you leave the field. If you cancel, the previous password stays.
+- If `data.json` is there but cannot be read (damaged or half synced), the plugin does not start. Until now it started with default settings. The file stays as it is. A notice names it and offers “Start over with default settings”, which keeps the damaged file under another name. As soon as a readable version arrives, for example from Obsidian Sync, the plugin starts by itself.
+
 ### Fixed
 
 - **Pseudonymize existing mail notes**: in a note that was open with unsaved text, the plain text could come back a moment later although the note was counted as changed. Mailstone now writes through the open editor and counts a note only when the change is in the file. The same applies to every other change Mailstone makes to a mail note.
@@ -17,14 +22,19 @@ All notable changes to this project are documented here. The format follows [Kee
 - Mails of the same thread no longer cause that question: the sync corrects their thread fields itself.
 - A file of a moved mail that could not be moved, or was left over because Obsidian was closed during the move, follows with a later sync, also when the mail has moved on in the meantime or the folder has been renamed on the server. While a note moves, it has the new field `mail_moving`.
 - A file you put into the target folder while such a move is unfinished stays there.
-- After you rename a mail note, its `.eml` file moves along with it.
+- When a mail moves on the server and you have renamed its note, the `.eml` file the note links to moves along and takes the name of the note.
 - With **One folder per mail with attachments** switched off again, a folder that holds the original of its mail still moves along. A folder of your own in that place stays where it is.
 - When a mail with a folder of its own moves, or its import is undone, the empty folder and its `_eml` folder go to the trash instead of staying behind. A folder that still holds anything stays.
 - Undoing an import no longer counts a file as removed when the system trash refused it.
 - **Pseudonymize existing mail notes** signs in to the server once per account for missing originals, not once per mail.
 - Attachments of new mails are saved next to the mail note, or in the subfolder there, when Obsidian's setting for new attachments says so. Until now they ended up in the vault root. Those already there stay, and their links keep working.
-- Text from a mail (subject, names, message, names of attachments) is written the same way everywhere in a note. Mail notes you already have are brought to this format once on each device, and a message says how many. Your own text stays as it is, also where you edited the message section.
+- Text from a mail (subject, names, message, names of attachments) is written the same way everywhere in a note. In mail notes you already have, the properties Mailstone manages and the message section are brought to this format once on each device, and a message says how many. Your own text stays as it is, also where you edited the message section.
+- If a settings change cannot be saved, for example on a full disk, a notice says so. Until now it was lost without a message when Obsidian closed.
 - Some attached Markdown files are saved with `.txt` added to their name. The content of attachments that are already saved stays unchanged; the message names Markdown files among them that you may want to look at.
+
+### Known limits
+
+- **Pseudonymize** on **If available**: the setting says that new mails wait on the server if the pseudonymizer cannot read its own settings. That takes pseudonymizer 0.8.0 or later. Earlier versions start with default settings instead. Mails are then usually still pseudonymized, but without your own patterns. If the pseudonymizer is not ready in that state, **If available** writes them as plain text, while **Required** lets them wait. Your own patterns are missing with **Required** too.
 
 ## [0.26.1] — 2026-12-25
 

@@ -33,7 +33,7 @@ Before you start, make two folders on your mail server (in webmail or your mail 
 
 1. Settings → Mailstone → **Add account**.
 2. Fill in IMAP and SMTP: host, port and TLS mode (`Implicit`, usually ports 993 and 465, or `STARTTLS`, usually 143 and 587), and your username.
-3. Under **Password**, type the password. It is stored in Obsidian's secret storage as soon as you leave the field, never in the vault. To change it later, type the new one into the same field.
+3. Under **Password**, type the password. It goes into Obsidian's secret storage when you confirm the dialog with **OK**, never into the vault. To change it later, type the new one into the same field and confirm with **OK**; with **Cancel** the previous one stays.
 4. Add at least one **identity** — a name and an address your provider allows you to send from — and mark one as the default.
 5. Under **Folders**, enter the folder names exactly as your IMAP server shows them.
 6. Press **Test connection**, then **OK** to save the account. Two lines report the result: *IMAP* (signed in, mails in the inbox, folders found) and *SMTP* (signed in, nothing is sent). If something is off, [Troubleshooting](how-to/troubleshooting.md) lists every message.
@@ -41,7 +41,7 @@ Before you start, make two folders on your mail server (in webmail or your mail 
 ## 4. Sync your first real message
 
 1. On the server, move one message into your allowlist folder — from your phone, from webmail, from a mail rule.
-2. Open the sidebar with the mail icon in the ribbon (or **Mailstone: Open mail cockpit**) and press **Synchronise now** on your account.
+2. Open the sidebar with the mail icon in the ribbon (or **Mailstone: Open sidebar**) and press **Synchronise now** on your account.
 
 The panel shows what the run did (for example *1 new*), and the note appears in `Mail/<year>/`. From here on, Mailstone repeats this every five minutes (adjustable per account). Your message is still unread in your mail program: Mailstone reads without marking anything as read.
 

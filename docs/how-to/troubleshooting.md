@@ -9,12 +9,14 @@ summary: "What to check when an import does not behave as expected, including ho
 > **Diátaxis: How-to.** You have a problem and want it gone. Each entry starts with the message as Mailstone shows it — as a notice, in the status bar, or in the sidebar panel — so you can search this page for it.
 
 - [Connecting and syncing](#connecting-and-syncing)
+- [Mails that moved on the server](#mails-that-moved-on-the-server)
 - [Importing .eml files](#importing-eml-files)
 - [The inbox tab](#the-inbox-tab)
 - [Commands on a mail note](#commands-on-a-mail-note)
 - [Follow threads (copies on the server)](#follow-threads-copies-on-the-server)
 - [Pseudonymization](#pseudonymization)
 - [Sending](#sending)
+- [The settings file](#the-settings-file)
 - [No network](#no-network)
 - [Mobile](#mobile)
 - [Getting help](#getting-help)
@@ -25,19 +27,19 @@ summary: "What to check when an import does not behave as expected, including ho
 
 **Cause:** The server refused the credentials. Usual suspects: you used your account password although the provider requires an app-specific password (two-factor authentication), a typo in the username, or a password that was saved wrongly.
 
-**Fix:** Create an app-specific password at your provider, then in Settings → Mailstone → *Edit* your account type the new password into the Password field and leave the field. It is stored in Obsidian's secret storage right away, also if you then cancel the dialog. Then press *Test connection*.
+**Fix:** Create an app-specific password at your provider, then in Settings → Mailstone → *Edit* your account type the new password into the Password field, press *Test connection*, then confirm with *OK*. Only *OK* stores it in Obsidian's secret storage; if you cancel, the previous password stays.
 
 ### "No password stored for this account. Open the settings and enter it."
 
 **Cause:** The account has no stored password — it was never entered, or this vault is new on the device.
 
-**Fix:** Settings → Mailstone → *Edit* your account → type the password into the Password field and leave the field.
+**Fix:** Settings → Mailstone → *Edit* your account → type the password into the Password field and confirm with *OK*.
 
 ### "Account …: two different passwords are stored for it."
 
 **Cause:** After an update, Mailstone found a different password under the account's own entry in Obsidian's secret storage than under the entry the account was linked to. Nothing is overwritten.
 
-**Fix:** Settings → Mailstone → *Edit* your account → enter the password again.
+**Fix:** Settings → Mailstone → *Edit* your account → enter the password again and confirm with *OK*.
 
 ### "Could not reach the server." / "The server did not answer in time."
 
@@ -61,7 +63,7 @@ summary: "What to check when an import does not behave as expected, including ho
 
 **Cause:** The server hung up mid-conversation (rate limit, too many logins, a maintenance restart) or is not an IMAP/SMTP server on that port.
 
-**Fix:** Wait a few minutes and retry; check that the port belongs to the protocol you configured. To see the dialogue, switch on *Debug log* in the settings and open the developer console (Ctrl/Cmd+Shift+I): the IMAP/SMTP conversation appears there with passwords masked. Switch it off again afterwards.
+**Fix:** Wait a few minutes and retry; check that the port belongs to the protocol you configured. To see the dialogue, switch on *Debug log* in the settings, restart Obsidian and open the developer console (Ctrl/Cmd+Shift+I): the IMAP/SMTP conversation appears there with passwords masked. Switch it off again afterwards.
 
 ### "The allowlist folder does not exist on the server."
 
@@ -93,6 +95,38 @@ summary: "What to check when an import does not behave as expected, including ho
 
 **Fix:** Create the folder on the server, or correct the name under *Folders* exactly as your IMAP server shows it, then press *Test connection* again.
 
+## Mails that moved on the server
+
+### "{0} mails moved on the server wait for you in the Mailstone sidebar."
+
+**Cause:** Notes of your own link to these mails with their folder path, and *Automatically update internal links* is switched off in Obsidian (*Settings → Files and links*). Obsidian would then ask you about the links in a dialog, so the sync leaves these mails where they are.
+
+**Fix:** Press *Move now* in the sidebar, or run *Move mails relocated on the server*, and answer Obsidian's questions. It asks once for each linked file. Do not edit notes while that dialog is open. To avoid the waiting, switch on *Automatically update internal links*.
+
+### "{0} mails moved, {1} not: “{2}” could not be moved. The next sync tries again. If the file stays there, move it yourself."
+
+**Cause:** Another program had the file open, or something else kept it from being moved.
+
+**Fix:** Close the program that uses the file and synchronise again.
+
+### A mail note keeps the property mail_moving
+
+**Cause:** While a note moves to another folder, `mail_moving` holds its path there; the property goes away when everything has arrived. If it stays, a file of the mail is still missing at the new place.
+
+**Fix:** Synchronise again. The sync finishes the move only while *Mirror subfolders* is on for the account and *Pseudonymize* is Off. If that does not help, close the program that uses the file and synchronise once more. If the account no longer exists in Mailstone, delete the property yourself.
+
+### "Mailstone: existing mail notes brought to the current format: {0}. Your own text in them is unchanged."
+
+**Cause:** After an update, Mailstone writes the text it took from mails in the current format, once on each device. It changes the properties it manages and the message section, nothing else.
+
+**Fix:** Nothing to do.
+
+### "Mailstone: saved attachments that were left as they are: {0}. You find them here:"
+
+**Cause:** The same run found attached Markdown files with text it would write differently today. Attachments belong to you, so Mailstone does not change them.
+
+**Fix:** Look at the files the message names. Like any file from a stranger, delete the ones you do not need.
+
 ## Importing .eml files
 
 ### "{0} mails were skipped because something changed after the preview."
@@ -109,7 +143,7 @@ summary: "What to check when an import does not behave as expected, including ho
 
 ### Taking an import back
 
-Run **Mailstone: Undo last .eml import**. A confirmation lists what goes to the trash and which notes get their previous content back. Files you changed since the import stay as they are. If a note stays (edited, moved or deleted by you), its `.eml` copy and attachments stay too. Empty folders remain, and a note you moved afterwards is not taken back. The safety copies of the last 10 imports are always kept; older ones are thinned out, and a thinned-out import can no longer be undone.
+Run **Mailstone: Undo last .eml import**. A confirmation lists what goes to the trash and which notes get their previous content back. Files you changed since the import stay as they are. If a note stays (edited, moved or deleted by you), its `.eml` copy and attachments stay too. The folder an imported mail got for itself goes to the trash once it is empty; other empty folders remain. A note you moved afterwards is not taken back. The safety copies of the last 10 imports are always kept; older ones are thinned out, and a thinned-out import can no longer be undone.
 
 ## The inbox tab
 
@@ -295,7 +329,7 @@ The setting *Pseudonymize* hands new mails to the plugin `pseudonymizer` before 
 
 **Cause:** *Required* writes nothing without a ready plugin `pseudonymizer`: it is missing, switched off, not set up or locked, or it wants you to review the mail first (the background sync never opens that window). The mail stays on the server, the sync run counts it as waiting, not as an error, and the next run fetches it again. With *Debug log* on, the console shows a line starting with `transform: waiting` and the reason.
 
-**Fix:** Set up and unlock the plugin `pseudonymizer`, or set *Pseudonymize* to *If available* (plain text while the plugin is not ready) or *Off*. To review a mail the plugin has held back, run *Check waiting mails* (a sync over all accounts that may open the review window), import it with *Import .eml files from a vault folder* or open its note and run *Re-render mail note from its original*: all three may open the review window.
+**Fix:** Set up and unlock the plugin `pseudonymizer`, or set *Pseudonymize* to *If available* (plain text while the plugin is missing, not set up or locked) or *Off*. From `pseudonymizer` 0.8.0 on, new mails also wait with *If available* if it cannot read its own settings file, until it has started. Earlier versions start with default settings instead, without your own patterns. To review a mail the plugin has held back, run *Check waiting mails* (a sync over all accounts that may open the review window), import it with *Import .eml files from a vault folder* or open its note and run *Re-render mail note from its original*: all three may open the review window.
 
 ### The sidebar says "{0} waiting", or the sync notice says "{4} waiting for pseudonymization"
 
@@ -319,7 +353,7 @@ The setting *Pseudonymize* hands new mails to the plugin `pseudonymizer` before 
 
 **Cause:** The plugin `pseudonymizer` rejected the mail or failed: "The pseudonymizer rejected the mail." / "The pseudonymizer failed unexpectedly." / "The pseudonymizer changed fields Mailstone needs unchanged." / "The pseudonymizer did not return every part of the mail." / "The pseudonymizer gave an unknown answer." During a sync run the same failure counts as one error and the mail is fetched again next time.
 
-**Fix:** Update the plugin `pseudonymizer`. If it persists, switch on *Debug log* and report the reason from the console line starting with `transform: failed`.
+**Fix:** Update the plugin `pseudonymizer`. If it persists, switch on *Debug log*, restart Obsidian and report the reason from the console line starting with `transform: failed`.
 
 ### "Nothing was sent: {0} placeholders could not be resolved to the original text. {1}"
 
@@ -375,6 +409,18 @@ The setting *Pseudonymize* hands new mails to the plugin `pseudonymizer` before 
 
 **Fix:** Switch the setting on and run *Synchronise now*. A note you filed elsewhere stays there; only its `mail_source` follows the mail.
 
+### "Skipped, changed in the meantime: {0}. Another run picks them up."
+
+**Cause:** During *Pseudonymize existing mail notes*, these notes changed between the preview and the run, so Mailstone did not touch them. They still hold their previous text.
+
+**Fix:** Run *Pseudonymize existing mail notes* again.
+
+### "These notes of the retroactive pseudonymization stay as they are, because they changed since, moved or cannot be restored: {0}"
+
+**Cause:** *Undo last retroactive pseudonymization* only restores notes nobody has changed or moved since the run.
+
+**Fix:** If another program only had the file locked, close it, restart Obsidian and run the command again. Otherwise there is nothing to do. The plain-text copy of such a note stays in the plugin folder until you run *Delete plain-text backups of the pseudonymization* or it is thinned out.
+
 ## Sending
 
 ### "No account with a sending identity is set up yet."
@@ -397,9 +443,35 @@ The setting *Pseudonymize* hands new mails to the plugin `pseudonymizer` before 
 
 ### A confirmation dialog "Send mail on behalf of another plugin?" appears
 
-**Cause:** Another plugin wants to send mail through your account. Mailstone asks once per plugin and shows sender, recipient, subject and text. Without an answer, the dialog closes after a minute **without sending**.
+**Cause:** Another plugin wants to send mail through your account. Mailstone asks before every mail until you choose *Send and always allow* for that plugin, and shows sender, recipient, subject and text. Without an answer, the dialog closes after a minute **without sending**.
 
 **Fix:** *Send once*, *Send and always allow*, or *Cancel*. Permissions are listed under *Plugins allowed to send* in the settings, where you can revoke each one. Invitations from `calendar-notes` do not ask.
+
+## The settings file
+
+### "Mailstone has not started, because its settings file cannot be read ({path}). …"
+
+**Cause:** `data.json` in the plugin folder is there but damaged, half synced or locked. Mailstone does not start with default settings instead, because it would then file and store your mail differently. Until the file can be read, its other commands, the sidebar and its settings page are missing, and nothing is synchronised.
+
+**Fix:** Restore the file from a backup or from the version history of Obsidian Sync; Mailstone then starts by itself. Or press *Start over with default settings*: all settings go back to their defaults (*Pseudonymize* is Off again), so set up your accounts and settings again. Your synced devices get the new settings too, and the damaged file stays in the plugin folder as `data-unreadable-….json` until you delete it. *Mailstone: Check settings file* shows the message again.
+
+### "Mailstone: The settings could not be saved ({path}). Your latest change is lost when Obsidian closes."
+
+**Cause:** The disk is full, or the file is write-protected or held by another program.
+
+**Fix:** Free space or fix the access rights, then make the change again.
+
+### "Mailstone: The settings file has been locked for a minute ({path}), so it is unclear whether your latest change was saved."
+
+**Cause:** Another program is using `data.json`, for example a backup or a sync client.
+
+**Fix:** Wait until it has finished, then check your latest change in the settings.
+
+### "Mailstone: Settings have arrived from another device and replaced your latest change on this device. Please make it again."
+
+**Cause:** You changed a setting on two devices at about the same time, and the version of the other device is the newer one.
+
+**Fix:** Make the change again.
 
 ## No network
 
@@ -415,9 +487,9 @@ Mailstone needs the network only for syncing, the inbox tab and sending. Without
 Mailstone loads on mobile Obsidian (1.16.2 or newer) for **reading**: notes that a desktop already synchronised are ordinary notes there, and the sidebar panel stays. Synchronising, sending and the inbox tab need a network layer that mobile Obsidian does not provide, so they are not offered:
 
 - The sidebar panel says: "Synchronisation only works on the desktop. Already synchronised notes stay readable here; open Mailstone on the desktop to fetch new mail."
-- The inbox says: "The inbox reads the mailbox live and only works on the desktop."
+- The sidebar has no **Inbox** tab.
 - Settings → Mailstone shows the time of the last successful sync: "Last successful sync: …" — or "No successful sync yet."
-- The commands *Synchronise mailbox folder* and *Send a test mail to myself* are not registered.
+- The commands *Synchronise mailbox folder*, *Check waiting mails*, *Show follow-up mails*, *Move mails relocated on the server* and *Send a test mail to myself* are not registered.
 
 To get new mail onto your phone: sync on the desktop and let your vault sync (Obsidian Sync, iCloud, Syncthing, …) carry the notes across.
 
