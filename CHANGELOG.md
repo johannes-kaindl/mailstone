@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Fixed
+
+- Text from a received mail is cleaned more thoroughly before it goes into a note.
+
+### Known limits
+
+- Some indented lines and double colons (`a::b`) in a newly saved mail carry an invisible character (U+2060). It is copied along with the text, so remove it before you run code taken from a note.
+- Mail notes you already have keep their text. To update one, run **Re-render mail note from its original** on it. This needs the original: the `.eml` next to the note or, on desktop, the message on the server. It writes nothing if it finds that you edited the message section by hand. If no checksum is stored for the note, it cannot tell, and your edits in that section are overwritten.
+
 ## [0.26.0] — 2026-12-25
 
 ### Added
