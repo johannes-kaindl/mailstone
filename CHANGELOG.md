@@ -16,6 +16,9 @@ All notable changes to this project are documented here. The format follows [Kee
 
 - The sync no longer stops at Obsidian's question about links when a mail has moved on the server and another note links to it. It leaves that mail in place and finishes.
 - Mails of the same thread no longer cause that question: the sync corrects their thread fields itself.
+- A file of a moved mail that could not be moved, or was left over because Obsidian was closed during the question, follows with a later sync.
+- After you rename a mail note, its `.eml` file moves along with it.
+- With *One folder per mail with attachments* switched off again, a folder that holds the original of its mail still moves along.
 - When a mail with a folder of its own moves, or its import is undone, the empty folder and its `_eml` folder go to the trash instead of staying behind. A folder that still holds anything stays.
 - *Pseudonymize existing mail notes* signs in to the server once per account for missing originals, not once per mail.
 
