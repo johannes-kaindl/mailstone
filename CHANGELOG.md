@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.26.1] — 2026-12-25
+
 ### Fixed
 
 - Text from a received mail is cleaned more thoroughly before it goes into a note.
