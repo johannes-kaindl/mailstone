@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.26.0] — 2026-12-25
+
 ### Added
 
 - If the expression under **Thread token in the subject** cannot be used, a notice at startup says so, as long as you use threads or **Follow threads**.
