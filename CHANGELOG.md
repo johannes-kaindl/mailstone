@@ -13,7 +13,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Pseudonymize existing mail notes**: in a note that was open with unsaved text, the plain text could come back a moment later although the note was counted as changed. Mailstone now writes through the open editor and counts a note only when the change is in the file. The same applies to every other change Mailstone makes to a mail note.
 - The sync no longer stops at Obsidian's question about links when a mail has moved on the server and another note links to it. It leaves that mail in place and finishes.
 - Mails of the same thread no longer cause that question: the sync corrects their thread fields itself.
-- A file of a moved mail that could not be moved, or was left over because Obsidian was closed during the question, follows with a later sync, also when the mail has moved on in the meantime.
+- A file of a moved mail that could not be moved, or was left over because Obsidian was closed during the move, follows with a later sync, also when the mail has moved on in the meantime. While a note moves, it has the new field `mail_moving`.
 - After you rename a mail note, its `.eml` file moves along with it.
 - With **One folder per mail with attachments** switched off again, a folder that holds the original of its mail still moves along. A folder of your own in that place stays where it is.
 - When a mail with a folder of its own moves, or its import is undone, the empty folder and its `_eml` folder go to the trash instead of staying behind. A folder that still holds anything stays.
