@@ -24,7 +24,8 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Pseudonymize existing mail notes** signs in to the server once per account for missing originals, not once per mail.
 - Attachments of new mails are saved next to the mail note, or in the subfolder there, when Obsidian's setting for new attachments says so. Until now they ended up in the vault root. Those already there stay, and their links keep working.
 - Text from a mail (subject, names, message, names of attachments) is written the same way everywhere in a note. Mail notes you already have are brought to this format once on each device, and a message says how many. Your own text stays as it is, also where you edited the message section.
-- Some attached Markdown files are saved with `.txt` added to their name. Attachments that are already saved stay unchanged; the message names Markdown files among them that you may want to look at.
+- Some attached Markdown files are saved with `.txt` added to their name. The content of attachments that are already saved stays unchanged; the message names Markdown files among them that you may want to look at.
+- Attachments with unusual characters in their name are renamed once, and the links in your notes follow. If a note of your own or a canvas links to such a file and Obsidian does not update links automatically, the file keeps its name and a message says where it is.
 
 ## [0.26.1] — 2026-12-25
 
