@@ -4,6 +4,28 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- The sidebar shows how many mails moved on the server are waiting because other notes link to them, with a button **Move now**; the same as a command, **Move mails relocated on the server**.
+
+### Fixed
+
+- **Pseudonymize existing mail notes**: in a note that was open with unsaved text, the plain text could come back a moment later although the note was counted as changed. Mailstone now writes through the open editor and counts a note only when the change is in the file. The same applies to every other change Mailstone makes to a mail note.
+- After **Pseudonymize existing mail notes**, notes that were skipped or failed are listed by name with the reason. The undo command names the notes that stay as they are and says why a note could not be written. If nothing of the latest run can be undone, it no longer says there is nothing to undo.
+- If another program locks the file of an open mail note during **Pseudonymize existing mail notes**, the next run writes the note. Before, it took the note for edited by hand or already done, while the file still held the plain text.
+- The sync no longer stops at Obsidian's question about links when a mail has moved on the server and another note links to it. It leaves that mail in place and finishes.
+- Mails of the same thread no longer cause that question: the sync corrects their thread fields itself.
+- A file of a moved mail that could not be moved, or was left over because Obsidian was closed during the move, follows with a later sync, also when the mail has moved on in the meantime or the folder has been renamed on the server. While a note moves, it has the new field `mail_moving`.
+- A file you put into the target folder while such a move is unfinished stays there.
+- After you rename a mail note, its `.eml` file moves along with it.
+- With **One folder per mail with attachments** switched off again, a folder that holds the original of its mail still moves along. A folder of your own in that place stays where it is.
+- When a mail with a folder of its own moves, or its import is undone, the empty folder and its `_eml` folder go to the trash instead of staying behind. A folder that still holds anything stays.
+- Undoing an import no longer counts a file as removed when the system trash refused it.
+- **Pseudonymize existing mail notes** signs in to the server once per account for missing originals, not once per mail.
+- Attachments of new mails are saved next to the mail note, or in the subfolder there, when Obsidian's setting for new attachments says so. Until now they ended up in the vault root. Those already there stay, and their links keep working.
+- Text from a mail (subject, names, message, names of attachments) is written the same way everywhere in a note. Mail notes you already have are brought to this format once on each device, and a message says how many. Your own text stays as it is, also where you edited the message section.
+- Some attached Markdown files are saved with `.txt` added to their name. Attachments that are already saved stay unchanged; the message names Markdown files among them that you may want to look at.
+
 ## [0.26.1] — 2026-12-25
 
 ### Fixed

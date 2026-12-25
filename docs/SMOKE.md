@@ -413,3 +413,9 @@ V28 fährt im selben Aufbau mit eingeschaltetem *Stern, beantwortet und Schlagw�
 ## V11 war rot, weil eine Notice über dem Tab lag (2026-12-02)
 
 V11 stand seit 0.15.0 rot (Inbox-Panel da, aber versteckt), V12 und V13 klickten denselben Tab und waren grün. Gemessen unmittelbar vor dem Klick (Zweitinstanz, Obsidian 1.15.1): `document.elementFromPoint` in der Mitte des Inbox-Tabs traf `.notice-message` mit „Secrets are stored without encryption because no secret store is available on this system.“. `tabKlicken` räumt deshalb vor dem echten Klick die Notices ab (`clearNotices` der Brücke). Ohne den Aufruf 28 grün, 1 rot (V11), mit ihm 29 grün von 29; das Plugin war nicht beteiligt.
+
+## Umzug auf dem Server, leere Ordner und Anhangnamen in Obsidian 1.16.2 (2026-12-25)
+
+Gemessen mit einer eigenen Probe gegen den Kit-Stand `0f6051aca` in einer Zweitinstanz mit Wegwerf-Vault, nicht mit dem Treiber dieses Repos: 29 von 30 Punkten grün. Geprüft sind die vier Einstellungen für neue Anhänge, der Umzug mit und ohne eigenen Ordner je Mail, ein gesperrter Anhang samt Rückweg, die Rücknahme eines Imports und das Wegräumen leerer Ordner.
+
+⚠️ **Bewusste Abweichung, kein Fehler:** Heißt ein Anhang in der Mail `a\b.txt`, legt Mailstone `a b.txt` an, Obsidian selbst nähme `b.txt`. Obsidian liest den Rückstrich als Ordnertrenner und wirft den Teil davor weg. Mailstone behält ihn, damit zwei Anhänge wie `2025\Rechnung.pdf` und `2026\Rechnung.pdf` unterscheidbar bleiben. Die Links der Notiz treffen die Datei.
