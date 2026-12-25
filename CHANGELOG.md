@@ -8,6 +8,25 @@ All notable changes to this project are documented here. The format follows [Kee
 
 - `SECURITY.md`: how to report a vulnerability, and what Mailstone connects to, stores and changes.
 
+### Security
+
+- A new account gets a random internal ID. Before, the ID of a deleted account was given to the next one, and a second device could then send the old password to the server of the new account. The same happened when two devices each set up their first account. Existing accounts keep their ID.
+- Two accounts that share an ID, which could happen up to 0.25.0, are separated, and a notice names them. The shared password no longer applies to either. Update Mailstone on all your devices first, then enter both passwords again on each.
+- If another device deletes an account with an old ID (`account-2`), its password is removed on this device too. If another device changes the server of an account while Obsidian is open here, a notice says that this device still uses the password stored here. If Obsidian was closed at that time, there is no notice: enter the new password on every device.
+
+### Changed
+
+- *Thread token in the subject*: an expression that searches too long on a long subject is refused, with a note that shows how to rewrite it. Some expressions with four or more open repeats that worked before have to be rewritten, for example `Ticket\s*-?\s*#?\s*:?\s*(\d+)` as `Ticket[\s#:-]*(\d+)`.
+- As long as the expression is refused, nothing that depends on it is written or copied. Before, it counted as off, and *Recompute threads* regrouped threads that only the token held together.
+
+### Fixed
+
+- A long subject could freeze the window while the thread token was searched.
+- A token at the end of a subject with more than 300 characters is found.
+- A password typed in the account dialog is kept when you close the dialog with Escape and edit the account again.
+- If `data.json` cannot be read when Obsidian starts, Mailstone no longer replaces it with default settings on its own.
+- An account without a name is shown by its user name instead of its internal ID.
+
 ## [0.25.0] — 2026-12-24
 
 ### Added
