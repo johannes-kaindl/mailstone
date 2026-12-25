@@ -156,12 +156,15 @@ async function zustandHerstellen(cdp: Cdp): Promise<void> {
       konto("shots-demo-2", "Personal", "example.org", "alex.sample@example.org", "Alex Sample"),
     ];
     const leer = { created: 0, reattached: 0, detached: 0, skipped: 0, detachSkipped: 0, errors: 0 };
-    p.runState = {
+    await p.saveSettings();
+    await app.plugins.disablePlugin(${JSON.stringify(PLUGIN_ID)});
+    // Der Laufzustand laesst sich am Plugin nur lesen: gesetzt wird er in data.json, solange es aus ist.
+    const stand = await p.loadData();
+    stand.runState = {
       [${JSON.stringify(ACCOUNT_ID)}]: { at: Date.now() - 4 * 60000, ok: true, counts: { ...leer, created: 3 } },
       "shots-demo-2": { at: Date.now() - 12 * 60000, ok: true, counts: leer },
     };
-    await p.saveSettings();
-    await app.plugins.disablePlugin(${JSON.stringify(PLUGIN_ID)});
+    await p.saveData(stand);
     await app.plugins.enablePlugin(${JSON.stringify(PLUGIN_ID)});
     return true;`);
   await pause(1500);
@@ -217,6 +220,7 @@ async function hero(cdp: Cdp): Promise<void> {
       return true;`);
     await pause(500);
   }
+  await requireUntil(cdp, `/Last run[\\s\\S]*3 new/.test(document.querySelector(".workspace-leaf-content[data-type*=mail] .view-content")?.textContent ?? "")`, "Das Seitenpanel zeigt den gesetzten Laufzustand nicht", 5000, 200);
   await schreibe(cdp, "hero.png", await boxOf(cdp, ".horizontal-main-container"));
 }
 
@@ -225,6 +229,8 @@ async function mailNote(cdp: Cdp): Promise<void> {
   await cdp.evaluate(`app.vault.setConfig("propertiesInDocument", "visible"); return true;`);
   await cdp.evaluate(`app.workspace.leftSplit.collapse(); app.workspace.rightSplit.collapse(); return true;`);
   await openExisting(cdp, await notizPfad(cdp, "-1140-"), "preview");
+  // Ohne die Kopfzeile der Ansicht passt die Notiz auch auf einen niedrigen Bildschirm.
+  await cdp.evaluate(`const s = document.head.appendChild(document.createElement("style")); s.id = "shots-ohne-kopf"; s.textContent = ".workspace-leaf.mod-active .view-header { display: none; }"; return true;`);
   await pause(800);
   // Ausschnitt auf den Inhalt der Notiz (Eigenschaften bis erster Absatz), ohne die leeren Raender
   // und ohne die Statusleiste des Fensters.
@@ -235,10 +241,11 @@ async function mailNote(cdp: Cdp): Promise<void> {
     const kopf = wurzel?.querySelector(".metadata-container")?.getBoundingClientRect();
     const absaetze = [...(wurzel?.querySelectorAll(".markdown-preview-view p") ?? [])].filter((p) => p.getBoundingClientRect().height > 1);
     const ende = absaetze[absaetze.length - 1]?.getBoundingClientRect();
-    if (!kopf || !ende) return null;
-    const rand = 28;
-    return JSON.stringify({ x: Math.max(0, kopf.x - rand), y: Math.max(0, kopf.y - rand), width: kopf.width + 2 * rand, height: ende.bottom - kopf.y + 2 * rand });`);
+    if (!kopf || !ende || ende.bottom > innerHeight) return null;
+    const rand = 28, oben = Math.max(0, kopf.y - rand);
+    return JSON.stringify({ x: Math.max(0, kopf.x - rand), y: oben, width: kopf.width + 2 * rand, height: Math.min(ende.bottom + rand, innerHeight) - oben });`);
   await schreibe(cdp, "mail-note.png", raw ? (JSON.parse(raw) as Rect) : null);
+  await cdp.evaluate(`document.getElementById("shots-ohne-kopf")?.remove(); return true;`);
 }
 
 async function einstellungen(cdp: Cdp, port: number): Promise<Cdp> {
@@ -269,19 +276,20 @@ function stapeln(teile: Buffer[]): Buffer {
 
 async function settingsBild(cdp: Cdp, port: number): Promise<void> {
   const fenster = await einstellungen(cdp, port);
-  // Die Seite reicht von „Help“ bis zur Zeile „Status bar“ und ist laenger als das Fenster (das nicht hoeher sein kann als der Bildschirm), und der
-  // Renderer zeichnet nichts ausserhalb des Fensters (eine Aufnahme ueber den Rand hinaus blieb leer, gemessen 2026-11-24). Deshalb: die Seite
-  // in Stuecken von der Hoehe des sichtbaren Bereichs durchscrollen, je Stueck aufnehmen und die lueckenlos aneinanderliegenden Stuecke
-  // untereinander setzen. Das letzte Stueck endet an der Unterkante der Zeile „Status bar“.
+  // Vorgabe-Aufbau „Jump menu“: Hilfe, Übersicht mit einer Zeile je Bereich, darunter alle Bereiche. Die Seite ist laenger als das Fenster (das nicht hoeher
+  // sein kann als der Bildschirm), und der Renderer zeichnet nichts ausserhalb des Fensters (gemessen 2026-11-24: eine Aufnahme ueber den Rand blieb leer).
+  // Deshalb: in Stuecken von der Hoehe des sichtbaren Bereichs durchscrollen, je Stueck aufnehmen und lueckenlos untereinandersetzen. Das Bild endet vor dem
+  // Bereich „Storage“: die ganze Seite waere als Vorschau unlesbar lang (5096 px).
   const raw = await fenster.evaluate<string | null>(`
     const inhalt = document.querySelector(".vertical-tab-content");
     if (!inhalt) return null;
-    const zeile = [...inhalt.querySelectorAll(".setting-item")].find((z) => z.querySelector(".setting-item-name")?.textContent?.trim() === "Status bar");
-    if (!zeile) return null;
+    const namen = [...inhalt.querySelectorAll(".setting-item-name")].map((n) => n.textContent.trim());
+    const kopf = [...inhalt.querySelectorAll(".setting-item-heading")].find((z) => z.querySelector(".setting-item-name")?.textContent?.trim() === "Storage");
+    if (!kopf || !namen.includes("Overview") || !namen.includes("Settings layout")) return null;
     inhalt.scrollTop = 0;
     const r = inhalt.getBoundingClientRect();
-    return JSON.stringify({ x: r.x, y: r.y, width: r.width, hoehe: inhalt.clientHeight, ende: zeile.getBoundingClientRect().bottom - r.y + 12 });`);
-  if (!raw) throw new Error("settings.png: Zeile „Status bar“ nicht gefunden");
+    return JSON.stringify({ x: r.x, y: r.y, width: r.width, hoehe: inhalt.clientHeight, ende: kopf.getBoundingClientRect().top - r.y - 4 });`);
+  if (!raw) throw new Error("settings.png: Übersicht, „Settings layout“ oder Überschrift „Storage“ nicht gefunden (Aufbau der Seite geaendert?)");
   const m = JSON.parse(raw) as { x: number; y: number; width: number; hoehe: number; ende: number };
   const teile: Buffer[] = [];
   for (let oben = 0; oben < m.ende; oben += m.hoehe) {
@@ -321,10 +329,7 @@ async function konto(cdp: Cdp, port: number): Promise<void> {
 
 async function kontoBild(cdp: Cdp, port: number): Promise<void> {
   const fenster = await einstellungen(cdp, port);
-  // Die Kontenliste liegt auf der Unterseite „Connection“.
-  await fenster.evaluate(`
-    const seite = [...document.querySelectorAll(".setting-item.mod-navigable")].find((e) => e.querySelector(".setting-item-name")?.textContent === "Connection");
-    seite?.click(); return Boolean(seite);`);
+  // Im Vorgabe-Aufbau „Jump menu“ steht die Kontenliste auf derselben Seite, unter „Connection“.
   const bearbeiten = await pollUntil(fenster, `
     const zeile = [...document.querySelectorAll(".setting-item")].find((e) => e.querySelector(".setting-item-name")?.textContent === "Work mail");
     const knopf = zeile && [...zeile.querySelectorAll("button")].find((b) => b.textContent.trim() === "Edit");
