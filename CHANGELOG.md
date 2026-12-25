@@ -6,13 +6,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
+- If the expression under **Thread token in the subject** cannot be used, a notice at startup says so, as long as you use threads or **Follow threads**.
 - `SECURITY.md`: how to report a vulnerability, and what Mailstone connects to, stores and changes.
-
-### Security
-
-- A new account gets a random internal ID. Before, the ID of a deleted account was given to the next one, and a second device could then send the old password to the server of the new account. The same happened when two devices each set up their first account. Existing accounts keep their ID.
-- Two accounts that share an ID, which could happen up to 0.25.0, are separated, and a notice names them. The shared password no longer applies to either. Update Mailstone on all your devices first, then enter both passwords again on each.
-- If another device deletes an account with an old ID (`account-2`), its password is removed on this device too. If another device changes the server of an account while Obsidian is open here, a notice says that this device still uses the password stored here. If Obsidian was closed at that time, there is no notice: enter the new password on every device.
 
 ### Changed
 
@@ -21,11 +16,25 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Fixed
 
+- While the expression under **Thread token in the subject** is refused, a new mail whose reply headers lead to no thread in the vault gets no value in the **Thread field**, instead of counting as the start of a thread of its own. Run **Recompute threads** after you have fixed the expression.
+- If a synced settings file arrives while Mailstone is saving a change you just made, that change is no longer lost.
+- The command line actions `recompute-threads`, `align-thread-fields`, `stop-following`, `resume-following` and `follow-ups` also refuse while the expression under **Thread token in the subject** is refused.
 - A long subject could freeze the window while the thread token was searched.
 - A token at the end of a subject with more than 300 characters is found.
 - A password typed in the account dialog is kept when you close the dialog with Escape and edit the account again.
 - If `data.json` cannot be read when Obsidian starts, Mailstone no longer replaces it with default settings on its own.
 - An account without a name is shown by its user name instead of its internal ID.
+
+### Security
+
+- A new account gets a random internal ID. Before, the ID of a deleted account was given to the next one, and a second device could then send the old password to the server of the new account. The same happened when two devices each set up their first account. Existing accounts keep their ID.
+- Two accounts that share an ID, which could happen up to 0.25.0, are separated, and a notice names them. The shared password no longer applies to either. Update Mailstone on all your devices first, then enter both passwords again on each.
+- If another device deletes an account with an old ID (`account-2`), its password is removed on this device too. If another device changes the server of an account while Obsidian is open here, a notice says that this device still uses the password stored here. If Obsidian was closed at that time, there is no notice: enter the new password on every device.
+
+### Known limits
+
+- If another device still runs a version of Mailstone before 0.23.0, it can write the settings file in a way that this device uses an older password after the next start, without a notice, if the keychain still holds one; otherwise the password field is empty. Enter the password again in both cases, and update Mailstone on all devices.
+- If such a file arrives while Obsidian is open and names a keychain entry with a different password, the password of this device stays in use and a notice says so, but only until the next start unless a setting is saved before.
 
 ## [0.25.0] — 2026-12-24
 
