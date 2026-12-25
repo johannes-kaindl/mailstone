@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/apps/mailstone/core/mirror/profile.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.1, src/apps/mailstone/core/mirror/profile.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { PseudonymizeMode } from "../../../../kit/pseudonymize-mode";
 export type FmVal = string | number | boolean | string[];
 export const MAIL_SERVER_FIELDS = ["title", "date", "time", "from", "to", "cc", "subject", "in_reply_to", "references", "attachments", "richtung"] as const;

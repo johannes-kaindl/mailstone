@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/apps/mailstone/core/transform/transform-mail.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.1, src/apps/mailstone/core/transform/transform-mail.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die eine Transformationsfunktion fuer A5 (Schritt 3): eine Mail geht durch den Pseudonymizer, bevor sie geschrieben wird.
 //
 // Rein: der Port `(req) => Promise<PortOutcome>` kommt hinein, die obsidian-Schicht bindet ihn an `pseudonymizeFor(app, mode, req)`
@@ -114,7 +114,7 @@ export function rebuildMail(mail: ParsedMail, result: TransformResult): ParsedMa
 export function transformRequestFor(mail: ParsedMail, profile: MailProfile, interactive: boolean): { req: TransformRequest; facts: OriginalFacts } {
   const facts = originalFactsOf(mail, profile);
   const req: TransformRequest = {
-    caller: TRANSFORM_CALLER, documentKey: mail.id, interactive,
+    caller: TRANSFORM_CALLER, documentKey: mail.id, interactive, acceptSpaced: true,
     ...(mail.subject !== "" ? { title: mail.subject } : {}),
     parts: partsOf(mail), entities: entitiesOf(mail), keep: keepOf(profile, facts),
   };

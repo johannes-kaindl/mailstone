@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/apps/mailstone/core/thread/token.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.1, src/apps/mailstone/core/thread/token.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die Betreff-Kennung eines Vorgangs (A3/A1, Welle 36): ein vom Nutzer eingestellter regulaerer Ausdruck, dessen
 // erster Treffer im Betreff eine Mail einem Vorgang zuordnet, auch wenn die Header (In-Reply-To, References)
 // nichts verbinden — etwa `[Ticket#4711]` eines Helpdesks.
@@ -6,7 +6,7 @@
 // Duenner Adapter auf code-kit: Bauen, Risiko-Veto (ReDoS) und Treffersuche (`user-regex`), Zeitprobe (`regex-probe`).
 // Hier steht nur, was mailstone entscheidet: woher der Ausdruck kommt, was die Kennung ist (Gruppe 1, sonst der ganze
 // Treffer) und wie viel eines Betreffs gelesen wird.
-import { compileUserRegex, firstMatch } from "../../../../code-kit/user-regex";
+import { compileUserRegex, indexAfterEmptyMatch } from "../../../../code-kit/user-regex";
 import { probeGrowth } from "../../../../code-kit/regex-probe";
 import { fmKeyFor, type MailProfile } from "../mirror/profile";
 
@@ -25,11 +25,14 @@ const SPACE = /\s/;
 /** So viele Stuecke hoechstens: 998 Zeichen sind sechs bis sieben. Ein laengerer Betreff (gegen den Standard) wird am Anfang und am Ende gelesen. */
 const MAX_PARTS = 8;
 
+/** Ein Stueck des Betreffs: `from` ist die Stelle im Betreff, an der `text` beginnt (ein Zeilenumbruch davor zaehlt mit). */
+interface Part { text: string; from: number }
+
 /** Die Stuecke eines Betreffs, in denen nacheinander gesucht wird: der ganze, bei einem laengeren Fenster von `MAX_SUBJECT` Zeichen, die sich zur Haelfte
  *  ueberlappen; so liegt jede Kennung bis zur halben Fensterlaenge ganz in einem davon. Geschnitten wird an einem Leerraum, sonst wuerde aus `#4711` die
  *  Kennung `47` und die Mail kaeme in einen fremden Vorgang. Der Zeilenumbruch an einer Schnittstelle haelt `^` und `$` davon ab, dort zu treffen. */
-function searchedParts(subject: string): string[] {
-  if (subject.length <= MAX_SUBJECT) return [subject];
+function searchedParts(subject: string): Part[] {
+  if (subject.length <= MAX_SUBJECT) return [{ text: subject, from: 0 }];
   const last = subject.length - MAX_SUBJECT;
   const starts: number[] = [];
   for (let at = 0; at < last && starts.length < MAX_PARTS - 1; at += MAX_SUBJECT / 2) starts.push(at);
@@ -38,8 +41,20 @@ function searchedParts(subject: string): string[] {
     let end = from + MAX_SUBJECT;
     if (start > 0) while (start < end && !SPACE.test(subject.charAt(start - 1))) start++;
     if (end < subject.length) while (end > start && !SPACE.test(subject.charAt(end))) end--;
-    return `${start > 0 ? "\n" : ""}${subject.slice(start, end)}${end < subject.length ? "\n" : ""}`;
+    const cut = start > 0;
+    return { text: `${cut ? "\n" : ""}${subject.slice(start, end)}${end < subject.length ? "\n" : ""}`, from: cut ? start - 1 : start };
   });
+}
+
+/** Der erste Treffer, der nicht leer ist, mit seiner Stelle (`firstMatch` in code-kit nennt nur den Text). Auf einer Kopie: `lastIndex` von `re` bleibt. */
+function firstHit(text: string, re: RegExp): RegExpExecArray | null {
+  const scan = new RegExp(re.source, re.global || re.sticky ? re.flags : `${re.flags}g`);
+  for (let m = scan.exec(text); m !== null; m = scan.exec(text)) {
+    if (m[0] !== "") return m;
+    if (scan.sticky) return null;
+    scan.lastIndex = indexAfterEmptyMatch(text, m.index, scan);
+  }
+  return null;
 }
 
 type Compiled = { re: RegExp | null; problem: TokenPatternProblem | null };
@@ -83,17 +98,39 @@ export function tokenPatternProblem(profile: MailProfile): TokenPatternProblem |
   return compileOf(profile).problem;
 }
 
+/** Die Kennung eines Treffers, wie sie im Betreff steht: am Schnitt traegt das Stueck einen Zeilenumbruch statt des Leerraums. Nimmt der Ausdruck ihn mit (`(?:^|\s)VG \d+`),
+ *  hiesse dieselbe Kennung je nach Laenge des Betreffs einmal „ VG 7“ und einmal „\nVG 7“, und die Mail kaeme in keinen Vorgang. */
+function tokenIn(subject: string, part: Part, hit: RegExpExecArray): string {
+  const whole = subject.slice(part.from + hit.index, part.from + hit.index + hit[0].length);
+  const group = hit[1];
+  if (group === undefined) return whole;
+  const at = hit[0].startsWith(group) ? 0 : hit[0].endsWith(group) ? hit[0].length - group.length : -1;
+  return at < 0 ? group : whole.slice(at, at + group.length);
+}
+
 /** Die Kennung im Betreff: der Inhalt der ersten Gruppe, wenn der Ausdruck eine hat und sie am Treffer beteiligt ist
  *  (`Ticket #(\d+)` gibt `4711`), sonst der ganze erste Treffer. `null` ohne Regel, ohne Treffer oder bei einem leeren
  *  Treffer. Der Ausdruck wird nicht veraendert: ein `g` oder `y` macht das Ergebnis nicht vom vorigen Aufruf abhaengig. */
 export function tokenOf(mail: Subjected, re: RegExp | null): string | null {
   if (re === null) return null;
-  for (const part of searchedParts(mail.subject)) {
-    if (firstMatch(part, re) === null) continue; // ohne Treffer genuegt ein Suchlauf
-    const token = firstMatch(part, re, { nonEmpty: true, group: 1 }) ?? firstMatch(part, re, { nonEmpty: true });
-    if (token !== null && token !== "") return token;
+  const parts = searchedParts(mail.subject);
+  let held: { token: string; at: number; end: number } | null = null;
+  for (const [i, part] of parts.entries()) {
+    const hit = firstHit(part.text, re);
+    const at = part.from + (hit?.index ?? 0);
+    // Der Treffer des naechsten Stuecks zaehlt nur, wenn er dieselbe Stelle liest oder ueber das Ende des vorderen hinausgeht. Beginnt er frueher und endet davor, hat das vordere Stueck diese Stelle
+    // schon gesehen und verworfen: dem naechsten fehlt der Text davor, den der Ausdruck prueft (`(?<!alt )VG \d+`).
+    if (held !== null && (hit === null || at > held.at || (at < held.at && at + hit[0].length <= held.end))) return held.token;
+    if (hit === null) continue;
+    const token = tokenIn(mail.subject, part, hit);
+    if (token === "") continue;
+    // Beginnt der Treffer erst dort, wo auch das naechste Stueck liest, steht rechts von ihm vielleicht nicht alles: `VG \d+(?: \d+)*` laese am Rand „VG 12 34“
+    // statt „VG 12 34 56“, die Kennung eines anderen Vorgangs. Das naechste Stueck hat mehr Text dahinter; findet es an dieser Stelle nichts, gilt dieser Treffer.
+    const next = parts[i + 1];
+    if (next === undefined || at < next.from) return token;
+    held = { token, at, end: part.from + part.text.length };
   }
-  return null;
+  return held?.token ?? null;
 }
 
 /** Der Betreff einer Mail-Notiz aus dem Frontmatter: das Feld `subject`, sonst `title`. */

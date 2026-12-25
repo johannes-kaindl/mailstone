@@ -1,4 +1,4 @@
-// vendored from code-kit@0.145.0, src/ts/pure/imap-wire.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.148.2, src/ts/pure/imap-wire.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** IMAP on the wire (RFC 3501 § 4): reading logical lines with literals, a tokenizer for atoms, strings, NIL and lists, and the
  *  building blocks of a command line (quoting, CR/LF guard, UID sets). Used by `imap-client`.
  *

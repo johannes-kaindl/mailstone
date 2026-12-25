@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.169.0"
+      "ref": "0.171.1"
     },
     "code-kit": {
-      "ref": "0.145.0"
+      "ref": "0.148.2"
     }
   },
   "targets": [
@@ -65,7 +65,7 @@
         "mime-build",
         "poll-until",
         "regexp-escape",
-        { "name": "safe-markdown", "ref": "0.148.1" },
+        "safe-markdown",
         "smtp-client",
         "socket-transport",
         "command-registry",
@@ -74,7 +74,11 @@
         "regex-execute",
         "regex-probe",
         "text-clip",
-        "visible-line"
+        "visible-line",
+        "diff",
+        "fences",
+        "quiet-text",
+        "word-diff"
       ]
     },
     {
@@ -130,7 +134,15 @@
         "schema-i18n",
         "command-i18n",
         "note-folder-plan",
-        "note-fields"
+        "note-fields",
+        "edit-confirmed",
+        "editor-write",
+        "marked-path",
+        "note-name-list",
+        "quiet-code",
+        "quiet-fields",
+        "quiet-marks",
+        "strict-text"
       ],
       "rewrite": [
         [
@@ -199,7 +211,18 @@
         "account-secrets",
         "empty-state",
         "device-store",
-        "trash-path"
+        "trash-path",
+        "attachment-path",
+        "edit-frontmatter",
+        "edit-note",
+        "empty-folders",
+        "link-update-setting",
+        "main-markdown-view",
+        "note-flush",
+        "note-settled",
+        "plugin-dir",
+        "settings-file-notices",
+        "short-name"
       ],
       "rewrite": [
         [

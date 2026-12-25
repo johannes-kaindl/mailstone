@@ -1,7 +1,6 @@
-// vendored from obsidian-kit@0.169.0, src/apps/mailstone/core/merge/fences.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.1, src/apps/mailstone/core/merge/fences.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Muster urspruenglich aus calendar-notes/src/core/mirror/body.ts (2026-08-23); die Zonen-Zerlegung liegt seit Welle 24 im Kit (code-kit `marker-zone`).
 import { splitZone, wrapZone } from "../../../../code-kit/marker-zone";
-import { sha256HexUtf8 } from "../../../../code-kit/sha256";
 
 export const BLOCK_BEGIN = "%% mailstone:begin %%";
 export const BLOCK_END = "%% mailstone:end %%";
@@ -28,12 +27,4 @@ export function splitBody(body: string): { before: string; block: string | null;
  *  gerenderte Block kommt immer mit LF an und wird hier umgesetzt. */
 export function wrapBlock(block: string, eol: "\n" | "\r\n" = "\n"): string {
   return wrapZone(block, MARKERS, eol);
-}
-
-/** Vergleichswert fuer "hat jemand die Zone von Hand geaendert?". Zeilenenden zaehlen dabei
- *  NICHT: der Hash entsteht einmal aus dem frisch gerenderten Block (LF) und einmal aus dem,
- *  was in der Notiz steht (deren EOL) — ohne diese Vereinheitlichung meldete jede CRLF-Notiz
- *  einen Konflikt, den niemand verursacht hat. */
-export function zoneHash(block: string): string {
-  return sha256HexUtf8(block.replace(/\r\n/g, "\n").trim());
 }

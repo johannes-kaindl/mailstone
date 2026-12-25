@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/testing/fake-smtp.mjs — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.1, src/testing/fake-smtp.mjs — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Fake-SMTP-Server fuer den lokalen Versand-Test (M2 Task 7): kein TLS, akzeptiert AUTH PLAIN
 // mit beliebigem Inhalt, spricht nur so viel RFC 5321, wie smtpSend/smtpProbe fuer den
 // Happy-Path brauchen. NUR fuer 127.0.0.1 gedacht — SmtpSendOptions.allowInsecureAuth wird

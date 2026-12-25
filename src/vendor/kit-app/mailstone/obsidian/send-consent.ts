@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/apps/mailstone/obsidian/send-consent.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.1, src/apps/mailstone/obsidian/send-consent.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { App } from "obsidian";
 import { askConsent, type ConsentOutcome } from "../../../kit-obsidian/consent-modal";
 import type { ApiSendRequest } from "../core/api/types";

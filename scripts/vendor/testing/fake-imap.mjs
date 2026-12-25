@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/testing/fake-imap.mjs — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.1, src/testing/fake-imap.mjs — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Fake-IMAP-Server fuer den GUI-Smoke des Plugins und die Integrationstests der App im Kit (Quelle im Kit, das Plugin vendort sie per kit-sync) — spricht nur das Subset, das code-kit pure/imap-client
 // benutzt: CAPABILITY, AUTHENTICATE PLAIN, LIST, EXAMINE, SELECT, UID STORE (nur Messung), UID SEARCH ALL, UID SEARCH HEADER MESSAGE-ID, UID FETCH
 // (Header/Body), UID MOVE, UID COPY, LOGOUT. Kein TLS, bindet ausschliesslich an 127.0.0.1. Nie fuer

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/apps/mailstone/styles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.1, src/apps/mailstone/styles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Styles der App Mailstone (nur eigene Regeln, die Kit-Bausteine kommen aus ihren eigenen `*_CSS`-Konstanten). Das Plugin erzeugt daraus `styles.css`. Nur Theme-Variablen (UI-STANDARD). */
 export const MAILSTONE_CSS = `/* mailstone — nur Theme-Variablen, keine Farben (UI-STANDARD) */
 
@@ -28,6 +28,10 @@ export const MAILSTONE_CSS = `/* mailstone — nur Theme-Variablen, keine Farben
 .mailstone-cockpit-account-hint { color: var(--text-warning); }
 .mailstone-cockpit-empty { color: var(--text-muted); font-size: var(--font-ui-small); display: flex; flex-direction: column; gap: var(--size-4-2); align-items: flex-start; }
 .mailstone-cockpit-empty p { margin: 0; }
+/* Umgezogene Mails, die auf den Nutzer warten: nur da, solange es welche gibt. */
+.mailstone-cockpit-held { display: flex; flex-direction: column; gap: var(--size-4-2); align-items: flex-start; padding: var(--size-4-2) 0; border-bottom: 1px solid var(--background-modifier-border); font-size: var(--font-ui-small); }
+.mailstone-cockpit-held p { margin: 0; }
+.mailstone-cockpit-held-hint { color: var(--text-muted); font-size: var(--font-ui-smaller); }
 /* Mobile: ersetzt die Sync-Knoepfe, die dort keine Socket-Schicht haben (Welle 7). */
 .mailstone-cockpit-mobile-hint { color: var(--text-muted); font-size: var(--font-ui-small); margin-bottom: var(--size-4-3); }
 

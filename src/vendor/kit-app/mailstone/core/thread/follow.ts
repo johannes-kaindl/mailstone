@@ -1,9 +1,10 @@
-// vendored from obsidian-kit@0.169.0, src/apps/mailstone/core/thread/follow.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.1, src/apps/mailstone/core/thread/follow.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Mails auf dem Server finden, die zu einem Vorgang im Vault gehoeren, aber noch keine Notiz haben
 // (A1, Welle 36, gemeinsamer Lesepfad). Rein lesend und ohne Schreibzugriff: examine, search since,
 // BODY.PEEK-Koepfe. Die Zuordnung (`threadOf`) laeuft ueber die Header, dann ueber die Kennung im Betreff.
 // Zwei Abnehmer: „Folge-Mails anzeigen“ (`follow-run.ts`) und das Kopieren in den Allowlist-Ordner (`follow-copy.ts`).
 import type { ImapReadSession } from "../../../../code-kit/imap-client";
+import { unquietValue } from "../../../../kit/quiet-marks";
 import type { ImapErrorCode } from "../../../../code-kit/imap-client";
 import { parseEml } from "../mime/parse";
 import { threadOf, type ThreadIndex } from "./group";
@@ -25,6 +26,8 @@ export interface FollowUp {
   subject: string;
   /** ISO-Zeitstempel, leer ohne lesbares Datum. */
   date: string;
+  /** Der Server fuehrt die Kennung in anderer Schreibweise (s. `parseEml`): eine Suche nach `mailId` faende die Mail dort nicht. */
+  unsearchable?: true;
 }
 
 export interface FollowProblem { folder: string; code: ImapErrorCode; detail: string }
@@ -74,7 +77,7 @@ export async function findFollowUps(
       if (req.index.rootOf.has(mail.id)) continue; // hat schon eine Notiz
       const root = threadOf({ mailId: mail.id, inReplyTo: mail.inReplyTo, references: mail.references, subject: mail.subject }, req.index);
       if (root === null || req.stopped.has(root)) continue;
-      followUps.push({ folder, uid, mailId: mail.id, root, subject: mail.subject, date: mail.date === null ? "" : mail.date.toISOString() });
+      followUps.push({ folder, uid, mailId: mail.id, root, subject: mail.subject, date: mail.date === null ? "" : mail.date.toISOString(), ...(mail.messageIdRaw !== null && unquietValue(mail.messageIdRaw) !== mail.messageIdRaw ? { unsearchable: true as const } : {}) });
     }
   }
 

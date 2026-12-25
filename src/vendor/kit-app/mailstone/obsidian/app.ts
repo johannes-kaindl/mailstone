@@ -1,5 +1,5 @@
-// vendored from obsidian-kit@0.169.0, src/apps/mailstone/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-import { Notice, Platform, Plugin, TFile } from "obsidian";
+// vendored from obsidian-kit@0.171.1, src/apps/mailstone/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+import { Notice, Platform, Plugin, TFile, parseYaml } from "obsidian";
 import { accountName, hasLegacySettings, loadSettings, onCreateInvalidValues, ownAddressesOf, rawOnCreate, separateSharedIds, type Account, type MailstoneSettings } from "../core/settings";
 import { STRINGS } from "../strings";
 import { settingsFile } from "../../../kit-obsidian/external-settings";
@@ -56,7 +56,7 @@ import type { CommandDescriptor } from "../core/commands/types";
 import type { CommandExecuteDeps, CommandExecuteResult } from "../core/commands/execute";
 import type { NotePlan } from "../core/mirror/plan";
 import { runCommand, commandProbe, type CommandFlowDeps, type RunResult } from "./command-flow";
-import { fetchOriginal } from "../core/originals/fetch-original";
+import { fetchOriginal, openOriginals, type FetchOriginalDeps } from "../core/originals/fetch-original";
 import { pseudonymizeFor, restoreFor } from "../../../kit-obsidian/pseudonymizer-call";
 import { TRANSFORM_CALLER, type TransformPort } from "../core/transform/transform-mail";
 import type { RestorePort } from "../core/transform/restore";
@@ -64,6 +64,7 @@ import { noMailText } from "./transform-text";
 import { readTaskNotesApi, createTaskViaBridge } from "./tasknotes-bridge";
 import { errorKey, trTitle } from "./command-i18n";
 import { createCockpitHost } from "./views/cockpit-host";
+import { createHeldMoves, type HeldMoves } from "./held-moves";
 import type { CockpitHost } from "./views/cockpit-panel";
 import { createInboxHost, type CreateTaskOutcome } from "./views/inbox-host";
 import type { InboxHost } from "./views/inbox-panel";
@@ -78,6 +79,8 @@ import { MailstoneView, VIEW_TYPE_MAILSTONE, activateMailstoneView } from "./vie
 import { registerCliActions } from "../../../kit-obsidian/cli-actions";
 import { mailCliActions, mailCliState, type MailCliHost } from "./cli";
 import { createCliSyncRun } from "./cli-sync-run";
+import { quietNotesOnce } from "./quiet-notes";
+import { useYamlReader } from "../../../kit/quiet-fields";
 import { addOpenSidebarCommand } from "../../../kit-obsidian/sidebar-view";
 
 // runState ist Laufzeitzustand wie zoneHashes und uidCache, keine Einstellung — s.
@@ -302,6 +305,9 @@ export class MailstoneApp {
   private readonly backlogPending = new Set<string>();
   /** Zuletzt gemeldeter Stand ausgelassener Abloesungen — Wiederholungssperre im stillen Lauf. */
   private lastDetachSkipped: number | null = null;
+  private held!: HeldMoves;
+  /** Zuletzt gemeldete Zahl wartender Umzuege: ein stiller Lauf meldet nur, wenn es mehr werden. */
+  private lastHeld = 0;
   readonly syncEvents: SyncEmitter = createEmitter();
   /** Eigener Emitter statt eine Wiederverwendung von syncEvents: das ist die Flaeche, an der
    *  Fremdplugins per api.on(...) haengen — die Cockpit-View soll dort nicht mitlauschen. */
@@ -345,6 +351,7 @@ export class MailstoneApp {
 
   /** Lädt Einstellungen und Zustand, baut die Dienste und registriert Tab, Ansicht, Befehle und CLI-Aktionen. Aufrufort: `onload` (über `mountMailstone`). */
   async load(): Promise<void> {
+    useYamlReader(parseYaml);
     const raw = (await this.plugin.loadData()) as Partial<PersistedState> | null;
     const rawSettings = raw?.settings ?? raw;
     this.settings = loadSettings(rawSettings);
@@ -399,6 +406,13 @@ export class MailstoneApp {
     if (salt.changed || hasLegacySettings(rawSettings)) await this.saveSettings();
     if (this.adoptSecrets(secrets, salt.restored)) await this.saveSettings();
     const hashes = { get: (k: string) => this.zoneHashes[k] ?? null, set: (k: string, v: string) => { this.zoneHashes[k] = v; } };
+    this.held = createHeldMoves({
+      app: this.plugin.app, busy: this.busy, profile: () => this.settings.profile, accounts: () => this.settings.accounts,
+      executor: () => vaultPlanExecutor(this.plugin.app, hashes, undefined, { ask: true }),
+      onMoved: (p) => { this.syncEvents.emit("changed", { path: p.to, kind: "relocate", mailId: p.mailId }); },
+      onChange: () => { this.cockpitChanged.emit("changed", undefined); },
+      stopped: () => this.entladen,
+    });
     this.syncService = createSyncService({
       accounts: () => this.settings.accounts,
       // Die Zusatzfelder stehen in onCreate — planMailNote wendet onCreate ausschliesslich im create-Zweig an (M5 § 5).
@@ -424,6 +438,7 @@ export class MailstoneApp {
         $forwarded: t("keyword.forwarded"),
       }),
       uidCache: this.uidCache,
+      heldMoves: (accountId, moves, complete) => { this.held.set(accountId, moves, complete); },
       busy: this.busy,
       events: this.syncEvents,
       // window statt nacktem setTimeout: `obsidianmd/prefer-window-timers` verlangt es, und
@@ -441,6 +456,7 @@ export class MailstoneApp {
     if (networkFeaturesAvailable()) {
       this.plugin.addCommand({ id: "sync-mailbox", name: t("cmd.sync.name"), callback: () => void this.runSync(notify) });
       this.plugin.addCommand(this.waitingCommand(notify));
+      this.plugin.addCommand(this.moveHeldCommand(notify));
       // Lesend, nur Desktop (A1): zeigt Mails in Posteingang und Gesendet, die zu einem Vorgang im Vault gehoeren.
       this.plugin.addCommand({
         id: "mail-showFollowUps",
@@ -469,6 +485,7 @@ export class MailstoneApp {
     addOpenSidebarCommand(this.plugin, { id: "open-cockpit", lang: getLang(), open: () => { void activateMailstoneView(this.plugin.app); } });
     // Auto-Oeffnen ist Opt-in, Default aus (REGISTRY: Opt-in-Gate fuer Startup-Seiteneffekt).
     this.plugin.app.workspace.onLayoutReady(() => {
+      void quietNotesOnce(this.plugin.app, this.plugin.manifest.id, this.settings.profile, () => this.entladen);
       if (this.settings.openSidebarOnStartup) void activateMailstoneView(this.plugin.app);
       // Auch ein laengst gespeicherter Ausdruck kann nach einem Update abgelehnt sein. Befehle und Folgen halten dann an, und das steht sonst nur in den Einstellungen.
       // Gefragt wird nur, wenn der Ausdruck etwas bewirkt: die Zeitprobe laeuft im Fenster, und an seltenen Ausdruecken haengt sie selbst.
@@ -789,6 +806,8 @@ export class MailstoneApp {
       // dazwischenfunken), der Zaehler ueberbrueckt die Luecken zwischen zwei Konten eines Laufs.
       isBusy: () => this.busy.isBusy() || this.cockpitRuns > 0,
       syncNow: (accountId) => { void this.runSync(notify, false, accountId ? [accountId] : undefined); },
+      heldMoves: () => this.held.count(),
+      moveHeld: () => { void this.moveHeld(notify); },
       // Kit `openPluginSettings` (Divergenz Welle 39): `open()` plus `openTabById`, sonst landete man auf dem ZULETZT benutzten Tab.
       // Ein `false` (kein `app.setting`) bleibt still wie bisher und wie der Kit-eigene Aufruf in `endpoint-source`.
       openSettings: () => { openPluginSettings(this.plugin.app, this.plugin.manifest.id); },
@@ -920,11 +939,31 @@ export class MailstoneApp {
     return { get: (k) => this.zoneHashes[k] ?? null, set: (k, v) => { this.zoneHashes[k] = v; } };
   }
 
-  /** Die Deps des Kommando-Ablaufs. Der Abruf des Originals vom Server (A6) braucht die
-   *  Socket-Schicht und steht deshalb nur am Desktop bereit; auf Mobile fehlt die Dep, und
-   *  buildContext meldet `original-desktop-only`. Lesende Sitzung (`imapConnect`), nie schreibend. */
-  private commandFlowDeps(fetchGuard: BusyGuard = this.busy): CommandFlowDeps {
+  /** Der Abruf von Originalen vom Server (A6) braucht die Socket-Schicht und steht deshalb nur am Desktop bereit (sonst `null`).
+   *  Lesende Sitzung (`imapConnect`), nie schreibend. */
+  private originalsDeps(busy: BusyGuard): FetchOriginalDeps | null {
+    if (!networkFeaturesAvailable()) return null;
     const secrets = obsidianSecretStore(this.plugin.app);
+    return {
+      accounts: () => this.settings.accounts.map((a) => ({ id: a.id, label: accountName(a), folders: { allowlist: a.folders.allowlist, archive: a.folders.archive } })),
+      connect: async (o) => {
+        const acc = this.settings.accounts.find((a) => a.id === o.id);
+        if (!acc) return { ok: false, code: "connect", detail: "Konto nicht mehr vorhanden" };
+        const pw = secrets.get(acc.secretId);
+        if (pw === null) return { ok: false, code: "no-secret", detail: "kein Geheimnis hinterlegt" };
+        return imapConnect(nodeSocketTransport(), {
+          host: acc.imap.host, port: acc.imap.port, tls: acc.imap.tls,
+          username: acc.username, password: pw, timers: window,
+          ...(isLoopback(acc.imap.host) ? { allowInsecureAuth: true } : {}),
+        });
+      },
+      busy,
+    };
+  }
+
+  /** Die Deps des Kommando-Ablaufs. Auf Mobile fehlt `fetchOriginal`, und buildContext meldet `original-desktop-only`. */
+  private commandFlowDeps(): CommandFlowDeps {
+    const originals = this.originalsDeps(this.busy);
     return {
       app: this.plugin.app,
       profile: () => this.commandProfile(),
@@ -932,23 +971,7 @@ export class MailstoneApp {
       now: () => new Date(),
       pseudonymize: this.pseudonymizePort(),
       restore: this.restorePort(),
-      ...(networkFeaturesAvailable() ? {
-        fetchOriginal: (req) => fetchOriginal({
-          accounts: () => this.settings.accounts.map((a) => ({ id: a.id, label: accountName(a), folders: { allowlist: a.folders.allowlist, archive: a.folders.archive } })),
-          connect: async (o) => {
-            const acc = this.settings.accounts.find((a) => a.id === o.id);
-            if (!acc) return { ok: false, code: "connect", detail: "Konto nicht mehr vorhanden" };
-            const pw = secrets.get(acc.secretId);
-            if (pw === null) return { ok: false, code: "no-secret", detail: "kein Geheimnis hinterlegt" };
-            return imapConnect(nodeSocketTransport(), {
-              host: acc.imap.host, port: acc.imap.port, tls: acc.imap.tls,
-              username: acc.username, password: pw, timers: window,
-              ...(isLoopback(acc.imap.host) ? { allowInsecureAuth: true } : {}),
-            });
-          },
-          busy: fetchGuard,
-        }, req),
-      } : {}),
+      ...(originals ? { fetchOriginal: (req) => fetchOriginal(originals, req) } : {}),
     };
   }
 
@@ -1056,9 +1079,9 @@ export class MailstoneApp {
     }
   }
 
-  /** Die Deps des Stapels ueber den Bestand. `fetchOriginal` bekommt einen eigenen Guard: den des Plugins haelt der Lauf selbst. */
+  /** Die Deps des Stapels ueber den Bestand. Der Abruf der Originale bekommt einen eigenen Guard: den des Plugins haelt der Lauf selbst. */
   private backlogDeps(notify: Notifier): BacklogDeps {
-    const { fetchOriginal } = this.commandFlowDeps(createBusyGuard());
+    const originals = this.originalsDeps(createBusyGuard());
     return {
       app: this.plugin.app,
       pluginId: this.plugin.manifest.id,
@@ -1066,7 +1089,7 @@ export class MailstoneApp {
       hashes: { ...this.hashStore(), delete: (k) => { delete this.zoneHashes[k]; } },
       now: () => new Date(),
       port: batchPort(this.plugin.app, this.settings.profile.pseudonymize, { strings: { lang: getLang() } }),
-      ...(fetchOriginal ? { fetchOriginal } : {}),
+      ...(originals ? { openOriginals: () => openOriginals(originals) } : {}),
       busy: this.busy,
       pending: this.backlogPending,
       notify,
@@ -1129,6 +1152,27 @@ export class MailstoneApp {
     };
   }
 
+  /** Knopf in der Seitenleiste und Befehl „Auf dem Server umgezogene Mails verschieben“: Obsidian fragt dabei je verlinkter Datei nach den Links. */
+  private async moveHeld(notify: Notifier): Promise<void> {
+    const r = await this.held.run();
+    if (r === "busy") { notify.error("error.sync.busy"); return; }
+    this.lastHeld = this.held.count();
+    if (r.failed > 0) notify.error("notice.held.failed", r.moved, r.failed, r.file ?? "");
+    else if (r.moved > 0) notify.info(`notice.held.done.${r.moved === 1 ? "one" : "many"}`, r.moved);
+  }
+
+  private moveHeldCommand(notify: Notifier): { id: string; name: string; checkCallback: (checking: boolean) => boolean } {
+    return {
+      id: "move-relocated-mails",
+      name: t("cmd.moveHeld.name"),
+      checkCallback: (checking: boolean): boolean => {
+        if (this.held.count() === 0) return false;
+        if (!checking) void this.moveHeld(notify);
+        return true;
+      },
+    };
+  }
+
   /** `silent` = Intervall-Lauf: kein Notice bei Erfolg, nur bei Fehlern — sonst poppt alle
    *  fuenf Minuten eine Meldung auf. Der Nutzer sieht das Ergebnis in der Statusleiste.
    *  `only` schraenkt auf bestimmte Konten ein (der Wecker uebergibt die faelligen, das Cockpit
@@ -1162,6 +1206,9 @@ export class MailstoneApp {
       const { notices, detachSkipped } = syncNotices(results, silent, this.lastDetachSkipped);
       for (const n of notices) notify.info(n.key, ...n.args);
       this.lastDetachSkipped = detachSkipped;
+      const held = this.held.count();
+      if (held > (silent ? this.lastHeld : 0)) notify.info(`notice.held.waiting.${held === 1 ? "one" : "many"}`, held);
+      this.lastHeld = held;
       this.runState = recordRun(this.runState, results, Date.now());
       for (const r of results) if (r.ok || r.code !== "busy") this.adoptedRuns.delete(r.accountId);
       return results;

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/pure/note-folder-plan.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.1, src/pure/note-folder-plan.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** note-folder-plan — was nötig ist, damit eine Notiz samt Anhängen in einem Ordner liegt, der wie sie heißt (Welle 48, Note Encapsulator).
  *  Rein: die Lage im Vault kommt als `lookup`, nichts wird gelesen oder geschrieben. Ausführen: `src/obsidian/note-folder.ts`.
  *

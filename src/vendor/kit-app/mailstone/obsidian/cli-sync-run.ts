@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/apps/mailstone/obsidian/cli-sync-run.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.1, src/apps/mailstone/obsidian/cli-sync-run.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // The sync run started from the Obsidian CLI (`mailstone:sync`): one run at a time, account by account, with its state,
 // outcome and cancel. A cancel closes the connections the run opened and lets no further account start; what the run has
 // already written to the vault stays (a request that comes after the mail was read is too late for that account).

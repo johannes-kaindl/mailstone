@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/obsidian/node-socket.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.1, src/obsidian/node-socket.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Node-TCP/TLS-Socket hinter dem `SocketTransport`-Vertrag (Welle 48, D37). Vorlage: mailstone `tls-transport.ts`. Nur Desktop: die Module kommen über `desktopRequire`.
 // Die Zertifikatsprüfung ist nicht abschaltbar (`rejectUnauthorized: true` steht ausdrücklich da). Jeder Fehler bei Verbindung, Handshake oder Grenze zerstört den Socket:
 // ein Aufrufer kann danach nicht im Klartext weiterreden. Grenzen: Zeit je Warten (`timeoutMs`), Länge einer Zeile, Länge eines Byte-Blocks, Puffergröße.

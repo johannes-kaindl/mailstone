@@ -1,6 +1,6 @@
-// vendored from obsidian-kit@0.169.0, src/apps/mailstone/obsidian/views/cockpit-panel.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.1, src/apps/mailstone/obsidian/views/cockpit-panel.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { Platform, setIcon } from "obsidian";
-import { t } from "../../../../code-kit/i18n";
+import { t, tn } from "../../../../code-kit/i18n";
 import type { Account } from "../../core/settings";
 import type { Unsubscribe } from "../../core/sync/events";
 import type { RunState } from "../../core/sync/run-state";
@@ -15,6 +15,9 @@ export interface CockpitHost {
   isBusy(): boolean;
   /** Ohne Argument: alle aktivierten Konten. */
   syncNow(accountId?: string): void;
+  /** Umgezogene Mails, bei denen Obsidian nach den Links fragen wird (`obsidian/held-moves`). */
+  heldMoves(): number;
+  moveHeld(): void;
   openSettings(): void;
   onChange(cb: () => void): Unsubscribe;
 }
@@ -122,6 +125,16 @@ export class CockpitPanel {
       const cta = leer.createEl("button", { cls: "mod-cta", text: t("cockpit.empty.cta") });
       cta.addEventListener("click", () => this.host.openSettings());
       return;
+    }
+
+    const held = this.host.heldMoves();
+    if (held > 0) {
+      const box = root.createDiv({ cls: "mailstone-cockpit-held" });
+      box.createEl("p", { text: tn("cockpit.held", held) });
+      const move = box.createEl("button", { cls: "mod-cta", text: t("cockpit.held.run") });
+      move.disabled = vm.busy;
+      move.addEventListener("click", () => this.host.moveHeld());
+      box.createEl("p", { cls: "mailstone-cockpit-held-hint", text: t("cockpit.held.hint") });
     }
 
     for (const row of vm.rows) this.renderRow(root, row, vm.busy);

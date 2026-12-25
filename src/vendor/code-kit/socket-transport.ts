@@ -1,4 +1,4 @@
-// vendored from code-kit@0.145.0, src/ts/pure/socket-transport.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.148.2, src/ts/pure/socket-transport.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Transport contract for line based protocols (IMAP, SMTP), no implementation here: the real socket is a host concern (obsidian-kit
  *  `obsidian/node-socket`), a test brings a fake.
  *

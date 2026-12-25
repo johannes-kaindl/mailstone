@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/apps/mailstone/obsidian/modals/account-modal.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.1, src/apps/mailstone/obsidian/modals/account-modal.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Konto-Editor: feste Felder statt Schema-Formular (Muster fuer das Layout, nicht fuer die
 // Deklarativitaet: `SchemaFormModal` des Kits) — ein imperatives Modal ist hier zulaessig,
 // die `settings-tab/prefer-setting-definitions`-Regel des Store-Scanners betrifft nur den Settings-
@@ -14,7 +14,7 @@ import type { TimeoutTimers } from "../../../../code-kit/timeout";
 import { isLoopback } from "../../core/send/service";
 import type { SocketTransport, TlsMode } from "../../../../code-kit/socket-transport";
 import { getLang, t } from "../../../../code-kit/i18n";
-import { secretSettingDefinition } from "../../../../kit-obsidian/secret-setting";
+import { createSecretDraft, secretSettingDefinition, type SecretDraft } from "../../../../kit-obsidian/secret-setting";
 import { parseNumberControl } from "../../../../code-kit/num";
 
 // Als Funktion statt Modul-Konstante: `t()` liest das aktuell geladene Sprachwoerterbuch, das
@@ -26,10 +26,8 @@ function tlsOptions(): Record<"implicit" | "starttls", string> {
 
 export interface AccountModalDeps {
   secrets: SecretStore;
-  /** Die feste Kennung dieses Kontos (`accountSecretId`): dorthin schreibt die Geheimnis-Zeile. */
-  secretId: string;
-  /** Der Dialog ging ohne „Speichern“ zu (bei einem neuen Konto raeumt der Aufrufer den Eintrag weg). */
-  onDiscard?: () => void;
+  /** Die feste Kennung dieses Kontos (`accountSecretId`) im Augenblick des Speicherns: dorthin geht das getippte Passwort. */
+  secretId: () => string;
   /** Fabrik statt Instanz: der Verbindungstest bekommt einen frischen Transport. */
   transport: () => SocketTransport;
   /** uuid-artig — Eindeutigkeit reicht, kein bestimmtes Format vorausgesetzt. Default: crypto.randomUUID. */
@@ -37,9 +35,6 @@ export interface AccountModalDeps {
   /** Wirkt das Folgen-Feld des Profils (`effectiveFollowField(profile) !== ""`)? Sonst kopiert „Follow threads“ nichts (der Sync
    *  ueberspringt den Schritt), und das Modal sagt es unter dem Schalter. Ohne diese Dep erscheint kein Hinweis. */
   followFieldWorks?: () => boolean;
-  /** Die Kennung, unter der das Passwort seit der Eingabe liegt: sie gilt sofort, auch wenn der Dialog danach abgebrochen wird. Fehlt
-   *  bei einem neuen Konto (es steht noch nicht in den Einstellungen). */
-  onSecretId?: (secretId: string) => void;
   /** Timer fuer die Fristen der IMAP-Probe. Default: `window`. */
   timers?: TimeoutTimers;
 }
@@ -59,24 +54,22 @@ export function imapProbeLine(r: ImapProbeResult): ProbeLine {
   return { phase: r.missing.length === 0 ? "ok" : "warning", text: parts.join(" ") };
 }
 
-/** Bearbeitet eine LOKALE Kopie des Kontos; committet erst bei "Save" ueber `onSave`. Das
- *  Passwort landet nie in dieser Kopie (und damit nie in `data.json`): die Geheimnis-Zeile des Kits
- *  schreibt es beim Verlassen des Felds direkt in den SecretStore, unabhaengig vom
- *  Save/Cancel-Ausgang der uebrigen Felder. */
+/** Bearbeitet eine LOKALE Kopie des Kontos; committet erst bei "OK" ueber `onSave`. Das
+ *  Passwort landet nie in dieser Kopie (und damit nie in `data.json`): es steht bis "OK" in einem
+ *  eigenen Entwurf (Kit `createSecretDraft`) und geht dann in den SecretStore. Ein Abbruch laesst
+ *  alles, wie es war: sonst ginge ein fuer den neuen Server getipptes Passwort an den alten. */
 export class AccountModal extends Modal {
   private readonly draft: Account;
+  private readonly secret: SecretDraft;
   private readonly randomId: () => string;
   /** Stand der Ergebniszeilen; ueberlebt ein Neuzeichnen. `null`: noch nie getestet. */
   private probe: Record<Protocol, ProbeLine> | null = null;
   private probeParts: Record<Protocol, StatusParts> | null = null;
-  /** Zaehlt die Laeufe: ein ueberholter Lauf (zweiter Klick, geschlossener Dialog) schreibt nichts mehr. */
+  /** Zaehlt die Laeufe: ein ueberholter Lauf (zweiter Klick, neues Passwort, geschlossener Dialog) schreibt nichts mehr. */
   private probeRun = 0;
   private probeHost: HTMLElement | null = null;
   /** Abbau der Geheimnis-Zeile (schreibt eine noch nicht uebernommene Eingabe). */
   private secretTeardown: (() => void) | null = null;
-  private saved = false;
-  /** Der Dialog geht gerade zu: eine jetzt uebernommene Eingabe startet keinen Verbindungstest mehr. */
-  private closing = false;
 
   constructor(
     app: App,
@@ -86,6 +79,11 @@ export class AccountModal extends Modal {
   ) {
     super(app);
     this.draft = structuredClone(account);
+    this.secret = createSecretDraft({
+      store: deps.secrets,
+      stored: () => (this.draft.secretId === "" ? "" : deps.secrets.get(this.draft.secretId) ?? ""),
+      lang: getLang(),
+    });
     this.randomId = deps.randomId ?? (() => crypto.randomUUID());
   }
 
@@ -94,9 +92,7 @@ export class AccountModal extends Modal {
   }
 
   onClose(): void {
-    this.closing = true;
     this.secretTeardown?.();
-    if (!this.saved) this.deps.onDiscard?.();
     this.probeRun += 1;
     this.probeParts = null;
     this.contentEl.empty();
@@ -160,31 +156,50 @@ export class AccountModal extends Modal {
     new ButtonComponent(btns)
       .setButtonText(t("form.submit"))
       .setCta()
-      // Erst die Zeile abbauen: eine Eingabe, die noch im Feld steht, gehoert zum gespeicherten Konto.
-      .onClick(() => { this.closing = true; this.saved = true; this.secretTeardown?.(); this.onSave(this.draft); this.close(); });
+      .onClick(() => { this.submit(); });
+  }
+
+  private submit(): void {
+    // Erst die Zeile abbauen: eine Eingabe, die noch im Feld steht, gehoert zum gespeicherten Konto.
+    this.secretTeardown?.();
+    const ownId = this.deps.secretId();
+    const problem = this.secret.commit(ownId);
+    if (problem !== "") {
+      this.render();
+      new Notice(problem, 10000);
+      return;
+    }
+    if (this.secret.changed()) {
+      this.draft.secretId = ownId;
+      // Muss nach einer Eingabe weg: sonst holte der naechste Start nach einem geleerten Feld den alten Wert zurueck.
+      delete this.draft.previousSecretId;
+    }
+    this.onSave(this.draft);
+    this.close();
   }
 
   /** Geschrieben wird immer in den EIGENEN Eintrag des Kontos. Ein frueher verknuepfter fremder Eintrag (bis 0.22 liess sich jeder
    *  Schluesselbund-Eintrag waehlen, auch der eines anderen Plugins) wird angezeigt, aber nie ueberschrieben oder geloescht. */
   private renderSecret(): void {
-    const ownId = this.deps.secretId;
     const definition = secretSettingDefinition({
       name: t("settings.account.secret"),
       desc: t("settings.account.secret.desc"),
-      store: this.deps.secrets,
-      id: ownId,
-      value: () => (this.draft.secretId === "" ? "" : this.deps.secrets.get(this.draft.secretId) ?? ""),
-      onChange: (value) => {
-        this.draft.secretId = ownId;
-        // Muss beim Tippen weg: sonst holte der naechste Start nach einem geleerten Feld den alten Wert zurueck.
-        delete this.draft.previousSecretId;
-        this.deps.onSecretId?.(ownId);
-        // Direkte Rueckmeldung, statt erst beim naechsten Sendeversuch ein falsches Passwort zu bemerken.
-        if (value !== "" && !this.closing) void this.testConnection();
-      },
+      store: this.secret.store,
+      id: this.deps.secretId(),
+      value: () => this.secret.value(),
+      onInput: () => { this.passwordTyped(); },
       lang: getLang(),
     });
     this.secretTeardown = (definition.render as (setting: Setting) => () => void)(new Setting(this.contentEl));
+  }
+
+  /** Ein getipptes Passwort geht erst mit dem Knopf oder „OK“ hinaus: Beim Verlassen des Felds kann noch der alte Server im Dialog stehen.
+   *  Bis dahin gilt kein Ergebnis mehr, auch nicht das eines Tests, der noch laeuft. */
+  private passwordTyped(): void {
+    if (this.probe !== null && PROTOCOLS.every((p) => this.probe?.[p].phase === "idle")) return;
+    const run = ++this.probeRun;
+    if (Platform.isMobile) return;
+    for (const p of PROTOCOLS) this.setLine(run, p, { phase: "idle", text: t("settings.account.test.untested", PROTOCOL_NAME[p]) });
   }
 
   private renderHeading(name: string): void {
@@ -277,7 +292,7 @@ export class AccountModal extends Modal {
   /** Beide Protokolle gleichzeitig, jedes mit eigenem Transport; das Ergebnis steht in zwei Zeilen im Dialog statt in einer `Notice`. */
   private async testConnection(): Promise<void> {
     const run = ++this.probeRun;
-    const password = this.deps.secrets.get(this.draft.secretId);
+    const password = this.secret.value();
     if (!password) {
       for (const p of PROTOCOLS) this.setLine(run, p, { phase: "error", text: t("settings.account.test.fail", PROTOCOL_NAME[p], t("settings.account.test.noSecret")) });
       return;

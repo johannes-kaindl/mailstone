@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/apps/mailstone/obsidian/views/cockpit-host.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.1, src/apps/mailstone/obsidian/views/cockpit-host.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { Account } from "../../core/settings";
 import type { Unsubscribe } from "../../core/sync/events";
 import { nextDueAt as berechneFaelligkeit, type RunState } from "../../core/sync/run-state";
@@ -13,6 +13,8 @@ export interface CockpitHostDeps {
   lastRun: () => Readonly<Record<string, number>>;
   isBusy: () => boolean;
   syncNow: (accountId?: string) => void;
+  heldMoves: () => number;
+  moveHeld: () => void;
   openSettings: () => void;
   onChange: (cb: () => void) => Unsubscribe;
 }
@@ -31,6 +33,8 @@ export function createCockpitHost(deps: CockpitHostDeps): CockpitHost {
     },
     isBusy: () => deps.isBusy(),
     syncNow: (accountId) => deps.syncNow(accountId),
+    heldMoves: () => deps.heldMoves(),
+    moveHeld: () => deps.moveHeld(),
     openSettings: () => deps.openSettings(),
     onChange: (cb) => deps.onChange(cb),
   };

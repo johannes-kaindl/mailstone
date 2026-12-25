@@ -1,8 +1,9 @@
-// vendored from obsidian-kit@0.169.0, src/apps/mailstone/core/render/body.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.1, src/apps/mailstone/core/render/body.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import TurndownService from "turndown";
 import type { ParsedMail } from "../../../../code-kit/eml-parse";
 import { neutralizeModelMarkdown } from "../../../../code-kit/safe-markdown";
 import { neutralizeLinkTargets } from "../../../../code-kit/web/link-targets";
+import { quietMarks } from "../../../../kit/quiet-marks";
 import { addForeignHtmlRules, chooseBodySource, DEFAULT_PLAIN_MIN_RATIO, foreignHtmlToMarkdown } from "../../../../code-kit/foreign-html";
 
 export interface RenderBodyOptions { plainMinRatio?: number; /** Ueberschrift des Blocks, Default "Nachricht" */ heading?: string }
@@ -50,7 +51,7 @@ export function bodyMarkdown(m: Pick<ParsedMail, "text" | "html">, opts: RenderB
   // Rundlauf ueber `text` (leerer Text waehlt "none") dieselben Bytes ergibt.
   if (body === "") body = NO_TEXT;
   // Fremdtext: aktiven und nachladenden Inhalt entschaerfen, bevor er in die Notiz geschrieben wird (Klartext und HTML gleichermassen).
-  return neutralizeLinkTargets(neutralizeModelMarkdown(body)).replace(FENCE_MARKER_RE, FENCE_MARKER_REPLACEMENT);
+  return quietMarks(neutralizeLinkTargets(neutralizeModelMarkdown(body)).replace(FENCE_MARKER_RE, FENCE_MARKER_REPLACEMENT));
 }
 
 const NO_TEXT = "*(no text content)*";

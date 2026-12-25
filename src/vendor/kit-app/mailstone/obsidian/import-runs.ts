@@ -1,10 +1,12 @@
-// vendored from obsidian-kit@0.169.0, src/apps/mailstone/obsidian/import-runs.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.1, src/apps/mailstone/obsidian/import-runs.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Der Rueckholweg des `.eml`-Imports: je Lauf ein Schnappschuss (Kit `run-snapshot`) unter dem Plugin-Ordner, und der Befehl, der den juengsten
 // Import zuruecknimmt. Angelegtes geht in den Papierkorb (wie in den Vault-Einstellungen), Aktualisiertes bekommt seinen Inhalt von vorher, die
 // Zonen-Pruefsumme dazu. Eine Datei, die seit dem Import geaendert wurde, bleibt unberuehrt und wird genannt. Eine Mail wird als Gruppe
 // behandelt: bleibt ihre Notiz (geaendert, nicht pruefbar, verschoben oder vom Nutzer geloescht), bleiben auch ihre `.eml` und Anhaenge.
 // Darueber hinaus geht eine solche Datei nur, wenn keine Notiz, die bleibt, sie einbettet oder verlinkt (`stillLinked`).
 import type { App, TFile } from "obsidian";
+import { trashEmptyFolders } from "../../../kit-obsidian/empty-folders";
+import { isFolderNote, vaultDirname } from "../../../kit/vault-path";
 import { listRuns, restoreRun, startRunSnapshot, type RestoreRunResult, type RunHandle, type RunInfo } from "../../../kit-obsidian/run-snapshot";
 import type { ConfirmOptions } from "../../../kit-obsidian/confirm";
 import { isRestorable, type RunManifest, type RunRestoreStep } from "../../../code-kit/run-manifest";
@@ -43,11 +45,21 @@ const pathsOf = (p: NotePlan): string[] => {
   return p.kind === "update" ? [p.path] : [];
 };
 
+/** Die Notizordner (und ihre `.eml`-Ordner, zuerst), die es vor dem Import nicht gibt: nur sie darf die Ruecknahme wegraeumen. */
+async function newNoteFolders(app: App, plans: readonly NotePlan[]): Promise<string[]> {
+  const out: string[] = [];
+  for (const p of plans) {
+    if (p.kind !== "create" || !isFolderNote(p.path)) continue;
+    for (const dir of [...(p.emlPath === null ? [] : [vaultDirname(p.emlPath)]), vaultDirname(p.path)]) if (!(await app.vault.adapter.exists(dir))) out.push(dir);
+  }
+  return out;
+}
+
 /** Startet den Schnappschuss eines Imports und sichert VOR dem ersten Schreiben alle Pfade des Plans. Wirft, wenn das nicht gelingt. */
 export async function openImportRun(app: App, pluginId: string, folder: string, plans: readonly NotePlan[], hashes: ZoneHashStore): Promise<RunHandle> {
   const before: HashBefore[] = plans.flatMap((p) => (p.kind === "create" || p.kind === "update" ? [{ path: p.path, mailId: p.mailId, before: hashes.get(p.mailId) }] : []));
   const groups: MailFiles[] = plans.flatMap((p) => (p.kind === "create" ? [{ note: p.path, files: pathsOf(p).filter((x) => x !== p.path) }] : [])).filter((g) => g.files.length > 0);
-  const run = await startRunSnapshot(app, { pluginId, origin: IMPORT_ORIGIN, meta: { folder, hashes: before, groups }, keep: keepUserRuns });
+  const run = await startRunSnapshot(app, { pluginId, origin: IMPORT_ORIGIN, meta: { folder, hashes: before, groups, folders: await newNoteFolders(app, plans) }, keep: keepUserRuns });
   await run.capture(plans.flatMap(pathsOf));
   return run;
 }
@@ -200,13 +212,19 @@ export async function undoImport(app: App, pluginId: string, undo: ImportUndo, h
     if (h.before === null) hashes.delete(h.mailId);
     else hashes.set(h.mailId, h.before);
   }
+  // Nur, worin eine zurueckgeholte Datei lag: ein nie beschriebener Ordner kann inzwischen dem Nutzer gehoeren. Laeufe von vor diesem Feld nennen keine.
+  const folders: unknown = manifest.meta?.["folders"];
+  const stuck: UndoResult["failed"] = [];
+  if (Array.isArray(folders)) {
+    await trashEmptyFolders(app, folders.filter((x): x is string => typeof x === "string" && restored.some((p) => p.startsWith(`${x}/`))), (path, e) => { stuck.push({ path, message: errorMessage(e) }); });
+  }
   const steps = [...first.steps, ...second.steps].filter((s) => done.has(s.path));
   const deleted = steps.filter((s) => s.actions.some((a) => a.op === "delete")).map((s) => s.path);
   return {
     restored: restored.length,
     removedNotes: deleted.filter((p) => !isFile(p, grouped)).length, removedFiles: deleted.filter((p) => isFile(p, grouped)).length, restoredNotes: steps.length - deleted.length,
     kept: [...first.refused, ...second.refused].map((x) => x.path).concat(held.steps.filter((s) => s.decision !== "done").map((s) => s.path)),
-    failed: [...first.failed, ...second.failed],
+    failed: [...first.failed, ...second.failed, ...stuck],
   };
 }
 

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/apps/mailstone/core/commands/extract.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.1, src/apps/mailstone/core/commands/extract.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { BLOCK_BEGIN } from "../merge/fences";
 import type { MailAttachmentMeta } from "../../../../code-kit/eml-parse";
 import { bytesEqual } from "../../../../code-kit/bytes-equal";

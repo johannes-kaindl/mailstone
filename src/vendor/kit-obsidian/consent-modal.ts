@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/obsidian/consent-modal.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.1, src/obsidian/consent-modal.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die Frage „Darf Plugin X das?“ mit Frist (Welle 48, D25). Vorlage: mailstone `send-consent-modal.ts`; Texte, Zeilen, Vorschau und Auswahl kommen vom Aufrufer.
 // Fail-closed: nur ein Klick auf „einmal“ oder „immer“ innerhalb der Frist erlaubt. Frist, Esc, Schließen, Abbruch-Signal und jeder Fehler sind ein Nein.
 // Das Merken selbst gehört dem Aufrufer (`pure/caller-grants`): hier wird nur gefragt.

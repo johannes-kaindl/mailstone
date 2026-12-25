@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/apps/mailstone/core/mirror/apply.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.1, src/apps/mailstone/core/mirror/apply.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Server-Stand x Vault-Stand -> NotePlan[]. Der Sync legt Neues an und setzt mail_state; er
 // rendert nie eine bestehende Notiz neu (Spec § 2.2, Merge-Regel 5) — deshalb geht hier
 // ausnahmslos allowUpdate: false an planMailNote.
@@ -17,7 +17,9 @@ import type { AttachmentTargets } from "./attachments";
  *  einer zu diesem Lauf passenden `source` ergibt das einen detach-Plan, sobald die Mail nicht
  *  mehr auf dem Server liegt: der Zweig prueft auf `!== "detached"`, nicht auf `=== "live"`.
  *  Eine fremde `source` schuetzt die Notiz dagegen unabhaengig vom Zustand. */
-export interface MailIndexEntry { path: string; state: string | null; source: string | null; markers?: MarkerValues; /** Verlinkte Ziele der Notiz, nur mit „Ordner je Notiz“. */ links?: string[] }
+export interface MailIndexEntry { path: string; state: string | null; source: string | null; /** `mail_moving`: ihr Pfad am Ziel, solange sie umzieht. */ moving?: string; markers?: MarkerValues; /** Verlinkte Ziele der Notiz. */ links?: string[];
+  /** Wohin `mail_eml` fuehrt; `null`: ins Leere. Fehlt ohne Feld oder wenn kein Link darin steht. */ eml?: string | null;
+  /** Vault-Pfade, auf die Links der Notiz zeigen und an denen nichts liegt. */ dead?: string[] }
 export type MailIndex = Map<string, MailIndexEntry>;
 
 /** Wo eine Mail liegt: `source` = "<accountId>/<serverordner>", `folder` = der Vault-Basisordner dazu (vor dem Jahr). */
@@ -55,6 +57,8 @@ export interface ApplyInput {
   locations?: ReadonlyMap<string, readonly Placement[]>;
   /** Vault-Basisordner zu einer eigenen `mail_source`; nur zusammen mit `locations`. */
   baseFolderOf?: (source: string) => string;
+  /** Alle gespiegelten Ordner; nur zusammen mit `locations`. */
+  mirrors?: readonly Placement[];
   /** Mail-ID -> Markierungen auf dem Server (Vereinigung aller Fundorte). Fehlt es, bleiben die Felder unberuehrt. */
   markers?: ReadonlyMap<string, Markers>;
   /** Duerfen bestehende Notizen nachgezogen werden? Nur bei vollstaendigem Lauf: sonst saehe ein ungelesener Ordner wie ein
@@ -62,38 +66,174 @@ export interface ApplyInput {
   updateMarkers?: boolean;
 }
 
-/** Wohin eine Notiz zieht, deren Mail den Ordner gewechselt hat. Bewegt wird nur, was noch dort liegt, wo Mailstone es ablegte
- *  (Basisordner des alten Serverordners, bei `yearSubfolder` darunter das Jahr, mit „Ordner je Notiz“ darunter der Ordner der Notiz);
- *  alles andere hat der Nutzer selbst einsortiert. Aus einem Notizordner ziehen alle Dateien mit, ausser denen anderer Mail-Notizen
- *  darin: liegt eine in einem Unterordner, bleibt er ganz; liegt sie direkt daneben, bleiben sie, ihre `.eml` und was sie verlinkt. */
-function relocation(profile: MailProfile, path: string, from: string, to: string, taken: Set<string>, mailNotes: ReadonlyMap<string, readonly string[]>): Pick<Extract<NotePlan, { kind: "relocate" }>, "to" | "eml" | "files"> {
+/** Wo unter dem Basisordner `base` eine Notiz liegt: direkt, bei `yearSubfolder` im Jahr, oder darunter in einem Ordner ihres Namens (`nested`; ob der von
+ *  Mailstone ist, sagt `ownFolder`). `null`: der Nutzer hat sie selbst einsortiert. */
+function placeUnder(profile: MailProfile, path: string, base: string): { year: string; nested: boolean } | null {
   const yearOf = (dir: string): string | null => {
-    if (dir === from) return "";
-    return profile.yearSubfolder && dir.startsWith(`${from}/`) && /^\d{4}$/.test(dir.slice(from.length + 1)) ? dir.slice(from.length) : null;
+    if (dir === base) return "";
+    return profile.yearSubfolder && dir.startsWith(`${base}/`) && /^\d{4}$/.test(dir.slice(base.length + 1)) ? dir.slice(base.length) : null;
   };
   const dir = vaultDirname(path);
-  let year = yearOf(dir);
-  let nested = false;
-  if (year === null && profile.attachmentNoteFolder && isFolderNote(path)) {
-    year = yearOf(vaultDirname(dir));
-    nested = year !== null;
-  }
-  if (year === null || from === to) return { to: path, eml: null };
-  const base = path.slice(dir.length + 1).replace(/\.md$/, "");
-  const eml = `${dir}/${profile.emlSubfolder}/${base}.eml`;
-  const others = new Set<string>([path, eml]);
+  const flat = yearOf(dir);
+  if (flat !== null) return { year: flat, nested: false };
+  const own = isFolderNote(path) ? yearOf(vaultDirname(dir)) : null;
+  return own === null ? null : { year: own, nested: true };
+}
+
+/** Ob der Ordner einer Notiz mit ihr umzieht: mit eingeschaltetem „Ordner je Notiz“ immer, sonst nur, wenn ihre `.eml` darin liegt, denn die legt nur Mailstone
+ *  dorthin (Johannes 2026-12-25), auch wenn die Person Notiz und Ordner umbenannt hat und nur noch der Link auf sie zeigt. Der Eintrag in `attachments` taugt
+ *  nicht dafuer: er steht auch in Notizen, deren Anhaenge nie gespeichert wurden, und trifft dann einen von Hand oder von note-encapsulator angelegten Ordner. */
+const ownFolder = (profile: MailProfile, owner: string, taken: ReadonlySet<string>, mailNotes: MailNotes, ...notes: string[]): boolean =>
+  profile.attachmentNoteFolder || notes.some((note) => emlOf(profile, owner, note, taken, mailNotes) !== null);
+
+/** Die Mail-Notizen des Vaults mit dem, was sie verlinken. */
+type MailNotes = ReadonlyMap<string, Pick<MailIndexEntry, "links" | "eml" | "dead">>;
+const linksOf = (mailNotes: MailNotes, note: string): readonly string[] => mailNotes.get(note)?.links ?? [];
+/** Welche `.eml` eine Notiz fuer ihre haelt: was `mail_eml` sagt; ohne das Feld (alte Notiz) zaehlen die Links im Text. */
+const emlLinks = (mailNotes: MailNotes, note: string): readonly string[] => {
+  const eml = mailNotes.get(note)?.eml;
+  return eml === undefined ? linksOf(mailNotes, note).filter((l) => l.endsWith(".eml")) : eml === null ? [] : [eml];
+};
+
+/** Der Ordner einer Notiz und sein `.eml`-Ordner, der zuerst. */
+const foldersOf = (profile: MailProfile, note: string): string[] => [`${vaultDirname(note)}/${profile.emlSubfolder}`, vaultDirname(note)];
+
+/** Die `.eml` zur Notiz am Ort `path`: die mit ihrem Namen, sonst die eine im `.eml`-Ordner daneben, auf die nur ihre Links zeigen (die Person hat die Notiz
+ *  umbenannt, oder sie bekam am Ziel eine Nummer dazu). Der Name zaehlt nicht, wenn nur eine andere Mail auf diese `.eml` zeigt: dann
+ *  traegt die Notiz den frueheren Namen dieser Mail. `owner`: wo die Notiz jetzt liegt. */
+function emlOf(profile: MailProfile, owner: string, path: string, taken: ReadonlySet<string>, mailNotes: MailNotes): string | null {
+  const own = emlPathFor(profile, path);
+  const dir = vaultDirname(own);
+  const linked = emlLinks(mailNotes, owner).filter((l) => vaultDirname(l) === dir && taken.has(l));
+  const claimed = (l: string): boolean => [...mailNotes.keys()].some((note) => note !== owner && emlLinks(mailNotes, note).includes(l));
+  if (taken.has(own) && (linked.includes(own) || !claimed(own))) return own;
+  const others = (l: string): boolean => taken.has(`${vaultDirname(path)}${l.slice(dir.length).replace(/\.eml$/, ".md")}`) || claimed(l);
+  const [eml, second] = linked.filter((l) => !others(l));
+  return eml !== undefined && second === undefined ? eml : null;
+}
+
+/** Was mit der Notiz `path` umzieht: ihre `.eml` und aus einem Notizordner alle Dateien ausser denen anderer Mail-Notizen darin: liegt eine in einem
+ *  Unterordner, bleibt er ganz; liegt sie direkt daneben, bleiben sie, ihre `.eml` und was sie verlinkt. */
+function belongings(profile: MailProfile, owner: string, path: string, nested: boolean, taken: ReadonlySet<string>, mailNotes: MailNotes): { eml: string | null; files: string[] } {
+  const dir = vaultDirname(path);
+  const eml = emlOf(profile, owner, path, taken, mailNotes);
+  const others = new Set<string>([path, eml ?? emlPathFor(profile, path)]);
   const otherDirs: string[] = [];
-  for (const [other, links] of nested ? mailNotes : []) {
+  for (const other of nested ? mailNotes.keys() : []) {
     if (other === path || !other.startsWith(`${dir}/`)) continue;
     const sub = vaultDirname(other);
     if (sub !== dir) otherDirs.push(`${sub}/`);
-    else for (const p of [other, emlPathFor(profile, other), ...links]) others.add(p);
+    else for (const p of [other, emlPathFor(profile, other), ...linksOf(mailNotes, other)]) others.add(p);
   }
-  const rest = nested ? [...taken].filter((p) => p.startsWith(`${dir}/`) && !others.has(p) && !otherDirs.some((d) => p.startsWith(d))) : [];
-  const free = pathsFor(profile, `${to}${year}`, base, taken, nested);
-  const files = rest.map((p) => ({ from: p, to: `${vaultDirname(free.path)}${p.slice(dir.length)}` }));
+  const files = nested ? [...taken].filter((p) => p.startsWith(`${dir}/`) && !others.has(p) && !otherDirs.some((d) => p.startsWith(d))) : [];
+  return { eml, files };
+}
+
+type Relocation = Pick<Extract<NotePlan, { kind: "relocate" }>, "to" | "was" | "eml" | "files" | "ownFolders">;
+
+/** Wohin eine Notiz zieht, deren Mail den Ordner gewechselt hat. Bewegt wird nur, was noch dort liegt, wo Mailstone es ablegte; alles andere hat der
+ *  Nutzer selbst einsortiert. */
+function relocation(profile: MailProfile, path: string, from: string, to: string, taken: Set<string>, mailNotes: MailNotes): Relocation {
+  if (from === to) return { to: path, eml: null };
+  const at = placeUnder(profile, path, from);
+  if (at === null || (at.nested && !ownFolder(profile, path, taken, mailNotes, path))) return leftBehind(profile, path, from, to, taken, mailNotes);
+  const dir = vaultDirname(path);
+  const base = path.slice(dir.length + 1).replace(/\.md$/, "");
+  const own = belongings(profile, path, path, at.nested, taken, mailNotes);
+  const free = pathsFor(profile, `${to}${at.year}`, base, taken, at.nested);
+  // Verlinktes zuerst: bricht der Umzug ab, erkennt `goOn` ihn an einer Datei, auf die die Notiz zeigt.
+  const links = linksOf(mailNotes, path);
+  const files = [...own.files.filter((p) => links.includes(p)), ...own.files.filter((p) => !links.includes(p))].map((p) => ({ from: p, to: `${vaultDirname(free.path)}${p.slice(dir.length)}` }));
   for (const p of [free.path, free.emlPath, ...files.map((f) => f.to)]) taken.add(p);
-  return { to: free.path, eml: taken.has(eml) ? { from: eml, to: free.emlPath } : null, ...(files.length > 0 ? { files } : {}) };
+  return { to: free.path, eml: own.eml === null ? null : { from: own.eml, to: free.emlPath }, ...(files.length > 0 ? { files } : {}), ...(at.nested ? { ownFolders: foldersOf(profile, path) } : {}) };
+}
+
+/** Der Rest eines Umzugs: die Notiz liegt schon am neuen Ort, ihre `.eml` oder Dateien nicht (eine war gesperrt, oder Obsidian endete bei offener
+ *  Link-Frage). Die alte Herkunft in der Notiz haelt den Umzug offen, erkannt werden die Dateien am Namen der Notiz. Bekam sie am Ziel eine Nummer
+ *  dazu (`a-2`), zaehlt der Name ohne sie, wenn ihre Links noch dorthin zeigen; zeigt keiner hin (alte Notiz ohne `mail_eml`), bleibt der Rest liegen.
+ *  Liegen bleibt auch, was am Ziel schon belegt ist (sonst scheiterte jeder Abgleich daran), und alles, wenn am alten Ort wieder eine Notiz dieses
+ *  Namens steht: dann gehoeren ihr `.eml` und Dateien. Ein Notizordner gilt nur als Rest, solange eine Datei der Mail darin liegt (ihre `.eml` oder eine,
+ *  auf die sie zeigt oder am Ziel schon wartet): sonst hat die Person die Mail selbst umgezogen und dort einen eigenen Ordner dieses Namens angelegt.
+ *  `resumed`: Die Notiz traegt `mail_moving`, der Umzug ist also abgebrochen. Nur dann heisst ein toter Link „wartet noch“; sonst hat die Person die Datei geloescht. */
+function leftBehind(profile: MailProfile, path: string, from: string, to: string, taken: Set<string>, mailNotes: MailNotes, resumed = false): Relocation {
+  const at = placeUnder(profile, path, to);
+  if (at === null) return { to: path, eml: null };
+  const dir = vaultDirname(path);
+  const base = path.slice(dir.length + 1).replace(/\.md$/, "");
+  const before = (name: string): string => `${from}${at.year}/${at.nested ? `${name}/` : ""}${name}.md`;
+  const links = linksOf(mailNotes, path);
+  const dead = mailNotes.get(path)?.dead ?? [];
+  // Obsidian schreibt den Link vor dem Verschieben: endete es dazwischen, zeigt er schon ans Ziel und dort ins Leere.
+  const awaited = (note: string): boolean => resumed && (at.nested
+    ? dead.some((l) => l.startsWith(`${dir}/`) && taken.has(`${vaultDirname(note)}${l.slice(dir.length)}`))
+    : dead.includes(emlPathFor(profile, path)) && taken.has(emlPathFor(profile, note)));
+  const pointsTo = (note: string): boolean => awaited(note) || links.some((l) => (at.nested ? l.startsWith(`${vaultDirname(note)}/`) : l === emlPathFor(profile, note)));
+  const same = before(base);
+  const old = [same, before(base.replace(/-\d+$/, ""))].find((note) => !taken.has(note) && pointsTo(note)) ?? same;
+  if (taken.has(old) || (at.nested && !ownFolder(profile, path, taken, mailNotes, path, old))) return { to: path, eml: null };
+  const own = belongings(profile, path, old, at.nested, taken, mailNotes);
+  if (at.nested && own.eml === null && !own.files.some((p) => links.includes(p)) && !awaited(old)) return { to: path, was: old, eml: null };
+  const follow = (p: string): { from: string; to: string } => ({ from: p, to: `${dir}${p.slice(vaultDirname(old).length)}` });
+  // Die `.eml` heisst wie ihre Notiz, auch wenn die am Ziel einen anderen Namen hat.
+  const ownEml = emlPathFor(profile, path);
+  const open = (m: { to: string }): boolean => !taken.has(m.to);
+  const eml = own.eml === null ? null : { from: own.eml, to: ownEml };
+  const files = own.files.map(follow).filter(open);
+  for (const m of files) taken.add(m.to);
+  const moving = eml !== null && open(eml) ? eml : null;
+  return { to: path, was: old, eml: moving, ...(files.length > 0 ? { files } : {}), ...(at.nested && (moving !== null || files.length > 0) ? { ownFolders: foldersOf(profile, old) } : {}) };
+}
+
+/** Die Notiz `path` liegt noch am alten Ort, Dateien von ihr aber schon neben `target` (Obsidian endete dazwischen, oder eine liess sich nicht zuruecklegen):
+ *  derselbe Umzug geht weiter, an dasselbe Ziel (`relocation` stellt dafuer die verlinkten Dateien nach vorn). Was schon dort liegt, steht mit im Plan, damit die Links der Notiz ihm folgen. `null`: am Ziel liegt nichts von
+ *  ihr, oder es ist inzwischen belegt. */
+function goOn(profile: MailProfile, path: string, target: string, nested: boolean, taken: Set<string>, mailNotes: MailNotes): Relocation | null {
+  const [dir, dirThere] = [vaultDirname(path), vaultDirname(target)];
+  const emlThere = emlPathFor(profile, target);
+  const own = belongings(profile, path, path, nested, taken, mailNotes);
+  const others = [...mailNotes.keys()].some((note) => note !== path && (emlLinks(mailNotes, note).includes(emlThere) || (nested && note.startsWith(`${dirThere}/`))));
+  if (taken.has(target) || isFolderNote(target) !== nested || others || (own.eml !== null && taken.has(emlThere))) return null;
+  const there = nested ? [...taken].filter((p) => p.startsWith(`${dirThere}/`) && p !== emlThere) : [];
+  // Der Link der Notiz zeigt schon dorthin, oder noch an die alte Stelle und dort ins Leere. Ohne eine solche Datei hat die Person den Ordner am Ziel angelegt.
+  const [links, dead] = [linksOf(mailNotes, path), mailNotes.get(path)?.dead ?? []];
+  if (!taken.has(emlThere) && !there.some((p) => links.includes(p) || dead.includes(`${dir}${p.slice(dirThere.length)}`))) return null;
+  const files = [
+    ...there.map((to) => ({ from: `${dir}${to.slice(dirThere.length)}`, to })).filter((m) => !taken.has(m.from)),
+    ...own.files.map((from) => ({ from, to: `${dirThere}${from.slice(dir.length)}` })).filter((m) => !taken.has(m.to)),
+  ];
+  const eml = own.eml ?? (taken.has(emlThere) ? emlPathFor(profile, path) : null);
+  for (const p of [target, emlThere, ...files.map((m) => m.to)]) taken.add(p);
+  return { to: target, eml: eml === null ? null : { from: eml, to: emlThere }, ...(files.length > 0 ? { files } : {}), ...(nested ? { ownFolders: foldersOf(profile, path) } : {}) };
+}
+
+/** Der Serverordner zum Ziel `target` eines offenen Umzugs. Wird er nicht mehr gespiegelt (auf dem Server umbenannt oder weg), ergibt ihn der Vault-Ordner: der
+ *  Umzug wird dort erst fertig, und von da zieht der naechste Abgleich die Mail weiter wie jede andere. `null`: der Vault-Ordner passt zu keinem. */
+function goalOf(profile: MailProfile, from: string, target: string, mirrors: readonly Placement[], found: readonly Placement[], baseFolderOf: (source: string) => string): Placement | null {
+  const at = mirrors.filter((m) => m.folder !== from && placeUnder(profile, target, m.folder) !== null);
+  const mirrored = at.find((m) => found.some((f) => f.source === m.source)) ?? at[0];
+  if (mirrored !== undefined) return mirrored;
+  const dir = vaultDirname(target);
+  const base = isFolderNote(target) ? vaultDirname(dir) : dir;
+  const folder = profile.yearSubfolder ? base.replace(/\/\d{4}$/, "") : base;
+  const above = mirrors.filter((m) => folder.startsWith(`${m.folder}/`)).sort((a, b) => b.folder.length - a.folder.length)[0];
+  if (above === undefined || folder === from) return null;
+  // Womit der Server seine Ordner trennt, steht hier nicht: es zaehlt, was zum selben Vault-Ordner fuehrt.
+  const source = ["/", "."].map((d) => `${above.source}${d}${folder.slice(above.folder.length + 1).split("/").join(d)}`).find((s) => baseFolderOf(s) === folder);
+  return source === undefined ? null : { source, folder };
+}
+
+/** Ein Umzug nach `target` (`mail_moving`), der unterwegs stecken blieb: er wird erst zu Ende gebracht, auch wenn die Mail auf dem Server inzwischen weiter ist
+ *  oder zurueck. Von dort zieht der naechste Abgleich sie wie jede andere; bliebe die alte Herkunft stehen, faende niemand mehr den Rest. `null`: die Notiz
+ *  liegt weder am Ziel noch am alten Ort (die Person hat sie einsortiert), das Ziel passt zu keinem Serverordner, oder es war noch nichts verschoben; dann
+ *  gelten die gewoehnlichen Regeln. */
+function resume(profile: MailProfile, path: string, from: string, target: string, goal: Placement | null, taken: Set<string>, mailNotes: MailNotes): (Relocation & { source: string }) | null {
+  if (goal === null) return null;
+  const [here, there] = [placeUnder(profile, path, from), placeUnder(profile, path, goal.folder)];
+  // Heisst der Zielordner wie ein Jahr (`Archiv` nach `Archiv/2026`), liest sich der alte Ort auch als Ort am Ziel: dann entscheidet das Jahr.
+  const arrived = there !== null && (here === null || there.year === placeUnder(profile, target, goal.folder)?.year);
+  if (arrived) return { ...leftBehind(profile, path, from, goal.folder, taken, mailNotes, true), source: goal.source };
+  const rest = here === null ? null : goOn(profile, path, target, here.nested, taken, mailNotes);
+  return rest === null ? null : { ...rest, source: goal.source };
 }
 
 export function planSync(input: ApplyInput): NotePlan[] {
@@ -150,7 +290,7 @@ export function planSync(input: ApplyInput): NotePlan[] {
     }));
   });
 
-  const mailNotes = new Map([...index.values()].map((e) => [e.path, e.links ?? []]));
+  const mailNotes = new Map([...index.values()].map((e) => [e.path, e]));
   for (const [mailId, entry] of index) {
     // Fremde Notiz (anderes Konto/Ordner) oder Altbestand ohne Herkunft: nicht unsere Sache.
     const source = entry.source;
@@ -159,14 +299,18 @@ export function planSync(input: ApplyInput): NotePlan[] {
     const found = input.locations?.get(mailId);
     const at = found?.[0];
     let path = entry.path;
-    if (at && input.baseFolderOf && !found.some((f) => f.source === source)) {
-      const moved = relocation(profile, entry.path, input.baseFolderOf(source), at.folder, taken, mailNotes);
+    const from = input.locations && input.baseFolderOf ? input.baseFolderOf(source) : null;
+    const open = from !== null && entry.moving !== undefined ? resume(profile, entry.path, from, entry.moving, goalOf(profile, from, entry.moving, input.mirrors ?? [], found ?? [], input.baseFolderOf!), taken, mailNotes) : null;
+    const moved = open ?? (at && from !== null && !found.some((f) => f.source === source) ? { ...relocation(profile, entry.path, from, at.folder, taken, mailNotes), source: at.source } : null);
+    if (moved !== null) {
       path = moved.to;
-      plans.push({ kind: "relocate", path: entry.path, ...moved, mailId, source: at.source, sourceField: profile.sourceField, stateField: profile.stateField });
+      plans.push({ kind: "relocate", path: entry.path, ...moved, mailId, sourceField: profile.sourceField, stateField: profile.stateField });
     } else if (here && entry.state === "detached") {
       plans.push({ kind: "setState", path: entry.path, mailId, state: "live", stateField: profile.stateField });
     } else if (!here && entry.state !== "detached") {
       plans.push({ kind: "setState", path: entry.path, mailId, state: "detached", stateField: profile.stateField });
+    } else if (from !== null && entry.moving !== undefined) {
+      plans.push({ kind: "endMove", path: entry.path, mailId });
     }
     const marked = input.updateMarkers ? input.markers?.get(mailId) : undefined;
     if (marked && entry.markers) {

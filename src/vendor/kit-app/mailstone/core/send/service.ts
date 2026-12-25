@@ -1,8 +1,9 @@
-// vendored from obsidian-kit@0.169.0, src/apps/mailstone/core/send/service.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.1, src/apps/mailstone/core/send/service.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // SendService: bindet Identitaets-/Konto-Aufloesung, MIME-Bau (buildMime) und SMTP-Versand
 // (smtpSend) zu einem einzigen Aufruf zusammen. Kein Node-/Obsidian-Import (siehe
 // scripts/check-pure.mjs) — Secrets, Transport-Factory und Uhrzeit kommen als Deps von aussen.
 import type { Account, Identity } from "../settings";
+import { unquietValue } from "../../../../kit/quiet-marks";
 import { buildMime, validateOutgoing, type OutgoingMessage } from "../../../../code-kit/mime-build";
 import { smtpSend, type SmtpErrorCode } from "../../../../code-kit/smtp-client";
 import type { SocketTransport } from "../../../../code-kit/socket-transport";
@@ -81,7 +82,10 @@ function domainOf(address: string): string {
 
 export function createSendService(deps: SendDeps): SendService {
   return {
-    async send(accountId, original, opts) {
+    async send(accountId, given, opts) {
+      // Betreff, Namen und Text koennen aus einer Notiz stammen: das unsichtbare Zeichen bleibt im Vault. Anhaenge sind Dateien und bleiben, wie sie sind.
+      const { attachments, ...fields } = given;
+      const original: OutgoingMessage = { ...(unquietValue(fields) as Omit<OutgoingMessage, "attachments">), ...(attachments ? { attachments } : {}) };
       const resolved = resolveSender(deps.accounts(), accountId, original.from);
       if (!resolved.ok) return { ok: false, code: resolved.code };
       const { account, identity } = resolved;

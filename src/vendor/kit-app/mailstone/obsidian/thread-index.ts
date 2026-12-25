@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/apps/mailstone/obsidian/thread-index.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.1, src/apps/mailstone/obsidian/thread-index.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { App } from "obsidian";
 import type { MailNoteRef } from "../core/commands/types";
 import { normalizeMessageId } from "../../../code-kit/mail-headers";
@@ -8,6 +8,7 @@ import type { KnownThreadNote } from "../core/thread/create-links";
 import { effectiveInheritFields } from "../core/thread/field";
 import { noteSubject } from "../core/thread/token";
 import { stringOr } from "../../../code-kit/read-value";
+import { mailFields } from "./mail-fields";
 
 const text = (v: unknown): string => stringOr(v, "");
 
@@ -21,7 +22,7 @@ export function mailIdOfValue(app: App, profile: MailProfile, sourcePath: string
   if (!/^\[\[[^\]]*\]\]$/.test(v)) return normalizeMessageId(v) ?? v;
   const r = resolveLinkTarget(app, v, sourcePath);
   if (!r.ok) return null;
-  const id: unknown = app.metadataCache.getFileCache(r.file)?.frontmatter?.[profile.idField];
+  const id: unknown = mailFields(app, r.file)?.[profile.idField];
   return typeof id === "string" && id !== "" ? id : null;
 }
 
@@ -58,7 +59,7 @@ export function threadNotes(app: App, profile: MailProfile): KnownThreadNote[] {
   const timeKey = fmKeyFor(profile, "time");
   const inheritKeys = effectiveInheritFields(profile);
   for (const f of app.vault.getMarkdownFiles()) {
-    const fm = app.metadataCache.getFileCache(f)?.frontmatter ?? {};
+    const fm = mailFields(app, f) ?? {};
     const id: unknown = fm[profile.idField];
     if (typeof id !== "string" || id === "") continue;
     const value = key === "" ? "" : text(fm[key]);

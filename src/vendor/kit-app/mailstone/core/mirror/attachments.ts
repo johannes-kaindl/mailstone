@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/apps/mailstone/core/mirror/attachments.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.1, src/apps/mailstone/core/mirror/attachments.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Anhaenge beim Anlegen einer Notiz (A6, Teil Anhaenge): ein create-Plan traegt die echten (nicht inline) Anhaenge als zusaetzliche
 // Binaerdateien und verlinkt sie im freien Bereich vor der Zone. Die Pfade loest die Obsidian-Schicht VOR dem Planen auf
 // (`AttachmentResolver`, `getAvailablePathForAttachment` ist async, die Planung rein und synchron).
@@ -9,6 +9,7 @@ import { effectiveAttachmentNoteFolder, type MailProfile } from "./profile";
 import { applyPolicy, DEFAULT_FILENAME_POLICY } from "../../../../code-kit/filename-policy";
 import { bytesEqual } from "../../../../code-kit/bytes-equal";
 import { foldCase } from "../../../../code-kit/fold-case";
+import { quietFileName } from "../../../../kit/quiet-marks";
 import { joinVaultPath, vaultDirname } from "../../../../kit/vault-path";
 
 /** Wohin ein Anhang kommt. `write: false`: dort liegt schon eine byte-gleiche Datei, sie wird nur verlinkt. */
@@ -58,7 +59,8 @@ export function noteFolderTargets(profile: MailProfile, mail: ParsedMail, notePa
     const data = mail.attachmentData.get(meta.key);
     if (meta.inline || !data) continue;
     // `normalizePath` gleicht geschuetzte Leerzeichen und die Umlautform an; vorher angleichen, sonst treffen zwei Namen denselben Pfad oder der Link weicht ab.
-    const name = applyPolicy(meta.name.replace(/[\u00A0\u202F]/g, " ").normalize("NFC"), { ...DEFAULT_FILENAME_POLICY, maxBytes: 120 }, "file").name;
+    const name = quietFileName(applyPolicy(meta.name.replace(/[\u00A0\u202F]/g, " ").normalize("NFC"), { ...DEFAULT_FILENAME_POLICY, maxBytes: 120 }, "file").name, data);
+    // Nicht `splitFileName`: es schreibt die Endung klein, der Anhang behaelt aber seinen Namen (`Bild.JPG`).
     const dot = name.lastIndexOf(".");
     const stem = dot > 0 ? name.slice(0, dot) : name;
     const ext = dot > 0 ? name.slice(dot) : "";

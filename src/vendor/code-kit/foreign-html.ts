@@ -1,4 +1,4 @@
-// vendored from code-kit@0.145.0, src/ts/pure/foreign-html.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.148.2, src/ts/pure/foreign-html.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // New in code-kit (Welle 48, D26): how HTML from somebody else (a mail, a web page, a feed) becomes Markdown, lifted from mailstone
 // `core/render/body.ts`. THE RESULT IS WRITTEN INTO A NOTE.
 //

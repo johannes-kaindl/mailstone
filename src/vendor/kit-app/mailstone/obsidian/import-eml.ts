@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/apps/mailstone/obsidian/import-eml.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.1, src/apps/mailstone/obsidian/import-eml.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { normalizePath, TFile, type App } from "obsidian";
 import { isInFolder } from "../../../code-kit/folder-scope";
 import type { BusyGuard } from "../../../code-kit/busy-guard";
@@ -12,7 +12,9 @@ import type { OriginalFacts } from "../core/transform/original-facts";
 import { transformMail, type TransformPort } from "../core/transform/transform-mail";
 import { notePathFor, usesNoteFolder, type AttachmentResolver, type AttachmentTargets } from "../core/mirror/attachments";
 import { effectiveSaveAttachments } from "../core/mirror/profile";
-import { findMailNotes, vaultPlanExecutor, type ZoneHashStore } from "./vault-notes";
+import { findMailNotes, noteText, vaultPlanExecutor, type ZoneHashStore } from "./vault-notes";
+import { flushNote } from "../../../kit-obsidian/note-flush";
+import { sameNoteText } from "../../../kit/note-edit";
 import { openImportRun } from "./import-runs";
 import { sha256Hex } from "../../../code-kit/sha256";
 import { errorMessage } from "../../../code-kit/error-message";
@@ -123,7 +125,9 @@ export async function planEmlImport(deps: ImportDeps, folder: string): Promise<I
         eml = new Uint8Array(0);
       }
       const ex = index.get(mail.id);
-      const existing = ex instanceof TFile ? { path: ex.path, content: await app.vault.read(ex), zoneHash: deps.hashes.get(mail.id) } : null;
+      // Verglichen wird, was in der Datei steht: ungesicherter Text im offenen Editor koennte den Stand dieser Mail schon zeigen.
+      if (ex instanceof TFile) await flushNote(app, ex.path);
+      const existing = ex instanceof TFile ? { path: ex.path, content: await noteText(app, ex), zoneHash: deps.hashes.get(mail.id) } : null;
       items.push({ source: f.path, mail, eml, existing });
     } catch (e) { errors.push({ path: f.path, message: errorMessage(e) }); }
   }
@@ -199,8 +203,8 @@ async function recheck(deps: ImportDeps, plan: ImportPlan): Promise<{ ready: Not
     } else {
       const file = app.vault.getFileByPath(normalizePath(p.path));
       if (!file) { skip(p, "missing-target"); continue; }
-      const now = current.get(p.path) ?? await app.vault.read(file);
-      if (p.expectedContent !== undefined && now !== p.expectedContent) { skip(p, "content-changed"); continue; }
+      const now = current.get(p.path) ?? await noteText(app, file);
+      if (p.expectedContent !== undefined && !sameNoteText(now, p.expectedContent)) { skip(p, "content-changed"); continue; }
       current.set(p.path, p.content);
     }
     ready.push(p);

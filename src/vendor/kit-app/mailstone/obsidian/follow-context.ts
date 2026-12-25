@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/apps/mailstone/obsidian/follow-context.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.1, src/apps/mailstone/obsidian/follow-context.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { App } from "obsidian";
 import { fmKeyFor, type MailProfile } from "../core/mirror/profile";
 import { stoppedRoots } from "../core/thread/field";
@@ -7,6 +7,7 @@ import { groupThreads, type ThreadEntry } from "../core/thread/group";
 import { noteSubject, tokenRegexOf } from "../core/thread/token";
 import { threadRefsFor } from "./thread-index";
 import { stringOr } from "../../../code-kit/read-value";
+import { mailFields } from "./mail-fields";
 
 const text = (v: unknown): string => stringOr(v, "");
 
@@ -28,7 +29,7 @@ export function followContext(app: App, profile: MailProfile): VaultFollowContex
   const timeKey = fmKeyFor(profile, "time");
 
   for (const f of app.vault.getMarkdownFiles()) {
-    const fm: Record<string, unknown> = app.metadataCache.getFileCache(f)?.frontmatter ?? {};
+    const fm: Record<string, unknown> = mailFields(app, f) ?? {};
     const id: unknown = fm[profile.idField];
     if (typeof id !== "string" || id === "" || paths.has(id)) continue;
     const refs = threadRefsFor(app, profile, f.path, fm);

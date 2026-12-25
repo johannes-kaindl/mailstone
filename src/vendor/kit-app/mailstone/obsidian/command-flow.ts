@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/apps/mailstone/obsidian/command-flow.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.1, src/apps/mailstone/obsidian/command-flow.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { TFile, normalizePath, type App } from "obsidian";
 import { parseEml } from "../core/mime/parse";
 import { emlPathFor, verifyEml } from "../core/commands/eml";
@@ -19,8 +19,10 @@ import { trTitle } from "./command-i18n";
 import { describeIssue, trFieldDescription } from "../../../kit/schema-i18n";
 import { probeEml } from "./eml-probe";
 import { threadRefsFor } from "./thread-index";
-import { findMailNotes, type ZoneHashStore } from "./vault-notes";
+import { findMailNotes, noteText, type ZoneHashStore } from "./vault-notes";
+import { quietFileName } from "../../../kit/quiet-marks";
 import { joinVaultPath, vaultDirname } from "../../../kit/vault-path";
+import { mailFields } from "./mail-fields";
 
 export interface CommandFlowDeps {
   app: App;
@@ -65,7 +67,7 @@ export function mailTargetFor(profile: MailProfile, path: string, frontmatter: R
 export function probeFor(app: App, profile: MailProfile): CommandProbe | null {
   const file = app.workspace.getActiveFile();
   if (!file || file.extension !== "md") return null;
-  const frontmatter = app.metadataCache.getFileCache(file)?.frontmatter ?? {};
+  const frontmatter = mailFields(app, file) ?? {};
   const target = mailTargetFor(profile, file.path, frontmatter);
   return target ? { profile, target, frontmatter } : null;
 }
@@ -80,7 +82,7 @@ export function commandProbe(app: App, profile: MailProfile, descriptor: Command
 async function loadNotes(app: App, profile: MailProfile, hashes: ZoneHashStore, withEmlProbe: boolean, withThreads: boolean): Promise<MailNoteRef[]> {
   const out: MailNoteRef[] = [];
   for (const f of app.vault.getMarkdownFiles()) {
-    const frontmatter = app.metadataCache.getFileCache(f)?.frontmatter ?? {};
+    const frontmatter = mailFields(app, f) ?? {};
     const id: unknown = frontmatter[profile.idField];
     if (typeof id !== "string" || id === "") continue;
     const eml = withEmlProbe ? await probeEml(app, profile, f.path, id) : undefined;
@@ -174,7 +176,7 @@ export async function buildContext(
 ): Promise<{ ok: true; ctx: CommandContext } | ContextFailure> {
   const { app } = deps;
   const profile = deps.profile();
-  const fileFrontmatter = file instanceof TFile ? app.metadataCache.getFileCache(file)?.frontmatter ?? {} : {};
+  const fileFrontmatter = file instanceof TFile ? mailFields(app, file) ?? {} : {};
   const noteTarget = file instanceof TFile ? mailTargetFor(profile, file.path, fileFrontmatter) : null;
   // Ein vault-weiter Befehl laeuft auch ohne Mail-Notiz: dann mit leerem Ziel, ohne Inhalt und ohne Frontmatter der aktiven Datei.
   const vaultOnly = noteTarget === null && descriptor.scope === "vault" && !descriptor.needs?.eml;
@@ -204,7 +206,9 @@ export async function buildContext(
     if (descriptor.needs.attachments) {
       for (const a of parsed.attachments.filter((x) => !x.inline)) {
         // Fuehrende Punkte wie im Kit (`attachment-targets`): versteckte Dateien indiziert Obsidian nicht, das Anlegen scheiterte.
-        const name = a.name.replace(/^\.+/, "_");
+        const plain = a.name.replace(/^\.+/, "_").trimEnd();
+        // Die Pfade liegen hier je Name: von gleichnamigen Anhaengen entscheidet der strengste.
+        const name = parsed.attachments.filter((x) => x.name === a.name).map((x) => quietFileName(plain, parsed.attachmentData.get(x.key) ?? new Uint8Array())).find((n) => n !== plain) ?? plain;
         const frei = await app.fileManager.getAvailablePathForAttachment(name, file.path);
         attachmentPaths.set(a.name, frei);
         // Weicht Obsidian auf "<stamm> 1" aus, liegt am blanken Namen bereits eine Datei. Deren
@@ -227,7 +231,7 @@ export async function buildContext(
       profile,
       target,
       frontmatter,
-      content: noteTarget && file instanceof TFile ? await app.vault.read(file) : "",
+      content: noteTarget && file instanceof TFile ? await noteText(app, file) : "",
       zoneHash: noteTarget ? deps.hashes.get(target.mailId) : null,
       linkFor: (id) => index.get(id) ?? null,
       attachmentPathFor: (name) => {

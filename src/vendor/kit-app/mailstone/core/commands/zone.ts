@@ -1,5 +1,6 @@
-// vendored from obsidian-kit@0.169.0, src/apps/mailstone/core/commands/zone.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-import { splitBody, zoneHash } from "../merge/fences";
+// vendored from obsidian-kit@0.171.1, src/apps/mailstone/core/commands/zone.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+import { splitBody } from "../merge/fences";
+import { zoneHash } from "../../../../kit/quiet-fields";
 
 /**
  * Der Zone-Hash, den ein NotePlan tragen soll, wenn das Kommando die Zone NICHT aendert:

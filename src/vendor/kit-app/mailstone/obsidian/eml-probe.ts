@@ -1,5 +1,6 @@
-// vendored from obsidian-kit@0.169.0, src/apps/mailstone/obsidian/eml-probe.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.1, src/apps/mailstone/obsidian/eml-probe.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { FileSystemAdapter, normalizePath, TFile, type App } from "obsidian";
+import { unquietValue } from "../../../kit/quiet-marks";
 import { desktopRequire } from "../../../kit-obsidian/desktop-require";
 import { emlPathFor } from "../core/commands/eml";
 import type { MailNoteRef } from "../core/commands/types";
@@ -71,5 +72,5 @@ export async function probeEml(app: App, profile: MailProfile, notePath: string,
   const block = end ? text.slice(0, end.index) : text;
   const found = messageIdFromHeader(new TextEncoder().encode(block));
   if (found === null) return { path, status: "unreadable" };
-  return { path, status: found === (normalizeMessageId(mailId) ?? mailId) ? "match" : "mismatch" };
+  return { path, status: found !== null && unquietValue(found) === (normalizeMessageId(mailId) ?? mailId) ? "match" : "mismatch" };
 }

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/obsidian/plugin-host.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.1, src/obsidian/plugin-host.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Schmaler Zugriff auf `app.plugins` (Welle 47, E4): installiert, aktiv, Manifest-Name, ab- und einschalten, neu laden. `app.plugins` steht nicht in `obsidian.d.ts` (undokumentiert, BRAT-erprobt):
 // vor jedem Zugriff ein Formcheck, Register zählen nur mit EIGENEN Schlüsseln (`__proto__`, `constructor`, `toString` sind nie installiert), Methoden werden vorher auf `function` geprüft.
 // Vorlage: settings-assistant `obsidian/plugin-host.ts` (selbst aus anysource-sideloader `installer.ts`). Weitere Leser: hypertext-exporter, diachronic, mailstone. Die `api` eines Plugins liest `readPluginApi`.
@@ -13,6 +13,7 @@
 //    wer ein Plugin kurz entlädt, um seine Datei zu schreiben, und wieder lädt (settings-assistant), speichert nicht. Eine stille Vorgabe träfe einen der beiden.
 //  - „aktiv“ = geladen ODER gespeichert (settings-assistant Spec § 12; anysource prüfte beim Neuladen nur „gespeichert“).
 import { errorMessage } from "../code-kit/error-message";
+import { nonEmptyUntrimmed } from "../code-kit/read-value";
 import { samePluginId } from "../kit/plugin-id";
 
 export interface InstalledPlugin { id: string; name: string; version: string }
@@ -49,15 +50,13 @@ function manifest(app: unknown, id: string): Bag | null {
   return bag(own(manager(app)?.manifests, id));
 }
 
-const text = (x: unknown, fallback: string): string => (typeof x === "string" && x !== "" ? x : fallback);
-
 export function installedPlugins(app: unknown): InstalledPlugin[] {
   const manifests = bag(manager(app)?.manifests);
   if (manifests === null) return [];
   const out: InstalledPlugin[] = [];
   for (const [id, value] of Object.entries(manifests)) {
     const m = bag(value);
-    if (m !== null) out.push({ id, name: text(m.name, id), version: text(m.version, "") });
+    if (m !== null) out.push({ id, name: nonEmptyUntrimmed(m.name) ?? id, version: nonEmptyUntrimmed(m.version) ?? "" });
   }
   return out;
 }
@@ -81,7 +80,7 @@ export function isPluginEnabled(app: unknown, id: string): boolean {
 
 /** Der Name aus dem Manifest, sonst die ID (eine unbekannte ID soll sichtbar bleiben). */
 export function pluginManifestName(app: unknown, id: string): string {
-  return text(manifest(app, id)?.name, id);
+  return nonEmptyUntrimmed(manifest(app, id)?.name) ?? id;
 }
 
 function refused(code: PluginSwitchErrorCode, message: string): PluginSwitchResult {

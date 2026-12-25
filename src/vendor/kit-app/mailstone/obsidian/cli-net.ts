@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/apps/mailstone/obsidian/cli-net.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.1, src/apps/mailstone/obsidian/cli-net.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // The actions of `mailstone:<name>` that talk to the mail server: the inbox list and the follow-ups (reading, EXAMINE, with a
 // fixed deadline) and the sync as a run. None of them sends a mail; no answer carries a password, an address of an account, a
 // host or the text a server sent with an error.

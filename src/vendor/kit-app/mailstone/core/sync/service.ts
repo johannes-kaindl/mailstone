@@ -1,13 +1,14 @@
-// vendored from obsidian-kit@0.169.0, src/apps/mailstone/core/sync/service.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.1, src/apps/mailstone/core/sync/service.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Ein Sync-Lauf pro Konto: eine Verbindung, EXAMINE auf den Allowlist-Ordner, UID-Abgleich
 // gegen den Vault-Index, Plaene ueber den PlanExecutor. Der Service kennt weder Vault noch
 // Obsidian (siehe scripts/check-pure.mjs) — Index, Pfade und Executor kommen als Deps.
 import { keywordNamesOf, markersFrom, type KeywordNames, type Markers } from "../mirror/markers";
+import { unquietValue } from "../../../../kit/quiet-marks";
 import type { Account } from "../settings";
 import { effectiveSaveAttachments, type MailProfile } from "../mirror/profile";
 import type { SocketTransport } from "../../../../code-kit/socket-transport";
 import { NetError } from "../../../../code-kit/socket-transport";
-import type { PlanExecutionResult, PlanExecutor } from "../mirror/execute";
+import type { HeldMove, PlanExecutionResult, PlanExecutor } from "../mirror/execute";
 import { notePathFor, usesNoteFolder, type AttachmentResolver, type AttachmentTargets } from "../mirror/attachments";
 import type { NotePlan } from "../mirror/plan";
 import { planSync, type MailIndex, type Placement } from "../mirror/apply";
@@ -74,6 +75,9 @@ export interface SyncDeps {
   folderName?: (segment: string) => string;
   /** Voreingestellte Namen der Schlagwoerter in der Oberflaechensprache; fehlt es, gilt die englische Liste. */
   keywordDefaults?: () => KeywordNames;
+  /** Die Umzuege, die auf den Nutzer warten (`obsidian/held-moves`), nach jedem Lauf, auch mit leerer Liste. `complete`: der Lauf konnte jede Mail
+   *  bestimmen, die Liste ist also die ganze. */
+  heldMoves?: (accountId: string, moves: readonly HeldMove[], complete: boolean) => void;
 }
 
 /** Optionen eines Laufs. */
@@ -258,8 +262,9 @@ export function createSyncService(deps: SyncDeps): SyncService {
         const deferredUids = new Set(unknownAll.slice(headerBudget));
         headerBudget -= unknownUids.length;
         if (unknownUids.length > 0) {
-          for (const [uid, mailId] of await session.uidFetchMessageIds(unknownUids)) {
-            if (mailId === null) continue; // ohne Message-ID-Header: ID entsteht erst beim Parsen
+          for (const [uid, header] of await session.uidFetchMessageIds(unknownUids)) {
+            if (header === null) continue; // ohne Message-ID-Header: ID entsteht erst beim Parsen
+            const mailId = unquietValue(header); // wie `parseEml`
             known.set(uid, mailId);
             deps.uidCache.remember(account.id, current, examined.uidValidity, uid, mailId);
           }
@@ -410,6 +415,7 @@ export function createSyncService(deps: SyncDeps): SyncService {
           placement,
           owns: (s: string) => ownsSource(tree, account.id, s),
           baseFolderOf: (s: string) => placeOf(s.slice(account.id.length + 1)).folder,
+          mirrors: tree.folders.map(placeOf),
           // Nur ein vollstaendiger Lauf darf aus „nicht mehr am alten Ort“ einen Umzug machen.
           ...(undetermined === 0 ? { locations: new Map([...seenIn].map(([id, list]) => [id, list.map(placeOf)])) } : {}),
         }
@@ -437,6 +443,8 @@ export function createSyncService(deps: SyncDeps): SyncService {
 
     const result = await deps.executor().execute(plans);
     const executedPlans = executed(plans, result);
+    const held = result.held ?? [];
+    deps.heldMoves?.(account.id, held.map((plan) => ({ plan, source: index.get(plan.mailId)?.source ?? null })), undetermined === 0);
     const relinked = await relinkOlderNotes(profile, executedPlans);
     const counts: SyncCounts = {
       created: result.created,
@@ -450,7 +458,9 @@ export function createSyncService(deps: SyncDeps): SyncService {
       marked: executedPlans.filter((p) => p.kind === "setMarkers").length,
     };
     for (const p of [...executedPlans, ...relinked.executed]) {
-      deps.events.emit("changed", { path: p.kind === "relocate" ? p.to : p.path, kind: p.kind, mailId: p.mailId });
+      const path = p.kind === "relocate" ? p.to : p.path;
+      // Bleibt die Mail liegen, stehen auch ihre Markierungen noch am alten Ort.
+      deps.events.emit("changed", { path: held.find((h) => h.to === path)?.path ?? path, kind: p.kind, mailId: p.mailId });
     }
     deps.events.emit("synced", { accountId: account.id, counts });
     return { ok: true, accountId: account.id, counts };
@@ -495,7 +505,7 @@ export function createSyncService(deps: SyncDeps): SyncService {
    *  die zurueckgegebenen Plaene dieselben Referenzen sind wie die uebergebenen; ein Executor
    *  darf sie klonen oder rekonstruieren. */
   function executed(plans: NotePlan[], result: PlanExecutionResult): NotePlan[] {
-    const blocked = new Set([...result.errors.map((f) => planKey(f.plan)), ...result.skipped.map(planKey)]);
+    const blocked = new Set([...result.errors.map((f) => planKey(f.plan)), ...result.skipped.map(planKey), ...(result.held ?? []).map(planKey)]);
     return plans.filter((p) => p.kind !== "skip" && !blocked.has(planKey(p)));
   }
 

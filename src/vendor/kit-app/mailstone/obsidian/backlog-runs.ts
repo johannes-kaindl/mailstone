@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/apps/mailstone/obsidian/backlog-runs.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.1, src/apps/mailstone/obsidian/backlog-runs.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Sicherung und Rueckweg von „Bestehende Mail-Notizen pseudonymisieren“: ein Schnappschuss je Lauf (Kit `run-snapshot`) unter dem Plugin-Ordner, jede
 // Notiz wird VOR dem Schreiben aufgenommen (blockweise, ein Manifest-Schreibvorgang je Block). Die Sicherung ist Klartext, das sagt die Vorschau. Zurueck geht es mit dem Dialog des Kits
 // (`restoreRunInteractive`), angeboten werden nur Notizen, die noch genau so aussehen, wie der Lauf sie hinterlassen hat (oder deren Lauf nie
@@ -6,6 +6,7 @@
 import type { App } from "obsidian";
 import { discardRun, listRuns, restoreRun, startRunSnapshot, type RunHandle, type RunInfo } from "../../../kit-obsidian/run-snapshot";
 import type { ConfirmOptions } from "../../../kit-obsidian/confirm";
+import { noteNameList } from "../../../kit/note-name-list";
 import { openRunRestoreModal, restoreRunInteractive, type RunRestoreRow } from "../../../kit-obsidian/run-restore-modal";
 import type { BusyGuard } from "../../../code-kit/busy-guard";
 import { getLang, t } from "../../../code-kit/i18n";
@@ -49,17 +50,23 @@ export function createBacklogSnapshot(app: App, pluginId: string, hashes: readon
 
 const OFFERED: ReadonlySet<string> = new Set(["restore", "unverified"]);
 
-/** Der juengste Lauf, an dem sich noch etwas zuruecknehmen laesst. `skip` sind Laeufe, die diese Sitzung zuruecksetzt (abgebrochen, ohne dass
- *  etwas angehakt war); bleibt sonst keiner, ist der juengste von ihnen doch wieder dran. Liest nur. */
-export async function findBacklogRunToUndo(app: App, pluginId: string, skip: ReadonlySet<string> = new Set()): Promise<RunInfo | null> {
+/** `locked`: die Notizen eines Laufs, von dem sich nichts mehr zuruecknehmen laesst; leer, sobald eine angeboten wird. */
+interface RunToUndo { run: RunInfo; locked: string[] }
+
+/** Der juengste Lauf, der nicht schon ganz zurueckgenommen ist. `skip` sind Laeufe, die diese Sitzung zuruecksetzt (abgebrochen, ohne dass
+ *  etwas angehakt war, oder ganz gesperrt); bleibt sonst keiner, ist der juengste von ihnen doch wieder dran. Liest nur. */
+async function findBacklogRunToUndo(app: App, pluginId: string, skip: ReadonlySet<string>): Promise<RunToUndo | null> {
   const { runs } = await listRuns(app, { pluginId });
-  let skipped: RunInfo | null = null;
+  let skipped: RunToUndo | null = null;
   for (const run of runs) {
     if (run.manifest.origin !== BACKLOG_ORIGIN) continue;
-    const { steps } = await restoreRun(app, { pluginId, id: run.id, dryRun: true });
-    if (!steps.some((s) => OFFERED.has(s.decision))) continue;
-    if (!skip.has(run.id)) return run;
-    skipped ??= run;
+    const { steps, failed } = await restoreRun(app, { pluginId, id: run.id, dryRun: true });
+    // Was sich gerade nicht pruefen laesst (die Datei ist gesperrt), ist nicht erledigt: sonst kaeme stumm der aeltere Lauf dran.
+    const open = [...steps.filter((s) => s.decision !== "done"), ...failed.map((f) => ({ path: f.path, decision: "failed" }))];
+    if (open.length === 0) continue;
+    const found = { run, locked: open.some((s) => OFFERED.has(s.decision)) ? [] : open.map((s) => s.path) };
+    if (!skip.has(run.id)) return found;
+    skipped ??= found;
   }
   return skipped;
 }
@@ -88,19 +95,32 @@ export async function runBacklogUndo(deps: BacklogUndoDeps): Promise<void> {
   if (!deps.busy.tryAcquire()) { deps.notify.error("error.command.busy"); return; }
   try {
     const skipped = deps.skippedRuns ?? new Set<string>();
-    const run = await findBacklogRunToUndo(deps.app, deps.pluginId, skipped);
-    if (!run) { deps.notify.info("backlog.undo.none"); return; }
+    let found = await findBacklogRunToUndo(deps.app, deps.pluginId, skipped);
+    // Laeufe, an denen nichts mehr zurueckgeht: ihre Notizen nennen, statt stumm den aelteren anzubieten.
+    const locked = new Map<string, string[]>();
+    while (found && found.locked.length > 0 && !locked.has(found.run.id)) {
+      locked.set(found.run.id, found.locked);
+      skipped.add(found.run.id);
+      found = await findBacklogRunToUndo(deps.app, deps.pluginId, skipped);
+    }
+    if (locked.size > 0) {
+      deps.notify.error("backlog.undo.changed", noteNameList([...new Set([...locked.values()].flat())], (n) => t("import.preview.more", n)));
+      if (found && !locked.has(found.run.id)) deps.notify.info("backlog.undo.older");
+      return;
+    }
+    if (!found) { deps.notify.info("backlog.undo.none"); return; }
+    const { run } = found;
     const lang = getLang() === "de" ? "de" : "en";
     // Nicht angebotene Zeilen stehen gesperrt mit im Dialog (Kit-Zustand „blocked“, ohne Haken); der Text nennt die Gruende dieses Laufs.
     const ask = deps.confirm ?? ((rows: RunRestoreRow[]) => openRunRestoreModal(deps.app, rows, { strings: { lang, state: { blocked: t("backlog.undo.locked") } } }));
-    let notOffered = 0;
+    let notOffered: string[] = [];
     /** Abgebrochen, und von Haus aus war nichts angehakt: dieser Lauf soll den aelteren nicht verdecken. */
     let nothingTicked = false;
     const outcome = await restoreRunInteractive(deps.app, {
       pluginId: deps.pluginId, id: run.id, keep: keepUserRuns, notify: false, strings: { lang },
       confirm: async (rows) => {
         const offered = new Set(rows.filter((r) => OFFERED.has(r.decision)).map((r) => r.path));
-        notOffered = rows.length - offered.size;
+        notOffered = rows.map((r) => r.path).filter((path) => !offered.has(path));
         const chosen = await ask(rows.map((r) => (offered.has(r.path) ? r : { path: r.path, decision: "blocked" as const, checked: false })));
         nothingTicked = chosen === null && !rows.some((r) => offered.has(r.path) && r.checked);
         // Die Antwort zaehlt nur fuer angebotene Zeilen: eine gesperrte wird nie ueberschrieben.
@@ -112,7 +132,7 @@ export async function runBacklogUndo(deps: BacklogUndoDeps): Promise<void> {
       if (outcome.status === "cancelled" && nothingTicked) {
         skipped.add(run.id);
         const older = await findBacklogRunToUndo(deps.app, deps.pluginId, skipped);
-        if (older && older.id !== run.id) deps.notify.info("backlog.undo.older");
+        if (older && older.run.id !== run.id) deps.notify.info("backlog.undo.older");
       }
       return;
     }
@@ -123,8 +143,11 @@ export async function runBacklogUndo(deps: BacklogUndoDeps): Promise<void> {
       else deps.hashes.set(h.mailId, h.before);
     }
     deps.notify.info("backlog.undo.done", outcome.restored.length);
-    const left = notOffered + outcome.refused.length + outcome.failed.length + outcome.skipped.length;
-    if (left > 0) deps.notify.error("backlog.undo.left", left);
+    const failed = new Set(outcome.failed.map((f) => f.path));
+    const left = [...new Set([...notOffered, ...outcome.refused.map((r) => r.path), ...outcome.skipped])].filter((path) => !failed.has(path));
+    if (left.length > 0) deps.notify.error("backlog.undo.left", noteNameList(left, (n) => t("import.preview.more", n)));
+    // Der Grund steht nur hier: der Kit-Dialog meldet mit `notify: false` nichts.
+    if (outcome.failed.length > 0) deps.notify.error(outcome.failed.length === 1 ? "import.undo.failed.one" : "import.undo.failed.many", outcome.failed.length, outcome.failed[0]!.message);
   } finally {
     try {
       await deps.save();

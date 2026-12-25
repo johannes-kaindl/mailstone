@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/apps/mailstone/core/commands/thread-entry.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.1, src/apps/mailstone/core/commands/thread-entry.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { fmKeyFor, type MailProfile } from "../mirror/profile";
 import type { ThreadEntry } from "../thread/group";
 import { noteSubject, tokenPatternProblem } from "../thread/token";

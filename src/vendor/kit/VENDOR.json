@@ -1,7 +1,7 @@
 {
   "source": "obsidian-kit",
-  "version": "0.169.0",
-  "sha": "2ca6f17",
-  "vendored": "image-generation-api.ts, link-sources.ts, tasknotes-source.ts, frontmatter.ts, frontmatter-patch.ts, vault-path.ts, pseudonymizer-source.ts, image-gen-provider.ts, ocr-provider.ts, describe-provider.ts, link-target.ts, vault-crews-source.ts, filename-sanitizer-source.ts, plugin-id.ts, vault-write-guard.ts, block-writer.ts, note-edit.ts, link-retarget.ts, drawpad-provider.ts, calendar-notes-source.ts, caller-grants.ts, output-target.ts, shared-settings.ts, socket-transport.ts, tasknotes-provider.ts, tool-provider.ts, pseudonymize-mode.ts, schema-i18n.ts, command-i18n.ts, note-folder-plan.ts, note-fields.ts",
+  "version": "0.171.1",
+  "sha": "f86e68a",
+  "vendored": "image-generation-api.ts, link-sources.ts, tasknotes-source.ts, frontmatter.ts, frontmatter-patch.ts, vault-path.ts, pseudonymizer-source.ts, image-gen-provider.ts, ocr-provider.ts, describe-provider.ts, link-target.ts, vault-crews-source.ts, filename-sanitizer-source.ts, plugin-id.ts, vault-write-guard.ts, block-writer.ts, note-edit.ts, link-retarget.ts, drawpad-provider.ts, calendar-notes-source.ts, caller-grants.ts, output-target.ts, shared-settings.ts, socket-transport.ts, tasknotes-provider.ts, tool-provider.ts, pseudonymize-mode.ts, schema-i18n.ts, command-i18n.ts, note-folder-plan.ts, note-fields.ts, edit-confirmed.ts, editor-write.ts, marked-path.ts, note-name-list.ts, quiet-code.ts, quiet-fields.ts, quiet-marks.ts, strict-text.ts",
   "license": "AGPL-3.0-or-later"
 }

@@ -22,7 +22,7 @@ describe("MailstonePlugin (Verdrahtung)", () => {
   it("mountet die Kit-App beim Laden: Befehle, Einstellungs-Tab, Naht für Verbraucher und Treiber", async () => {
     const plugin = await loaded();
     expect((plugin as unknown as { commands: { id: string }[] }).commands.map((c) => c.id)).toEqual([
-      "sync-mailbox", "check-waiting-mails", "mail-showFollowUps", "open-cockpit", "mail-rerender", "mail-relink", "mail-linkEml", "mail-recomputeThreads", "mail-alignThreadFields",
+      "sync-mailbox", "check-waiting-mails", "move-relocated-mails", "mail-showFollowUps", "open-cockpit", "mail-rerender", "mail-relink", "mail-linkEml", "mail-recomputeThreads", "mail-alignThreadFields",
       "mail-stopFollowing", "mail-resumeFollowing", "mail-extractAttachment", "mail-replyExternal", "mail-createTask", "mail-removeEml", "import-eml-folder", "pseudonymize-existing-mails", "undo-pseudonymize-existing-mails", "discard-pseudonymize-backups", "undo-eml-import", "send-test-mail",
     ]);
     expect((plugin as unknown as { settingTabs: unknown[] }).settingTabs).toHaveLength(1);

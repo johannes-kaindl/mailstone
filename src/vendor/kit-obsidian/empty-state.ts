@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/obsidian/empty-state.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.1, src/obsidian/empty-state.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Der Leerzustand nach UI-STANDARD §8: Klasse `<präfix>-empty`, ein kurzer Text, optional genau ein `mod-cta` als nächster Schritt. Ein Absatz
  *  „Konfiguriere …“ ohne Knopf lässt den Nutzer stehen. Das CSS zur Klasse bleibt beim Plugin.
  *

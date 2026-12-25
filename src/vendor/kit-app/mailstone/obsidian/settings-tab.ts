@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/apps/mailstone/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.1, src/apps/mailstone/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import {
   Notice,
   Platform,
@@ -308,20 +308,11 @@ export class MailstoneSettingTab extends PluginSettingTab {
     setting.addButton((b) => b.setButtonText(t("settings.account.edit")).onClick(() => this.openEditModal(account.id)));
   }
 
-  /** Das Konto kommt frisch aus den Einstellungen: die gezeichnete Zeile haelt noch das Objekt von vor einer Passwort-Eingabe, und Speichern setzte sonst
-   *  die alte Verknuepfung wieder ein (Passwort getippt, Escape, erneut bearbeitet). */
+  /** Das Konto kommt frisch aus den Einstellungen: die gezeichnete Zeile haelt vielleicht noch ein aelteres Objekt. */
   private openEditModal(id: string): void {
     const account = this.host.settings.accounts.find((a) => a.id === id);
     if (!account) { this.update(); return; }
-    const onSecretId = (secretId: string): void => {
-      this.host.settings.accounts = this.host.settings.accounts.map((a) => {
-        if (a.id !== account.id) return a;
-        const { previousSecretId: _dropped, ...rest } = a;
-        return { ...rest, secretId };
-      });
-      void this.host.saveSettings();
-    };
-    new AccountModal(this.app, account, { secrets: this.host.secrets, secretId: accountSecretId(this.host.settings, account), transport: () => this.host.transport(), followFieldWorks: () => effectiveFollowField(this.host.settings.profile) !== "", onSecretId }, (updated) => {
+    new AccountModal(this.app, account, { secrets: this.host.secrets, secretId: () => accountSecretId(this.host.settings, account), transport: () => this.host.transport(), followFieldWorks: () => effectiveFollowField(this.host.settings.profile) !== "" }, (updated) => {
       this.host.settings.accounts = this.host.settings.accounts.map((a) => (a.id === updated.id ? updated : a));
       void this.host.saveSettings();
       this.update();
@@ -341,18 +332,16 @@ export class MailstoneSettingTab extends PluginSettingTab {
     const id = `account-${crypto.randomUUID().slice(0, 8)}`;
     const draft = newAccount(id);
     draft.label = "";
-    const secretId = accountSecretId(this.host.settings, draft);
-    draft.secretId = secretId;
-    // Ein abgebrochenes neues Konto hinterlaesst keinen Schluesselbund-Eintrag.
-    const onDiscard = (): void => { this.dropSecret(secretId); };
-    new AccountModal(this.app, draft, { secrets: this.host.secrets, secretId, onDiscard, transport: () => this.host.transport(), followFieldWorks: () => effectiveFollowField(this.host.settings.profile) !== "" }, (saved) => {
+    const secretId = (): string => accountSecretId(this.host.settings, draft);
+    draft.secretId = secretId();
+    new AccountModal(this.app, draft, { secrets: this.host.secrets, secretId, transport: () => this.host.transport(), followFieldWorks: () => effectiveFollowField(this.host.settings.profile) !== "" }, (saved) => {
       this.host.settings.accounts = [...this.host.settings.accounts, saved];
       void this.host.saveSettings();
       this.update();
     }).open();
   }
 
-  /** Best effort: ein Fehlschlag beim Aufraeumen verhindert weder das Entfernen noch das Schliessen. */
+  /** Best effort: ein Fehlschlag beim Aufraeumen verhindert das Entfernen nicht. */
   private dropSecret(id: string): void {
     try {
       this.host.secrets.delete(id);

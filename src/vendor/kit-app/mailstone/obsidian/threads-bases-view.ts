@@ -1,20 +1,22 @@
-// vendored from obsidian-kit@0.169.0, src/apps/mailstone/obsidian/threads-bases-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.1, src/apps/mailstone/obsidian/threads-bases-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /* Die Bases-Ansicht „Vorgänge“ (A4): eine Zeile je Vorgang. Eine reine `.base` mit `groupBy` zeigt je Gruppe alle Eintraege,
  * keine zusammengefasste Zeile. Die Base bestimmt, WELCHE Vorgaenge erscheinen (die ihrer Eintraege); gezaehlt und
  * bewertet wird ueber alle Mail-Notizen des Vaults, sonst faelschte ein Filter „nur eingehend“ Zahl und Zustand.
  * Sortierung, Gruppierung und Spaltenwahl der Base wirken hier nicht. `registerBasesView` ohne Feature-Check wie in
  * koda-agent (`minAppVersion` 1.15.1). */
-import { BasesView, Notice, TFile, type App, type Plugin, type QueryController } from "obsidian";
+import { BasesView, Notice, type App, type Plugin, type QueryController } from "obsidian";
 import { openNote } from "../../../kit-obsidian/open-note";
 import { renderEmptyState } from "../../../kit-obsidian/empty-state";
 import { resolveLinkTarget } from "../../../kit-obsidian/resolve-link";
 import { localDate } from "../../../code-kit/local-stamp";
 import { t } from "../../../code-kit/i18n";
+import { noteName } from "../../../code-kit/rel-path";
 import { stringOr } from "../../../code-kit/read-value";
 import { fmKeyFor, type MailProfile } from "../core/mirror/profile";
 import { effectiveThreadField } from "../core/thread/field";
 import { noteSubject } from "../core/thread/token";
 import { threadRows, type ThreadMail, type ThreadRow } from "../core/view/threads-vm";
+import { mailFields } from "./mail-fields";
 
 export const THREADS_BASES_VIEW = "mailstone-threads";
 
@@ -23,7 +25,7 @@ function threadMails(app: App, profile: MailProfile, field: string): Map<string,
   const out = new Map<string, ThreadMail>();
   const keys = { date: fmKeyFor(profile, "date"), time: fmKeyFor(profile, "time"), direction: fmKeyFor(profile, "richtung") };
   for (const file of app.vault.getMarkdownFiles()) {
-    const fm: Record<string, unknown> = app.metadataCache.getFileCache(file)?.frontmatter ?? {};
+    const fm: Record<string, unknown> = mailFields(app, file) ?? {};
     if (stringOr(fm[profile.idField], "") === "") continue;
     const read = (key: string | null): string => (key === null ? "" : stringOr(fm[key], ""));
     const value = stringOr(fm[field], "").trim();
@@ -88,11 +90,11 @@ class ThreadsBasesView extends BasesView {
   private paintRow(row: ThreadRow): void {
     // Ein echter Knopf: Tab, Eingabe und Leertaste ohne eigene Tastenbehandlung.
     const button = this.root.createEl("button", { cls: "mailstone-threads-row", attr: { type: "button" } });
-    button.createSpan({ cls: "mailstone-threads-subject", text: row.subject || row.rootPath.replace(/^.*\//, "").replace(/\.md$/, "") });
+    button.createSpan({ cls: "mailstone-threads-subject", text: row.subject || noteName(row.rootPath) });
     button.createSpan({ cls: "mailstone-threads-meta", text: metaText(row) });
     const open = (event: MouseEvent): void => {
-      const file = this.app.vault.getAbstractFileByPath(row.rootPath);
-      if (!(file instanceof TFile)) return;
+      const file = this.app.vault.getFileByPath(row.rootPath);
+      if (!file) return;
       void openNote(this.app, file, { event }).then((r) => { if (!r.ok && r.reason === "failed") new Notice(r.message); });
     };
     button.addEventListener("click", open);

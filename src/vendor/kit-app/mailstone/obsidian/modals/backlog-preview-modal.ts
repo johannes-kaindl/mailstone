@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/apps/mailstone/obsidian/modals/backlog-preview-modal.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.1, src/apps/mailstone/obsidian/modals/backlog-preview-modal.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die Vorschau vor dem Pseudonymisieren des Bestands: eine Plan-Karte (Kit `plan-card`) mit „wird pseudonymisiert“, „braucht Pruefung“, „Original wird
 // vom Server geholt“, den Notizen ohne Pruefsumme, Uebersprungenem je Grund und Fehlern, darueber was der Lauf NICHT anfasst; darunter Abbrechen und Pseudonymisieren nach der Confirm-Grammatik (UI-STANDARD § 2).
 import { ButtonComponent, Modal, type App } from "obsidian";

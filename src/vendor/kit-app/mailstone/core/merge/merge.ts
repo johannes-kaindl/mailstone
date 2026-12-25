@@ -1,8 +1,9 @@
-// vendored from obsidian-kit@0.169.0, src/apps/mailstone/core/merge/merge.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.1, src/apps/mailstone/core/merge/merge.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { parseFrontmatter, serializeFrontmatter, type FmValue } from "../../../../kit/frontmatter";
 import { patchFrontmatter, type FmLiteral, type FrontmatterPatchResult } from "../../../../kit/frontmatter-patch";
 import type { FmVal } from "../mirror/profile";
-import { splitBody, wrapBlock, zoneHash } from "./fences";
+import { splitBody, wrapBlock } from "./fences";
+import { matchesZoneHash, quietFields, zoneHash } from "../../../../kit/quiet-fields";
 import { detectEol } from "../../../../code-kit/text-window";
 
 export type MergeErrorCode = "fences-missing" | "zone-edited" | "frontmatter-unparseable";
@@ -55,7 +56,9 @@ export function newNote(
     data[k] = typeof v === "boolean" && !Object.hasOwn(derived, k) ? v : toFm(v);
     order.push(k);
   }
-  return { content: `${fmBlock(data, order)}\n${userHead}${wrapBlock(block)}\n`, zoneHash: zoneHash(block) };
+  // Was aus der Mail kommt (auch ueber Links und geerbte Felder), wertet kein anderes Plugin aus; ein Anlage-Wert der Person bleibt, wie sie ihn schrieb.
+  const content = quietFields(`${fmBlock(data, order)}\n${userHead}${wrapBlock(block)}\n`, Object.keys({ ...extra, ...derived }));
+  return { content, zoneHash: zoneHash(block) };
 }
 
 // --- Frontmatter in-place ----------------------------------------------------------
@@ -91,12 +94,13 @@ export function mergeNote(input: MergeInput): MergeResult {
   const { block } = splitBody(existingFm.body);
   if (block === null) return { ok: false, code: "fences-missing" };
   // Mehrere Werte, durch Leerzeichen getrennt: zwei Geraete hatten verschiedene Stempel (`reloadSettings`); jeder stammt von einem Schreiben des Plugins.
-  if (input.expectedZoneHash !== null && !input.expectedZoneHash.split(" ").includes(zoneHash(block))) {
+  if (input.expectedZoneHash !== null && !matchesZoneHash(block, input.expectedZoneHash.split(" "))) {
     return { ok: false, code: "zone-edited" };
   }
   if (!patched.ok) return { ok: false, code: "frontmatter-unparseable" };
 
-  const candidate = assemble(patched.content, input.existing, input.block);
+  const built = (head: string): string => quietFields(assemble(head, input.existing, input.block), Object.keys(set));
+  const candidate = built(patched.content);
   // Vergleichsfassung: fluechtige Keys, die es schon gibt, auf ihrem BESTEHENDEN Wert
   // halten. Nur wenn sich sonst etwas unterscheidet, wird geschrieben.
   const present = new Set(existingFm.order);
@@ -107,7 +111,7 @@ export function mergeNote(input: MergeInput): MergeResult {
     for (const k of skip) delete stable[k];
     const p = patchFrontmatter(input.existing, { set: stable, create: true, protect: [] });
     if (!p.ok) return { ok: false, code: "frontmatter-unparseable" };
-    probe = assemble(p.content, input.existing, input.block);
+    probe = built(p.content);
   }
   if (probe === input.existing) {
     return { ok: true, content: input.existing, changed: false, zoneHash: zoneHash(input.block) };
@@ -118,10 +122,12 @@ export function mergeNote(input: MergeInput): MergeResult {
 /** Die Gruende des Kits (`unparseable`, `block-scalar`, `invalid-key`, `invalid-value`, `protected`) heissen hier alle
  *  `frontmatter-unparseable`: der Aufrufer faellt auf die API zurueck bzw. ueberspringt die Notiz (`plan.ts`). `protected`
  *  ist mit `protect: []` unerreichbar. */
-function fromPatch(r: FrontmatterPatchResult):
+function fromPatch(r: FrontmatterPatchResult, existing: string, written: readonly string[]):
   | { ok: true; content: string; changed: boolean }
   | { ok: false; code: MergeErrorCode } {
-  return r.ok ? { ok: true, content: r.content, changed: r.changed } : { ok: false, code: "frontmatter-unparseable" };
+  if (!r.ok) return { ok: false, code: "frontmatter-unparseable" };
+  const content = quietFields(r.content, written);
+  return { ok: true, content, changed: r.changed && content !== existing };
 }
 
 function toFmValues(values: Record<string, FmVal>): Record<string, FmValue> {
@@ -152,7 +158,7 @@ function toFmValues(values: Record<string, FmVal>): Record<string, FmValue> {
 export function setFrontmatterField(input: { existing: string; key: string; value: FmVal }):
   | { ok: true; content: string; changed: boolean }
   | { ok: false; code: MergeErrorCode } {
-  return fromPatch(patchFrontmatter(input.existing, { set: toFmValues({ [input.key]: input.value }), create: true, protect: [] }));
+  return fromPatch(patchFrontmatter(input.existing, { set: toFmValues({ [input.key]: input.value }), create: true, protect: [] }), input.existing, [input.key]);
 }
 
 /**
@@ -178,7 +184,7 @@ export function setFrontmatterFields(input: {
     if (Object.hasOwn(set, k)) return { ok: false, code: "frontmatter-unparseable" };
     set[k] = { literal };
   }
-  return fromPatch(patchFrontmatter(input.existing, { set, create: true, protect: [], ...(input.remove ? { remove: input.remove } : {}) }));
+  return fromPatch(patchFrontmatter(input.existing, { set, create: true, protect: [], ...(input.remove ? { remove: input.remove } : {}) }), input.existing, Object.keys(input.values));
 }
 
 /**
@@ -197,5 +203,5 @@ export function setFrontmatterFields(input: {
 export function mergeFrontmatterOnly(input: { existing: string; values: Record<string, FmVal> }):
   | { ok: true; content: string; changed: boolean }
   | { ok: false; code: MergeErrorCode } {
-  return fromPatch(patchFrontmatter(input.existing, { set: toFmValues(input.values), onlyExisting: true, protect: [] }));
+  return fromPatch(patchFrontmatter(input.existing, { set: toFmValues(input.values), onlyExisting: true, protect: [] }), input.existing, Object.keys(input.values));
 }

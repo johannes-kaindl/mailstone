@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/apps/mailstone/core/mirror/plan.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.1, src/apps/mailstone/core/mirror/plan.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { ParsedMail } from "../../../../code-kit/eml-parse";
 import { buildDerivedFrontmatter } from "../render/frontmatter";
 import { renderMessageBlock } from "../render/body";
@@ -12,6 +12,17 @@ import { applyAttachmentTargets, noteFolderTargets, usesNoteFolder, type Attachm
 import { planNoteFolder, type NoteFolderLookup } from "../../../../kit/note-folder-plan";
 import { foldCase } from "../../../../code-kit/fold-case";
 import { vaultDirname } from "../../../../kit/vault-path";
+
+/** Das Feld einer Notiz, die gerade umzieht: ihr Pfad am Ziel. Geschrieben, bevor die erste Datei zieht, und erst entfernt, wenn alles am Ziel liegt. Nur daran
+ *  ist nach einem Abbruch (gesperrte Datei, Obsidian endet unterwegs oder bei offener Link-Frage) zu erkennen, dass Mailstone die Notiz dorthin gelegt hat und
+ *  nicht die Person, und welche Dateien am Ziel schon zu ihr gehoeren, solange sie selbst noch am alten Ort liegt. Kein verwaltetes Feld: ein Neu-Rendern laesst
+ *  es stehen. */
+export const MAIL_MOVING_KEY = "mail_moving";
+
+/** Die Mail liegt jetzt in einem anderen gespiegelten Serverordner: Herkunft (`source`) und Zustand `live` werden gesetzt, die
+ *  Notiz (und ihre `.eml`) zieht nach `to`. `to === path`: die Notiz bleibt liegen (der Nutzer hat sie selbst verschoben, oder ein Umzug blieb unterwegs
+ *  stecken: dann ist `was` ihr Ort davor, und `eml` und `files` folgen ihr noch). */
+export type RelocatePlan = { kind: "relocate"; path: string; to: string; was?: string; /** Der Notizordner am alten Ort und sein `.eml`-Ordner (Unterordner zuerst): leer geworden, gehen sie weg. */ ownFolders?: string[]; eml: { from: string; to: string } | null; /** Uebrige Dateien des Notizordners (Anhaenge), nur wenn die Notiz ihren eigenen Ordner hat. */ files?: { from: string; to: string }[]; mailId: string; source: string; sourceField: string; stateField: string };
 
 export type NotePlan =
   | { kind: "create"; path: string; /** null = keine .eml schreiben (`profile.saveEml: false`). */ emlPath: string | null; content: string; eml: Uint8Array; mailId: string; zoneHash: string;
@@ -42,10 +53,10 @@ export type NotePlan =
       reason: "unchanged" | "fences-missing" | "zone-edited" | "frontmatter-unparseable" | "missing-target" | "content-changed" | "source-changed" | "target-exists" | "duplicate-in-folder";
     }
   | { kind: "setState"; path: string; mailId: string; state: "live" | "detached"; stateField: string }
-  /** Die Mail liegt jetzt in einem anderen gespiegelten Serverordner: Herkunft (`source`) und Zustand `live` werden gesetzt, die
-   *  Notiz (und ihre `.eml`) zieht nach `to`. `to === path`: die Notiz bleibt liegen (der Nutzer hat sie selbst verschoben). */
   | { kind: "setMarkers"; path: string; mailId: string; values: Record<string, FmVal> }
-  | { kind: "relocate"; path: string; to: string; eml: { from: string; to: string } | null; /** Uebrige Dateien des Notizordners (Anhaenge), nur wenn die Notiz ihren eigenen Ordner hat. */ files?: { from: string; to: string }[]; mailId: string; source: string; sourceField: string; stateField: string };
+  /** Nimmt ein uebrig gebliebenes `mail_moving` weg: die Notiz ist nie gezogen, oder die Person hat sie danach selbst einsortiert. */
+  | { kind: "endMove"; path: string; mailId: string }
+  | RelocatePlan;
 
 export interface ExistingNote {
   path: string;

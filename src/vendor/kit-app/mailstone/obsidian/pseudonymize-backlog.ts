@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/apps/mailstone/obsidian/pseudonymize-backlog.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.1, src/apps/mailstone/obsidian/pseudonymize-backlog.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // „Bestehende Mail-Notizen pseudonymisieren“: der Stapel ueber den Bestand (Notizen aus der Zeit vor dem Schalter). Je Notiz derselbe Weg wie „Notiz aus dem
 // Original neu aufbauen“ (`RERENDER_COMMAND`), mit dem Pseudonymizer dazwischen; die Schleife ist der Kit-Stapel (`pseudonymizer-batch`).
 //
@@ -29,13 +29,18 @@ import { mergeNote, type MergeErrorCode } from "../core/merge/merge";
 import type { ParsedMail } from "../../../code-kit/eml-parse";
 import type { NotePlan } from "../core/mirror/plan";
 import { managedKeys, type MailProfile } from "../core/mirror/profile";
+import type { Originals } from "../core/originals/fetch-original";
 import type { OriginalFacts } from "../core/transform/original-facts";
 import { applyTransformResult, transformRequestFor } from "../core/transform/transform-mail";
 import { createBacklogSnapshot, type BacklogHash, type BacklogSnapshot } from "./backlog-runs";
 import { loadRawOriginal, mailTargetFor, type CommandFlowDeps } from "./command-flow";
 import type { Notifier } from "./notifier";
 import { backlogStopText } from "./transform-text";
-import { findMailNotes, vaultPlanExecutor, type ZoneHashStore } from "./vault-notes";
+import { findMailNotes, noteText, vaultPlanExecutor, type ZoneHashStore } from "./vault-notes";
+import { flushNote } from "../../../kit-obsidian/note-flush";
+import { sameNoteText } from "../../../kit/note-edit";
+import { noteNameList } from "../../../kit/note-name-list";
+import { mailFields } from "./mail-fields";
 
 /** Nach so vielen Fehlschlaegen in Folge wird der Server in diesem Durchgang nicht mehr gefragt: sonst meldet sich ein Lauf ueber den Bestand hundertfach
  *  an einem toten Server an (oder mit einem falschen Passwort, bis das Konto gesperrt ist). */
@@ -82,8 +87,9 @@ export interface BacklogDeps {
   hashes: ZoneHashStore & { delete(mailId: string): void };
   now: () => Date;
   port: PseudonymizePort;
-  /** Das Original vom Server, mit einem EIGENEN Busy-Guard (den des Plugins haelt der Lauf selbst). Fehlt am Mobilgeraet. */
-  fetchOriginal?: CommandFlowDeps["fetchOriginal"];
+  /** Der Zugang zu den Originalen auf dem Server, einer je Durchgang, mit einem EIGENEN Busy-Guard (den des Plugins haelt der Lauf selbst).
+   *  Fehlt am Mobilgeraet. */
+  openOriginals?: () => Originals;
   /** Der Guard des Plugins, ueber den ganzen Lauf gehalten, auch waehrend der Rueckfragen. */
   busy: BusyGuard;
   /** Die Wartenden dieser Sitzung (Pfade); „Wartende Mails pruefen“ nimmt sie mit. */
@@ -107,7 +113,7 @@ function candidates(app: App, profile: MailProfile, only?: ReadonlySet<string>):
   const out: Candidate[] = [];
   for (const file of app.vault.getMarkdownFiles()) {
     if (only && !only.has(file.path)) continue;
-    const frontmatter = app.metadataCache.getFileCache(file)?.frontmatter ?? {};
+    const frontmatter = mailFields(app, file) ?? {};
     const target = mailTargetFor(profile, file.path, frontmatter);
     if (target) out.push({ file, target, frontmatter });
   }
@@ -141,7 +147,7 @@ async function decide(deps: BacklogDeps, profile: MailProfile, item: Item, resul
     profile,
     target: candidate.target,
     frontmatter: candidate.frontmatter,
-    content: await deps.app.vault.read(candidate.file),
+    content: await noteText(deps.app, candidate.file),
     zoneHash: item.zoneHash,
     linkFor: (id) => links.get(id)?.path.replace(/\.md$/, "") ?? null,
     attachmentPathFor: () => { throw new Error("mail.rerender writes no attachments"); },
@@ -175,8 +181,8 @@ async function writeBlock(deps: BacklogDeps, snapshot: BacklogSnapshot, block: r
   for (const w of block) {
     // Seit der Entscheidung geaendert: nicht anfassen und nicht in die Sicherung nehmen (das Zuruecknehmen boete sie sonst an).
     const file = app.vault.getFileByPath(w.path);
-    const current = file ? await app.vault.read(file).catch(() => null) : null;
-    if (current === null || (w.plan.expectedContent !== undefined && current !== w.plan.expectedContent)) tally.skipped.push({ path: w.path, reason: "content-changed" });
+    const current = file ? await noteText(app, file).catch(() => null) : null;
+    if (current === null || (w.plan.expectedContent !== undefined && !sameNoteText(current, w.plan.expectedContent))) tally.skipped.push({ path: w.path, reason: "content-changed" });
     else ready.push(w);
   }
   if (ready.length === 0) return;
@@ -223,9 +229,9 @@ async function pass(
   progress.signal.addEventListener("abort", onCancel);
 
   let serverFailures = 0;
-  const fetch = deps.fetchOriginal;
-  const counted: CommandFlowDeps["fetchOriginal"] = fetch && (async (req) => {
-    const r = await fetch(req);
+  const originals = deps.openOriginals?.();
+  const counted: CommandFlowDeps["fetchOriginal"] = originals && (async (req) => {
+    const r = await originals.load(req);
     // „Nicht gefunden“ ist eine Antwort des Servers, kein Fehlschlag.
     serverFailures = r.ok || r.code === "original-not-found" || r.code === "original-unsearchable" ? 0 : serverFailures + 1;
     return r;
@@ -238,10 +244,18 @@ async function pass(
       progress.step(seen++);
       const path = candidate.file.path;
       let item: Item;
+      // Traegt der offene Editor einen Text, den die Platte nicht hat (das Sichern eines frueheren Laufs scheiterte), kaeme sonst „nichts zu ersetzen“ heraus,
+      // waehrend in der Datei noch Klartext steht.
+      try {
+        await flushNote(app, path);
+      } catch {
+        tally.errors.push({ path, reason: "write-failed" });
+        continue;
+      }
       try {
         if (app.vault.getFileByPath(emlPathFor(profile, path))) tally.emlFiles++;
         const zoneHash = before.get(candidate.target.mailId) ?? null;
-        const problem = noteProblem(await app.vault.read(candidate.file), profile, zoneHash);
+        const problem = noteProblem(await noteText(app, candidate.file), profile, zoneHash);
         if (problem) { tally.skipped.push({ path, reason: problem }); continue; }
         // Der Probelauf fragt den Server nicht: sonst holte jeder Lauf dasselbe Original zwei- bis dreimal.
         const askServer = snapshot !== null && counted !== undefined && serverFailures < SERVER_FAILURE_LIMIT;
@@ -310,6 +324,7 @@ async function pass(
   } finally {
     progress.signal.removeEventListener("abort", onCancel);
     progress.close();
+    await originals?.close();
   }
   return tally;
 }
@@ -325,6 +340,11 @@ function report(deps: BacklogDeps, tally: BacklogTally): void {
   if (tally.stopped) deps.notify.error("backlog.stopped.run", backlogStopText(tally.stopped), tally.changed.length);
   else if (tally.cancelled) deps.notify.info("backlog.cancelled", tally.changed.length);
   else deps.notify.info("backlog.done", tally.changed.length, tally.waiting.length, tally.skipped.length, tally.errors.length);
+  // Was die Vorschau noch nicht wusste, mit Namen: die Zahlen oben sagen nicht, welche Notiz im Klartext bleibt.
+  const byReason = <R extends string>(list: readonly { path: string; reason: R }[]): [R, string][] =>
+    [...new Set(list.map((x) => x.reason))].map((reason) => [reason, noteNameList(list.filter((x) => x.reason === reason).map((x) => x.path), (n) => t("import.preview.more", n))]);
+  for (const [reason, names] of byReason(tally.skipped)) deps.notify.error(reason === "content-changed" ? "backlog.skipped.changed" : `backlog.preview.skip.${reason}`, names);
+  for (const [reason, names] of byReason(tally.errors)) deps.notify.error("backlog.errorNotes", t(`backlog.error.${reason}`), names);
 }
 
 const nothing = (over: Partial<BacklogOutcome> = {}): BacklogOutcome => ({ busy: false, preview: null, run: null, review: null, ...over });
