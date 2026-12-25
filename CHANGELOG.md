@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.27.0] — 2026-12-25
+
 ### Added
 
 - The sidebar shows how many mails moved on the server are waiting because other notes link to them, with a button **Move now**; the same as a command, **Move mails relocated on the server**.
