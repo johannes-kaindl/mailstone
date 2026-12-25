@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.6, src/pure/frontmatter.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.169.0, src/pure/frontmatter.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // frontmatter.ts — yaml_lite: flache Skalare + einfache Listen. Kein obsidian-Import.
 //
 // Gehoben aus vault-rag/src/frontmatter.ts (Serialisier-/Parse-Pfad); die smart-apply-
@@ -157,6 +157,25 @@ function splitComment(rest: string): { value: string; comment: string } {
   return { value: rest, comment: "" };
 }
 
+/** Schlüsselzeile auf Spalte 0: Buchstaben und Ziffern jeder Schrift (auch zerlegt geschriebene Umlaute), wie Obsidians YAML-Leser. */
+const KEY_LINE = /^([\p{L}\p{N}_][\p{L}\p{M}\p{N}_ .-]*?):[ \t]*(.*)$/u;
+
+/** Index der Zeile, in der ein auf Zeile `at` offener Quote-Wert schließt; `at`, wenn er dort schon schließt oder nirgends sauber.
+ *  Maßgeblich ist die erste Quote: steht dahinter mehr als Leerraum oder ein Kommentar, ist der Wert kaputt (vergessene Quote), und es wird nichts übersprungen. */
+function quoteEnd(lines: string[], at: number, rest: string): number {
+  const value = rest.trim();
+  const q = value[0];
+  if (q !== '"' && q !== "'") return at;
+  const closing = q === '"' ? /^(?:[^"\\]|\\.)*"/ : /^(?:[^']|'')*'/;
+  for (let j = at; j < lines.length; j++) {
+    const segment = j === at ? value.slice(1) : (lines[j] ?? "");
+    const found = closing.exec(segment);
+    if (found === null) continue;
+    return /^[ \t]*(?:#.*)?$/.test(segment.slice(found[0].length)) ? j : at;
+  }
+  return at;
+}
+
 export function parseFrontmatter(text: string, opts?: { comments?: boolean }): ParsedFrontmatter {
   const extractComments = opts?.comments ?? false;
   const span = locateFrontmatter(text);
@@ -170,7 +189,7 @@ export function parseFrontmatter(text: string, opts?: { comments?: boolean }): P
   let i = 0;
   while (i < lines.length) {
     const line = lines[i] ?? "";
-    const kv = /^([A-Za-z0-9_][\w .-]*?):[ \t]*(.*)$/.exec(line);
+    const kv = KEY_LINE.exec(line);
     if (!kv) { i++; continue; }
     const key = (kv[1] ?? "").trim();
     let rest = kv[2] ?? "";
@@ -201,7 +220,8 @@ export function parseFrontmatter(text: string, opts?: { comments?: boolean }): P
     }
     data[key] = unquote(rest);
     order.push(key);
-    i++;
+    // Folgezeilen eines mehrzeiligen Quote-Werts sind Teil des Werts, keine Schlüssel. Gelesen wird weiter nur die erste Zeile.
+    i = quoteEnd(lines, i, rest) + 1;
   }
   return { data, order, body, comments };
 }
@@ -484,7 +504,8 @@ export function assertParseable(fm: { data: Record<string, FmValue>; order: stri
   }
 }
 
-const isLinkValue = (v: unknown): v is string => typeof v === "string" && wikilinkDisplayText(v) !== v;
+/** Ein Wert mit mindestens einem Wikilink, ganz oder mitten im Text. */
+const isLinkValue = (v: unknown): boolean => typeof v === "string" && wikilinkPlainText(v) !== v;
 const asList = (v: unknown): unknown[] => (Array.isArray(v) ? v : [v]);
 
 /** Für einen Spiegel, der Notizfelder aus einer Quelle schreibt: `incoming`, in den die von Hand gesetzten Links aus `current` (Stand der Notiz) eingesetzt sind.
@@ -492,15 +513,18 @@ const asList = (v: unknown): unknown[] => (Array.isArray(v) ? v : [v]);
  *  einseitig: ein Link der Quelle (neues Ziel, erstmals verlinkt) kommt durch, und ein Link aus `previous` (den der Spiegel selbst geschrieben hat) folgt der
  *  Quelle auch auf Klartext. Ein Einzelwert der Quelle bekommt keinen Link aus einer Liste.
  *
+ *  Das gilt auch für einen Link mitten im Text: verglichen wird der Text, wie er zur Quelle geht (`wikilinkPlainText`).
+ *
+ *  keepUserLinks("bei [[Klinik]] Nord", "bei Klinik Nord")            // → "bei [[Klinik]] Nord"
  *  keepUserLinks("[[Orga/Klinik|Klinik]]", "Klinik")                  // → "[[Orga/Klinik|Klinik]]"
  *  keepUserLinks("[[Klinik]]", "Klinik", "[[Klinik]]")                // → "Klinik"
  *  keepUserLinks("[[Team]]", ["Team", "Chor"])                        // → ["[[Team]]", "Chor"] */
 export function keepUserLinks<T>(current: unknown, incoming: T, previous?: unknown): T {
   const own = new Set(asList(previous));
-  const user = asList(current).filter((v): v is string => isLinkValue(v) && !own.has(v));
+  const user = asList(current).filter((v): v is string => typeof v === "string" && isLinkValue(v) && !own.has(v));
   const pick = (v: unknown): unknown => {
     if (typeof v !== "string" || isLinkValue(v)) return v;
-    const at = user.findIndex((link) => valueEquals(link, v, { linkAware: true }));
+    const at = user.findIndex((link) => wikilinkPlainText(link).trim() === v.trim());
     return at < 0 ? v : user.splice(at, 1)[0];
   };
   if (Array.isArray(incoming)) return incoming.map(pick) as T;

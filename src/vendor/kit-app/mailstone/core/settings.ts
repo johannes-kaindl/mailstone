@@ -1,5 +1,5 @@
-// vendored from obsidian-kit@0.164.6, src/apps/mailstone/core/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-import { slugify } from "../../../code-kit/slug";
+// vendored from obsidian-kit@0.169.0, src/apps/mailstone/core/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+import { fnv1a32Hex } from "../../../code-kit/fnv1a";
 import { adoptRenamedKey, mergeSettings } from "../../../code-kit/settings";
 import { secretIdFor as kitSecretIdFor } from "../../../code-kit/secrets";
 import { isPseudonymizeMode } from "../../../kit/pseudonymize-mode";
@@ -20,6 +20,8 @@ export interface Account {
   username: string; secretId: string;
   /** Die frueher verknuepfte Kennung, aus der der Eintrag uebernommen wurde (`adoptLinkedSecret`); gilt fuer weitere Geraete. */
   previousSecretId?: string;
+  /** Name dieses Kontos im Schluesselbund, wenn er von `id` abweicht (`separateSharedIds`). */
+  secretKey?: string;
   identities: Identity[]; defaultIdentityId: string;
   // sent traegt den Default "Sent": eine gesendete Mail, die im Webmail nirgends auftaucht,
   // ist ein Verlust, den man erst bemerkt, wenn man sie sucht. Ein leerer Wert schaltet die
@@ -79,19 +81,41 @@ export function hasOwnAddress(a: Account): boolean {
 
 export function secretIdFor(accountId: string): string { return kitSecretIdFor("mailstone", accountId); }
 
-/** Slug aus einem Konto-Label fuer die Konto-`id` (und damit `secretId`) — a-z0-9 mit Bindestrichen,
- *  Umlaute transliteriert statt weggeworfen. Leer/nur-Sonderzeichen faellt auf "account" zurueck. */
-export function slugifyAccountId(label: string): string {
-  return slugify(label, { fallback: "account" });
+/** Loest Konten mit gleicher Kennung auf (bis 0.25.0 moeglich, wenn beim Anlegen ein anderes per Sync ankam). Das erste behaelt sie, weil sie in `mail_source` seiner
+ *  Notizen steht; die weiteren bekommen eine aus den Kontodaten gerechnete, damit jedes Geraet auf dieselbe kommt. Das gemeinsame Passwort gilt danach fuer keines:
+ *  zu welchem es gehoert, sagt die Datei nicht, und das falsche ginge an einen fremden Server. Das erste bekommt deshalb einen neuen Namen im Schluesselbund
+ *  (`secretKey`): unter dem alten faende ein weiteres Geraet, das von der Trennung nur die fertige Datei sieht, dort sein altes Passwort wieder.
+ *  `affected` sind alle, deren Passwort neu einzugeben ist. */
+export function separateSharedIds(accounts: Account[]): { accounts: Account[]; affected: Account[] } {
+  const shared = new Set(accounts.map((a) => a.id).filter((id, i, all) => all.indexOf(id) !== i));
+  if (shared.size === 0) return { accounts, affected: [] };
+  const taken = new Set(accounts.map((a) => a.id));
+  const kept = new Set<string>();
+  const affected: Account[] = [];
+  const next = accounts.map((a) => {
+    if (!shared.has(a.id)) return a;
+    const data = [a.secretKey ?? a.id, a.imap.host, a.smtp.host, a.username];
+    const first = !kept.has(a.id);
+    let id = a.id;
+    if (!first) {
+      const base = `account-${fnv1a32Hex(data.join("\n"))}`;
+      id = base;
+      for (let n = 2; taken.has(id); n++) id = `${base}-${String(n)}`;
+      taken.add(id);
+    }
+    kept.add(a.id);
+    const { previousSecretId: _previous, secretKey: _key, ...rest } = a;
+    // „secretKey“ im Text: zwei Konten mit gleichem Server und gleicher Anmeldung bekaemen sonst denselben Namen.
+    const own: Account = { ...rest, id, secretId: "", ...(first ? { secretKey: `${id}-${fnv1a32Hex(["secretKey", ...data].join("\n"))}` } : {}) };
+    affected.push(own);
+    return own;
+  });
+  return { accounts: next, affected };
 }
 
-/** Haengt bei Kollision `-2`, `-3`, … an (kein Zaehler-Suffix bei der ersten Vergabe). */
-export function uniqueAccountId(label: string, existingIds: readonly string[]): string {
-  const base = slugifyAccountId(label);
-  if (!existingIds.includes(base)) return base;
-  let n = 2;
-  while (existingIds.includes(`${base}-${n}`)) n += 1;
-  return `${base}-${n}`;
+/** Wie ein Konto in der Oberflaeche heisst: die Bezeichnung, sonst die Anmeldung; die Kennung ist seit den zufaelligen nur der letzte Ausweg. */
+export function accountName(a: Pick<Account, "id" | "label" | "username">): string {
+  return a.label || a.username || a.id;
 }
 
 export function newAccount(id: string): Account {
@@ -134,6 +158,7 @@ function repairAccount(raw: unknown): Account {
     username: typeof r.username === "string" ? r.username : base.username,
     secretId: typeof r.secretId === "string" ? r.secretId : base.secretId,
     ...(typeof r.previousSecretId === "string" && r.previousSecretId !== "" ? { previousSecretId: r.previousSecretId } : {}),
+    ...(typeof r.secretKey === "string" && r.secretKey !== "" ? { secretKey: r.secretKey } : {}),
     identities: Array.isArray(r.identities) ? r.identities.filter((i): i is Identity => isPlainObject(i) && typeof i.id === "string" && typeof i.address === "string" && typeof i.name === "string") : base.identities,
     defaultIdentityId: typeof r.defaultIdentityId === "string" ? r.defaultIdentityId : base.defaultIdentityId,
     folders: { ...base.folders, ...(isPlainObject(r.folders) ? r.folders : {}) },

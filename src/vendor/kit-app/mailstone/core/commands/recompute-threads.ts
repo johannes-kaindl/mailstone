@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.6, src/apps/mailstone/core/commands/recompute-threads.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.169.0, src/apps/mailstone/core/commands/recompute-threads.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { setFrontmatterFields } from "../merge/merge";
 import { wikilinkOf } from "../../../../kit/frontmatter";
 import type { NotePlan } from "../mirror/plan";
@@ -7,7 +7,7 @@ import { groupThreads } from "../thread/group";
 import { tokenRegexOf } from "../thread/token";
 import { fieldText } from "../../../../code-kit/field-diff";
 import { validateInput } from "./schema";
-import { threadEntryOf } from "./thread-entry";
+import { refusedToken, threadEntryOf } from "./thread-entry";
 import { keepZoneHash } from "./zone";
 import { EMPTY_SCHEMA, type CommandContext, type CommandDescriptor, type CommandProbe, type PlanResult } from "./types";
 
@@ -39,6 +39,8 @@ export const RECOMPUTE_THREADS_COMMAND: CommandDescriptor = {
     if (!validateInput(EMPTY_SCHEMA, input).ok) return { ok: false, code: "invalid-input" };
     const field = effectiveThreadField(ctx.profile);
     if (field === "") return { ok: false, code: "nothing-to-do", hintKey: "error.command.thread-field-off" };
+    const refused = refusedToken(ctx.profile);
+    if (refused !== null) return refused;
 
     const refs = ctx.notes ?? [];
     const entries = refs.map((r) => threadEntryOf(ctx.profile, r));

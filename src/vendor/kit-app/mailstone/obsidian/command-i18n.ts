@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.6, src/apps/mailstone/obsidian/command-i18n.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.169.0, src/apps/mailstone/obsidian/command-i18n.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Titel, Beschreibung und Plan-Satz uebersetzt Kit `pure/command-i18n`; hier nur, was Mailstone dazu hat.
 import { tOr } from "../../../code-kit/i18n";
 import type { ContextErrorCode } from "../core/commands/types";

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.6, src/apps/mailstone/core/sync/service.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.169.0, src/apps/mailstone/core/sync/service.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Ein Sync-Lauf pro Konto: eine Verbindung, EXAMINE auf den Allowlist-Ordner, UID-Abgleich
 // gegen den Vault-Index, Plaene ueber den PlanExecutor. Der Service kennt weder Vault noch
 // Obsidian (siehe scripts/check-pure.mjs) — Index, Pfade und Executor kommen als Deps.
@@ -19,6 +19,7 @@ import { transformMail, type TransformPort } from "../transform/transform-mail";
 import { originalFactsOf, type OriginalFacts } from "../transform/original-facts";
 import { imapConnect, type ImapConnectOptions, type ImapReadSession } from "../../../../code-kit/imap-client";
 import { copyFollowUps, followCopyConnections } from "../thread/follow-copy";
+import { tokenPatternProblem } from "../thread/token";
 import type { FollowContext } from "../thread/follow-run";
 import { effectiveFollowField } from "../thread/field";
 import { isLoopback } from "../send/service";
@@ -149,10 +150,13 @@ export function createSyncService(deps: SyncDeps): SyncService {
     // Ein Fehler des Schritts haelt den Lauf nicht an, er zaehlt als Fehler.
     // Ohne wirksames Folgen-Feld (leer oder unbrauchbar, `effectiveFollowField`) laeuft der Schritt NICHT: die Markierung „nicht mehr
     // folgen“ liesse sich nicht lesen, und ein beendeter Vorgang wuerde gegen den Willen des Nutzers auf dem Server kopiert. Der
-    // Lese-Sync laeuft normal weiter; die Log-Zeile macht das vom Normalfall unterscheidbar.
+    // Lese-Sync laeuft normal weiter; die Log-Zeile macht das vom Normalfall unterscheidbar. Dasselbe bei einem abgelehnten Ausdruck fuer die
+    // Kennung: ein beendeter Vorgang, den nur sie zusammenhaelt, zerfiele, und seine Mails gaelten wieder als Folge-Mails.
     let followErrors = 0;
-    if (account.sync.followThreads && deps.follow && effectiveFollowField(profile) === "") {
-      deps.log?.(`follow-copy: skipped for ${account.id}: the follow field is empty or unusable, so stopped threads cannot be told apart`);
+    const followBlocked = effectiveFollowField(profile) === "" ? "the follow field is empty or unusable"
+      : tokenPatternProblem(profile) !== null ? "the expression for the thread token is not usable" : null;
+    if (account.sync.followThreads && deps.follow && followBlocked !== null) {
+      deps.log?.(`follow-copy: skipped for ${account.id}: ${followBlocked}, so stopped threads cannot be told apart`);
     } else if (account.sync.followThreads && deps.follow) {
       const follow = deps.follow;
       try {

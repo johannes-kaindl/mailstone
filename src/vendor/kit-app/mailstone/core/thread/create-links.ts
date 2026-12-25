@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.6, src/apps/mailstone/core/thread/create-links.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.169.0, src/apps/mailstone/core/thread/create-links.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Der Vorgangswert NEUER Notizen beim Anlegen (E24, Welle 36). Keine volle Gruppierung: die neue
 // Notiz uebernimmt den Wert ihrer Vorgaengerin; hat die Vorgaengerin keinen, ist sie die Wurzel; ohne
 // Vorgaengerin ist die neue Notiz ihre eigene Wurzel. Die volle Gruppierung (`group.ts`) laeuft nur im
@@ -33,7 +33,11 @@ export function threadValuesForNew(
   fresh: readonly NewThreadMail[],
   known: readonly KnownThreadNote[],
   tokenPattern: RegExp | null,
+  /** Der Ausdruck fuer die Kennung ist abgelehnt (`tokenPatternProblem`): eine Mail, die ueber die Header keinen Vorgangswert findet, bekommt dann keinen,
+   *  statt als eigene Wurzel zu gelten. „Vorgaenge neu berechnen“ traegt ihn nach. */
+  tokenRefused = false,
 ): Map<string, string> {
+  const rootLink = (path: string): string | null => (tokenRefused ? null : wikilinkOf(path));
   const knownById = new Map<string, KnownThreadNote>();
   for (const k of known) if (!knownById.has(k.mailId)) knownById.set(k.mailId, k);
   const runById = new Map<string, NewThreadMail>();
@@ -49,15 +53,15 @@ export function threadValuesForNew(
   /** Der Vorgangswert, den die Notiz zu `id` traegt oder tragen wird. */
   function valueOf(id: string): string | null {
     const k = knownById.get(id);
-    if (k) return k.value !== null && isWikilink(k.value) ? k.value : wikilinkOf(k.path);
+    if (k) return k.value !== null && isWikilink(k.value) ? k.value : rootLink(k.path);
     const r = runById.get(id);
     if (!r) return null;
     if (memo.has(id)) return memo.get(id) ?? null;
     // Ein Kreis in den Verweisen (kaputte Header): die Notiz, an der er sich schliesst, wird Wurzel.
-    if (visiting.has(id)) return wikilinkOf(r.path);
+    if (visiting.has(id)) return rootLink(r.path);
     visiting.add(id);
     const pred = predecessorOf(r, lookup, tokenPattern);
-    const v = pred === null ? wikilinkOf(r.path) : valueOf(pred);
+    const v = pred === null ? rootLink(r.path) : valueOf(pred);
     visiting.delete(id);
     memo.set(id, v);
     return v;

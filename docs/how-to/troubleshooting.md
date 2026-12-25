@@ -157,17 +157,23 @@ Run **Mailstone: Undo last .eml import**. A confirmation lists what goes to the 
 
 **Fix:** Enter a plain field name such as `mail_follow` under Settings → Mailstone → Follow field, then run the command again.
 
-### "This is not a valid regular expression. The subject token is ignored until you fix it."
+### "This is not a valid regular expression. Until you fix it, the thread commands and “Follow threads” are paused."
 
-**Cause:** This note appears under Settings → Mailstone → *Thread token in the subject*. The text there is not a regular expression the engine can read (an unclosed bracket or parenthesis, a stray backslash at the end). Until it is fixed, mails are matched by their headers only; the other thread settings are not affected.
+**Cause:** This note appears under Settings → Mailstone → *Thread token in the subject*. The text there is not a regular expression the engine can read (an unclosed bracket or parenthesis, a stray backslash at the end). Until it is fixed, the thread commands, *Show follow-up mails* and *Follow threads* do nothing, so that no mail is filed in the wrong thread.
 
 **Fix:** Correct the expression, or empty the field to switch the subject token off. The default is `\[Ticket#\d+\]`.
 
-### "This expression could run very long on some subjects (a repeat inside a repeat, or repeats that overlap). The subject token is ignored until you rewrite it."
+### "This expression could run very long on some subjects (a repeat inside a repeat, or repeats that overlap). Until you rewrite it, the thread commands and “Follow threads” are paused."
 
-**Cause:** Mailstone checks the expression before it uses it and refuses shapes that can make a regular expression take exponentially long on some text, such as `(a+)+` or `(\w+\s?)+`. The check is cautious, so a harmless expression can be refused too: several reply prefixes written as one repeated group, `^(?:(?:Re|AW):\s*)+`, are an example. The token is ignored until it is rewritten.
+**Cause:** Mailstone checks the expression before it uses it and refuses shapes that can make a regular expression take exponentially long on some text, such as `(a+)+` or `(\w+\s?)+`. The check is cautious, so a harmless expression can be refused too: several reply prefixes written as one repeated group, `^(?:(?:Re|AW):\s*)+`, are an example. Until it is rewritten, the thread commands and *Follow threads* stay paused.
 
 **Fix:** Write the part you need without a repeat inside a repeat, for example `^(?:Re|AW):\s*` for one prefix. For a ticket number, a plain expression such as `\[Ticket#\d+\]` or `Ticket ?#(\d+)` is enough.
+
+### "This expression takes too long on a long subject: several open repeats such as “.*”, “\w*” or “\s*” in one expression."
+
+**Cause:** Mailstone also measures the expression on long test subjects. Several open repeats one after the other, as in `Ticket\s*-?\s*#?\s*:?\s*(\d+)`, get slower with every character and could freeze the window. Until it is rewritten, the thread commands and *Follow threads* stay paused.
+
+**Fix:** Combine the separators into one set, for example `Ticket[\s#:-]*(\d+)`.
 
 ### "No fields are passed on. Add a field name under Settings → Fields passed on in a thread first."
 

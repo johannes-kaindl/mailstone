@@ -1,4 +1,4 @@
-// vendored from code-kit@0.140.0, src/ts/pure/mail-headers.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.145.0, src/ts/pure/mail-headers.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /**
  * Mail header values: RFC 2047 encoded words, folding, Message-ID and References reading, address checks.
  *

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.6, src/apps/mailstone/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.169.0, src/apps/mailstone/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // The plugin's actions at the Obsidian CLI (`mailstone:<name>`), under the contract of the kit (`cli-actions`).
 // Each action translates parameters into the call the surface makes and the result into an answer: the note commands are planned by
 // `planCommand` (the same way the palette command takes before it shows its preview), the revocation is the one of the settings
@@ -108,6 +108,8 @@ function noPlan(descriptor: CommandDescriptor, code: ContextErrorCode, about: st
       return new CliActionError("refused", "the follow field is off in the settings", "Set a usable field name for it in the plugin.");
     case "error.command.thread-field-off":
       return new CliActionError("refused", "the thread field is off in the settings", "Set a field name for it in the plugin.");
+    case "error.command.thread-token-refused":
+      return new CliActionError("refused", "the expression for the thread token is not usable, so threads cannot be told apart", "Fix it in the plugin settings.");
     case "error.command.inherit-fields-off":
       return new CliActionError("refused", "no field is listed to be passed on in a thread", "List the fields in the plugin settings.");
     case "fences-missing":

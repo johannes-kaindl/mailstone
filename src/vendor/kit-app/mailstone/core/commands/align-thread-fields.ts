@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.6, src/apps/mailstone/core/commands/align-thread-fields.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.169.0, src/apps/mailstone/core/commands/align-thread-fields.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { setFrontmatterFields } from "../merge/merge";
 import type { NotePlan } from "../mirror/plan";
 import { rawToFmValue, valueEquals, type FmValue } from "../../../../kit/frontmatter";
@@ -8,7 +8,7 @@ import { inheritableFrom } from "../thread/inherit";
 import { tokenRegexOf } from "../thread/token";
 import { fieldText } from "../../../../code-kit/field-diff";
 import { validateInput } from "./schema";
-import { threadEntryOf } from "./thread-entry";
+import { refusedToken, threadEntryOf } from "./thread-entry";
 import { keepZoneHash } from "./zone";
 import { EMPTY_SCHEMA, type CommandContext, type CommandDescriptor, type CommandProbe, type PlanResult } from "./types";
 
@@ -45,6 +45,8 @@ export const ALIGN_THREAD_FIELDS_COMMAND: CommandDescriptor = {
     if (!validateInput(EMPTY_SCHEMA, input).ok) return { ok: false, code: "invalid-input" };
     const keys = effectiveInheritFields(ctx.profile);
     if (keys.length === 0) return { ok: false, code: "nothing-to-do", hintKey: "error.command.inherit-fields-off" };
+    const refused = refusedToken(ctx.profile);
+    if (refused !== null) return refused;
 
     const refs = ctx.notes ?? [];
     const index = groupThreads(refs.map((r) => threadEntryOf(ctx.profile, r)), tokenRegexOf(ctx.profile));

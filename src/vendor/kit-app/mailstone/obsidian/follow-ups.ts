@@ -1,13 +1,15 @@
-// vendored from obsidian-kit@0.164.6, src/apps/mailstone/obsidian/follow-ups.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.169.0, src/apps/mailstone/obsidian/follow-ups.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // „Folge-Mails anzeigen“ (A1): die Obsidian-Seite des lesenden Laufs. Verbindet Konten, Schluesselbund, Socket und Vault-Stand
 // mit dem Kern (`runFollowUps`) und dem Dialog. Nur am Desktop (der Aufrufer prueft `networkFeaturesAvailable`).
-import type { App } from "obsidian";
+import { Notice, type App } from "obsidian";
+import { t } from "../../../code-kit/i18n";
 import { imapConnect } from "../../../code-kit/imap-client";
 import type { MailProfile } from "../core/mirror/profile";
 import { isLoopback } from "../core/send/service";
-import type { Account } from "../core/settings";
+import { accountName, type Account } from "../core/settings";
 import type { FollowAccount, FollowRunDeps } from "../core/thread/follow-run";
 import { runFollowUps } from "../core/thread/follow-run";
+import { tokenPatternProblem } from "../core/thread/token";
 import type { BusyGuard } from "../../../code-kit/busy-guard";
 import { followContext } from "./follow-context";
 import { FollowUpsModal } from "./modals/follow-ups-modal";
@@ -25,7 +27,7 @@ export interface FollowUpsHost {
 
 /** Posteingang und Gesendet-Ordner je Konto; ein Konto ohne Gesendet-Ordner (altes `data.json`) liest nur den Posteingang. */
 export function followAccounts(accounts: readonly Account[]): FollowAccount[] {
-  return accounts.map((a) => ({ id: a.id, label: a.label || a.id, folders: { inbox: a.folders.inbox, sent: a.folders.sent ?? "" } }));
+  return accounts.map((a) => ({ id: a.id, label: accountName(a), folders: { inbox: a.folders.inbox, sent: a.folders.sent ?? "" } }));
 }
 
 export function followRunDeps(host: FollowUpsHost, ctx: ReturnType<typeof followContext>): FollowRunDeps {
@@ -50,6 +52,8 @@ export function followRunDeps(host: FollowUpsHost, ctx: ReturnType<typeof follow
 }
 
 export function openFollowUps(host: FollowUpsHost): void {
+  // Ohne die Kennung zerfielen Vorgaenge, und die Mails eines beendeten staenden als Folge-Mails in der Liste.
+  if (tokenPatternProblem(host.profile()) !== null) { new Notice(t("error.command.thread-token-refused"), 10000); return; }
   new FollowUpsModal(host.app, {
     context: () => followContext(host.app, host.profile()),
     run: (ctx) => runFollowUps(followRunDeps(host, ctx)),

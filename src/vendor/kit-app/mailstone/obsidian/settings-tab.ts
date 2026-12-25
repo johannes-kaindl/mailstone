@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.6, src/apps/mailstone/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.169.0, src/apps/mailstone/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import {
   Notice,
   Platform,
@@ -13,7 +13,7 @@ import {
 } from "obsidian";
 import { getLang, t } from "../../../code-kit/i18n";
 import { confirmAction, applyDestructive } from "../../../kit-obsidian/confirm";
-import { newAccount, onCreateInvalidValues, uniqueAccountId, type Account, type MailstoneSettings } from "../core/settings";
+import { accountName, newAccount, onCreateInvalidValues, type Account, type MailstoneSettings } from "../core/settings";
 import type { SecretStore } from "../../../code-kit/secrets";
 import type { SocketTransport } from "../../../code-kit/socket-transport";
 import { effectiveFollowField, followFieldProblem, inheritFieldProblem, threadFieldProblem } from "../core/thread/field";
@@ -36,6 +36,9 @@ import { REMOVE_EML_COMMAND } from "../core/commands/remove-eml";
 import { trDescription, trTitle } from "./command-i18n";
 import { statusBarEnabled, statusBarSettingDefinition } from "../../../kit-obsidian/status-bar-item";
 import { forgetGrant } from "../../../kit/caller-grants";
+
+/** So lange ruht die Eingabe im Feld der Kennung, bevor der Ausdruck geprueft und gespeichert wird. */
+const TOKEN_PAUSE_MS = 400;
 
 /** Was der Tab vom Plugin braucht — als Interface, damit Tests eine Attrappe geben können
  *  (Muster aus calendar-notes/src/obsidian/settings-tab.ts, dortiges `SettingsHost`). */
@@ -66,6 +69,9 @@ export interface SettingsHost {
  *  leben im `AccountModal` (imperativ; die `settings-tab/prefer-setting-definitions`-Regel des
  *  Store-Scanners betrifft nur diesen Tab, nicht Modals). */
 export class MailstoneSettingTab extends PluginSettingTab {
+  /** Zaehlt die Eingaben in das Feld der Kennung: nur die letzte nach einer Tipp-Pause wird geprueft und gespeichert. */
+  private tokenTurn = 0;
+
   constructor(
     app: App,
     plugin: Plugin,
@@ -283,7 +289,7 @@ export class MailstoneSettingTab extends PluginSettingTab {
       // an der ein fehlendes Passwort sichtbar wird, bevor ein Sync-Lauf mit "no-secret" scheitert.
       const missing = !this.host.secrets.has(acc.secretId);
       return {
-        name: acc.label || acc.id,
+        name: accountName(acc),
         desc: missing ? `${base} · ${t("settings.account.noSecret")}` : base,
         render: (setting: Setting) => this.renderAccountRow(setting, acc),
       };
@@ -299,10 +305,14 @@ export class MailstoneSettingTab extends PluginSettingTab {
   }
 
   private renderAccountRow(setting: Setting, account: Account): void {
-    setting.addButton((b) => b.setButtonText(t("settings.account.edit")).onClick(() => this.openEditModal(account)));
+    setting.addButton((b) => b.setButtonText(t("settings.account.edit")).onClick(() => this.openEditModal(account.id)));
   }
 
-  private openEditModal(account: Account): void {
+  /** Das Konto kommt frisch aus den Einstellungen: die gezeichnete Zeile haelt noch das Objekt von vor einer Passwort-Eingabe, und Speichern setzte sonst
+   *  die alte Verknuepfung wieder ein (Passwort getippt, Escape, erneut bearbeitet). */
+  private openEditModal(id: string): void {
+    const account = this.host.settings.accounts.find((a) => a.id === id);
+    if (!account) { this.update(); return; }
     const onSecretId = (secretId: string): void => {
       this.host.settings.accounts = this.host.settings.accounts.map((a) => {
         if (a.id !== account.id) return a;
@@ -311,7 +321,7 @@ export class MailstoneSettingTab extends PluginSettingTab {
       });
       void this.host.saveSettings();
     };
-    new AccountModal(this.app, account, { secrets: this.host.secrets, secretId: accountSecretId(this.host.settings, account.id), transport: () => this.host.transport(), followFieldWorks: () => effectiveFollowField(this.host.settings.profile) !== "", onSecretId }, (updated) => {
+    new AccountModal(this.app, account, { secrets: this.host.secrets, secretId: accountSecretId(this.host.settings, account), transport: () => this.host.transport(), followFieldWorks: () => effectiveFollowField(this.host.settings.profile) !== "", onSecretId }, (updated) => {
       this.host.settings.accounts = this.host.settings.accounts.map((a) => (a.id === updated.id ? updated : a));
       void this.host.saveSettings();
       this.update();
@@ -320,21 +330,18 @@ export class MailstoneSettingTab extends PluginSettingTab {
 
   // Der Entwurf steckt bewusst noch NICHT in this.host.settings.accounts — ein abgebrochenes
   // Modal (Cancel/Escape) darf keine leere Konto-Zeile hinterlassen (Review-Fund). Die id
-  // (kollisionssicher, "-2" bei Kollision) wird schon hier vergeben, DAMIT das im Modal via
-  // die Geheimnis-Zeile gesetzte Passwort (secretId = secretIdFor(id)) beim Save nicht verwaist —
+  // wird schon hier vergeben, DAMIT das im Modal gesetzte Passwort beim Save nicht verwaist —
   // erst der Array-Push selbst (und damit das Sichtbarwerden des Kontos) wartet auf Save.
   //
-  // Die id wird bewusst NICHT aus dem lokalisierten Button-Text ("Add account"/"Konto
-  // hinzufuegen") geslugt (Review-Fund) — zwei neu angelegte Konten haetten sonst denselben
-  // Slug-Stamm und kollidierten deterministisch ueber "-2", "-3", … statt sich am tatsaechlichen
-  // Label zu orientieren. "account" ist der Fallback-Slug fuer ein leeres Label (s.
-  // slugifyAccountId) — das Label selbst bleibt leer, das Modal zeigt nur den Platzhalter; Zeilen
-  // in der Liste fallen bei leerem Label auf die id zurueck (s. accountsGroup()).
+  // Zufaellig, nie aus Name oder laufender Nummer: eine wiederverwendete Kennung faende auf einem
+  // zweiten Geraet das Passwort des frueheren Kontos im Schluesselbund und schickte es an den neuen
+  // Server; zwei Geraete, die getrennt ein Konto anlegen, braechten dieselbe mit. Kurz, weil sie in
+  // `mail_source` jeder Notiz steht; eine doppelte trennt `separateSharedIds` beim Laden.
   private addAccount(): void {
-    const id = uniqueAccountId("", this.host.settings.accounts.map((a) => a.id));
+    const id = `account-${crypto.randomUUID().slice(0, 8)}`;
     const draft = newAccount(id);
     draft.label = "";
-    const secretId = accountSecretId(this.host.settings, id);
+    const secretId = accountSecretId(this.host.settings, draft);
     draft.secretId = secretId;
     // Ein abgebrochenes neues Konto hinterlaesst keinen Schluesselbund-Eintrag.
     const onDiscard = (): void => { this.dropSecret(secretId); };
@@ -368,8 +375,8 @@ export class MailstoneSettingTab extends PluginSettingTab {
         return;
       }
       this.host.settings.accounts = this.host.settings.accounts.filter((a) => a.id !== account.id);
-      // Geloescht wird nur der eigene Eintrag; ein frueher verknuepfter fremder gehoert dem Nutzer und bleibt.
-      this.dropSecret(accountSecretId(this.host.settings, account.id));
+      // Geloescht werden nur die eigenen Eintraege (nach einer Trennung auch der alte unter der blossen Kennung); ein frueher verknuepfter fremder gehoert dem Nutzer und bleibt.
+      for (const own of [account, { id: account.id }]) this.dropSecret(accountSecretId(this.host.settings, own));
       await this.host.saveSettings();
       this.update();
     })();
@@ -743,9 +750,17 @@ export class MailstoneSettingTab extends PluginSettingTab {
     // Der Knopf „.eml entfernen“ steht nur, solange keine .eml entsteht.
     const emlVorher = effectiveSaveEml(this.host.settings.profile);
     const hinweisVorher = key === "profile.threadField" || key === "profile.followField" || key === "profile.threadTokenPattern" ? hinweise() : null;
+    if (key === "profile.threadTokenPattern") {
+      // Die Zeitprobe haelt das Fenster an, solange sie laeuft: erst nach einer Tipp-Pause, nicht fuer jeden Zwischenstand.
+      const turn = ++this.tokenTurn;
+      await new Promise<void>((resolve) => { window.setTimeout(resolve, TOKEN_PAUSE_MS); });
+      if (turn !== this.tokenTurn) return;
+    }
     entry.set(value);
+    // Vor dem Speichern: ein Ausdruck, an dem die Probe haengen bleibt, steht nach dem Neustart nicht in den Einstellungen.
+    const hinweisNachher = hinweisVorher === null ? null : hinweise();
     await this.host.saveSettings();
-    if ((hinweisVorher !== null && hinweisVorher !== hinweise()) || (key === "profile.pseudonymize" && pseudoVorher !== isPseudonymizing(this.host.settings.profile))
+    if (hinweisVorher !== hinweisNachher || (key === "profile.pseudonymize" && pseudoVorher !== isPseudonymizing(this.host.settings.profile))
       || emlVorher !== effectiveSaveEml(this.host.settings.profile)) this.update();
   }
 }

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.6, src/apps/mailstone/obsidian/vault-notes.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.169.0, src/apps/mailstone/obsidian/vault-notes.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { linkPointsTo } from "../../../kit/link-target";
 import { MAIL_EML_KEY } from "../core/commands/eml";
 import { wikilinkOf } from "../../../kit/frontmatter";

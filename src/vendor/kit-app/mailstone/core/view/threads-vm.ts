@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.6, src/apps/mailstone/core/view/threads-vm.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.169.0, src/apps/mailstone/core/view/threads-vm.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Bases-Ansicht „Vorgänge“ (A4): aus den Mail-Notizen eine Zeile je Vorgang — rein, ohne Vault. Die Obsidian-Schicht
 // hat den Vorgangswert schon zum Pfad der Wurzel-Notiz aufgeloest.
 import { compareDated } from "../thread/order";

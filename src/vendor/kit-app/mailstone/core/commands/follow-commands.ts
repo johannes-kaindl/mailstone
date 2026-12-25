@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.6, src/apps/mailstone/core/commands/follow-commands.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.169.0, src/apps/mailstone/core/commands/follow-commands.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // „Diesem Vorgang nicht mehr folgen“ / „wieder folgen“ (A1, Welle 36). Die Markierung steht an der Wurzel-Notiz des
 // Vorgangs (`followField: false`), gilt aber, sobald irgendein Mitglied sie traegt (W37); „wieder folgen“ raeumt sie an allen Mitgliedern ab; sie wirkt auf „Folge-Mails anzeigen“ (der Vorgang wird ausgeblendet) und auf
 // „Vorgängen folgen“ (Kontoeinstellung: der Sync kopiert für ihn keine Folge-Mails mehr in den Allowlist-Ordner).
@@ -12,7 +12,7 @@ import { groupThreads } from "../thread/group";
 import { tokenRegexOf } from "../thread/token";
 import { fieldText } from "../../../../code-kit/field-diff";
 import { validateInput } from "./schema";
-import { threadEntryOf } from "./thread-entry";
+import { refusedToken, threadEntryOf } from "./thread-entry";
 import { keepZoneHash } from "./zone";
 import { EMPTY_SCHEMA, type CommandContext, type CommandDescriptor, type CommandProbe, type PlanResult } from "./types";
 
@@ -20,6 +20,8 @@ function planToggle(kind: "stop" | "resume", input: Record<string, unknown>, ctx
   if (!validateInput(EMPTY_SCHEMA, input).ok) return { ok: false, code: "invalid-input" };
   const field = effectiveFollowField(ctx.profile);
   if (field === "") return { ok: false, code: "nothing-to-do", hintKey: "error.command.follow-field-off" };
+  const refused = refusedToken(ctx.profile);
+  if (refused !== null) return refused;
 
   const refs = ctx.notes ?? [];
   const index = groupThreads(refs.map((r) => threadEntryOf(ctx.profile, r)), tokenRegexOf(ctx.profile));

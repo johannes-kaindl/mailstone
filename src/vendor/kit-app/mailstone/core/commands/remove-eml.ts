@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.6, src/apps/mailstone/core/commands/remove-eml.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.169.0, src/apps/mailstone/core/commands/remove-eml.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { linkPointsTo } from "../../../../kit/link-target";
 import { effectiveSaveEml } from "../mirror/profile";
 import { emlPathFor, MAIL_EML_KEY } from "./eml";

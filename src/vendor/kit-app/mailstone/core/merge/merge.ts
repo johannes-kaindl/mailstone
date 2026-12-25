@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.6, src/apps/mailstone/core/merge/merge.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.169.0, src/apps/mailstone/core/merge/merge.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { parseFrontmatter, serializeFrontmatter, type FmValue } from "../../../../kit/frontmatter";
 import { patchFrontmatter, type FmLiteral, type FrontmatterPatchResult } from "../../../../kit/frontmatter-patch";
 import type { FmVal } from "../mirror/profile";
@@ -144,7 +144,7 @@ function toFmValues(values: Record<string, FmVal>): Record<string, FmValue> {
  *
  * `frontmatter-unparseable` heisst hier: der Block schliesst nicht, der Key selbst liegt als
  * Block-Skalar vor (den koennte nur eine echte YAML-Implementierung ersetzen), oder der Key ist
- * keiner, den der Zeilenleser erkennt (etwa mit Umlaut). Ein Wert mit Zeilenumbruch ist seit Kit 0.96.0 kein Grund mehr:
+ * keiner, den der Zeilenleser erkennt (etwa mit Doppelpunkt). Ein Wert mit Zeilenumbruch ist seit Kit 0.96.0 kein Grund mehr:
  * er wird als Escape in doppelten Anfuehrungszeichen geschrieben.
  * Der Aufrufer darf in diesem Fall auf die API zurueckfallen — sie kann es, um den Preis der
  * Re-Serialisierung.
@@ -190,7 +190,7 @@ export function setFrontmatterFields(input: {
  * Keys, die im Frontmatter nicht vorkommen, werden ignoriert statt angelegt: ein Kommando,
  * das `in_reply_to` setzt, soll es dort, wo es die Mail nie gab, auch nicht erfinden.
  *
- * Ein Key, den der Zeilenleser nicht erkennt (Nicht-ASCII-Zeichen)
+ * Ein Key, den der Zeilenleser nicht erkennt,
  * heisst `frontmatter-unparseable`, auch wenn der Key im Frontmatter gar nicht vorkommt: das Kit prueft
  * vor dem Lesen. Der Relink fuehrt die Notiz dann als uebersprungen.
  */

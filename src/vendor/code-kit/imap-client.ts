@@ -1,4 +1,4 @@
-// vendored from code-kit@0.140.0, src/ts/pure/imap-client.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.145.0, src/ts/pure/imap-client.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** IMAP client (RFC 3501, subset) as a state machine over a `SocketTransport`: CAPABILITY, then AUTHENTICATE PLAIN (only with SASL-IR,
  *  otherwise LOGIN), EXAMINE, UID SEARCH, UID FETCH, LOGOUT. Reading is read-only: EXAMINE instead of SELECT, BODY.PEEK instead of
  *  BODY, so a sync never sets `\\Seen`. Writing (SELECT, UID MOVE, UID COPY) needs {@link imapConnectWritable}; `append` is on both.

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.6, src/apps/mailstone/core/sync/errors.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.169.0, src/apps/mailstone/core/sync/errors.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { IMAP_ERROR_CODES } from "../../../../code-kit/imap-client";
 
 /** Alles, was ein Sync-Lauf als Wert melden kann. Uebersetzt wird erst in src/obsidian

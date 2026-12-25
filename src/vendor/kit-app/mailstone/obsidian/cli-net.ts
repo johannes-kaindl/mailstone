@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.6, src/apps/mailstone/obsidian/cli-net.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.169.0, src/apps/mailstone/obsidian/cli-net.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // The actions of `mailstone:<name>` that talk to the mail server: the inbox list and the follow-ups (reading, EXAMINE, with a
 // fixed deadline) and the sync as a run. None of them sends a mail; no answer carries a password, an address of an account, a
 // host or the text a server sent with an error.
@@ -11,6 +11,7 @@ import { fetchInbox, INBOX_LIMIT } from "../core/inbox/fetch";
 import { isLoopback } from "../core/send/service";
 import type { Account } from "../core/settings";
 import { runFollowUps } from "../core/thread/follow-run";
+import { tokenPatternProblem } from "../core/thread/token";
 import type { MailCliHost } from "./cli";
 import { followContext } from "./follow-context";
 import { followAccounts } from "./follow-ups";
@@ -100,6 +101,9 @@ async function followUps(host: MailCliHost, call: CliCall): Promise<CliOutcome> 
   const accounts = requireNetwork(host);
   if (accounts.length === 0) throw new CliActionError("refused", "no account is set up");
   const profile = host.settings().profile;
+  if (tokenPatternProblem(profile) !== null) {
+    throw new CliActionError("refused", "the expression for the thread token is not usable, so threads cannot be told apart", "Fix it in the plugin settings.");
+  }
   const result = await underDeadline(host, (connect) => runFollowUps({
     accounts: () => followAccounts(accounts),
     connect: async (fa) => {

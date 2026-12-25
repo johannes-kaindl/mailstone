@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.6, src/apps/mailstone/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.169.0, src/apps/mailstone/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { defineStrings, pickLang, setLang } from "../../code-kit/i18n";
 
 export const en = {
@@ -122,9 +122,10 @@ export const en = {
   "settings.threadField.problem.unreadable": "“{0}” cannot be used as a field name here (use letters, digits, underscore, hyphen and dot, no accents). Threads stay off until you pick another name.",
   "settings.threadField.problem.collision": "“{0}” is also the follow field. Pick another name for one of them; threads stay off until you do.",
   "settings.threadTokenPattern": "Thread token in the subject",
-  "settings.threadTokenPattern.desc": "Regular expression for a token in the subject, for example a ticket number. Mails with the same token belong to one thread, and “Show follow-up mails” and “Follow threads” find mails with it, even when their headers do not link them. If the expression has a group, its content is the token (“Ticket #(\\d+)” gives the number). Leave empty to match on headers only.",
-  "settings.threadTokenPattern.problem.syntax": "This is not a valid regular expression. The subject token is ignored until you fix it.",
-  "settings.threadTokenPattern.problem.risky": "This expression could run very long on some subjects (a repeat inside a repeat, or repeats that overlap). The subject token is ignored until you rewrite it.",
+  "settings.threadTokenPattern.desc": "Regular expression for a token in the subject, for example a ticket number. Mails with the same token belong to one thread, and “Show follow-up mails” and “Follow threads” find mails with it, even when their headers do not link them. If the expression has a group, its content is the token (“Ticket #(\\d+)” gives the number). A long subject is searched in pieces of 300 characters. Leave empty to match on headers only.",
+  "settings.threadTokenPattern.problem.syntax": "This is not a valid regular expression. Until you fix it, the thread commands and “Follow threads” are paused.",
+  "settings.threadTokenPattern.problem.risky": "This expression could run very long on some subjects (a repeat inside a repeat, or repeats that overlap). Until you rewrite it, the thread commands and “Follow threads” are paused.",
+  "settings.threadTokenPattern.problem.slow": "This expression takes too long on a long subject: several open repeats such as “.*”, “\\w*” or “\\s*” in one expression. Combine separators, for example “Ticket[\\s#:-]*(\\d+)”. Until you rewrite it, the thread commands and “Follow threads” are paused.",
   "settings.followField": "Follow field",
   "settings.followField.desc": "Front matter field on the first mail of a thread. “false” there means: stop following this thread. The commands “Stop following this thread” and “Follow this thread again” set and remove it; a stopped thread is left out of “Show follow-up mails” and is not copied by “Follow threads”. Leave empty to switch these commands off.",
   "settings.followField.problem.managed": "“{0}” is a field Mailstone manages itself. Pick another name; the follow commands stay off until you do.",
@@ -331,6 +332,7 @@ export const en = {
   "error.command.tasknotes-unavailable": "TaskNotes is not available, or its API does not have the expected shape.",
   "error.command.task-create-failed": "TaskNotes rejected or failed to create the task.",
   "error.command.nothing-to-do": "Nothing to change.",
+  "error.command.thread-token-refused": "Nothing was changed. The expression for the thread token is not usable, so threads cannot be told apart. Fix it under Settings → Thread token in the subject first.",
   "error.command.thread-field-off": "Threads are off. Enter a field name under Settings → Thread field first.",
   "error.command.follow-field-off": "Following is off. Enter a field name under Settings → Follow field first.",
   "error.command.inherit-fields-off": "No fields are passed on. Add a field name under Settings → Fields passed on in a thread first.",
@@ -426,7 +428,10 @@ export const en = {
   // written into a mail note's frontmatter at creation (e.g. type: mail). Replaces the earlier
   // plan of reading an enum from a vault-specific schema file (_types/mail.md) — that would
   // couple the plugin to one vault's schema (decided 2026-09-15, portability).
+  "notice.sharedAccountId": "Account {0}: two accounts shared one internal ID and therefore one password. They are separate now. Update Mailstone on all your devices first, then enter the password again in the account dialog.",
+  "notice.accountServerChanged": "Account {0}: another device changed the server to {1}. This device still uses the password stored here; if it belongs to the previous server, enter the new one in the account dialog.",
   "notice.secretConflict": "Account {0}: two different passwords are stored for it. Nothing was overwritten; enter the password again in the account dialog.",
+  "notice.threadToken.refused": "Mailstone: the expression for the thread token is not usable. Until you fix it under Settings → Thread token in the subject, the thread commands and “Follow threads” are paused.",
   "notice.settings.onCreateInvalid": "⚠️ Note category type \"{0}\" is not in the allowed list — type reset to the default (mail), your other extra fields are kept. Check profile.onCreate and onCreateAllowedValues in the plugin's data.json.",
   "settings.taskPreset.type.invalid": "The field type only takes one of these values: {1}. \"{0}\" was not saved.",
 
@@ -634,9 +639,10 @@ export const de: typeof en = {
   "settings.threadField.problem.unreadable": "„{0}“ taugt hier nicht als Feldname (Buchstaben ohne Akzente, Ziffern, Unterstrich, Bindestrich und Punkt). Bis du einen anderen Namen wählst, bleiben Vorgänge aus.",
   "settings.threadField.problem.collision": "„{0}“ ist auch das Folgen-Feld. Wähle für eines von beiden einen anderen Namen; bis dahin bleiben Vorgänge aus.",
   "settings.threadTokenPattern": "Vorgangs-Kennung im Betreff",
-  "settings.threadTokenPattern.desc": "Regulärer Ausdruck für eine Kennung im Betreff, etwa eine Ticketnummer. Mails mit derselben Kennung gehören zu einem Vorgang, und „Folge-Mails anzeigen“ und „Vorgängen folgen“ finden Mails mit ihr, auch wenn ihre Header sie nicht verbinden. Hat der Ausdruck eine Gruppe, ist deren Inhalt die Kennung („Ticket #(\\d+)“ ergibt die Nummer). Leer lassen, um nur nach den Headern zuzuordnen.",
-  "settings.threadTokenPattern.problem.syntax": "Das ist kein gültiger regulärer Ausdruck. Die Kennung im Betreff wird ignoriert, bis du ihn korrigierst.",
-  "settings.threadTokenPattern.problem.risky": "Dieser Ausdruck könnte bei manchen Betreffs sehr lange laufen (eine Wiederholung in einer Wiederholung oder sich überlappende Wiederholungen). Die Kennung im Betreff wird ignoriert, bis du ihn umschreibst.",
+  "settings.threadTokenPattern.desc": "Regulärer Ausdruck für eine Kennung im Betreff, etwa eine Ticketnummer. Mails mit derselben Kennung gehören zu einem Vorgang, und „Folge-Mails anzeigen“ und „Vorgängen folgen“ finden Mails mit ihr, auch wenn ihre Header sie nicht verbinden. Hat der Ausdruck eine Gruppe, ist deren Inhalt die Kennung („Ticket #(\\d+)“ ergibt die Nummer). Ein langer Betreff wird in Stücken von 300 Zeichen durchsucht. Leer lassen, um nur nach den Headern zuzuordnen.",
+  "settings.threadTokenPattern.problem.syntax": "Das ist kein gültiger regulärer Ausdruck. Bis du ihn korrigierst, ruhen die Vorgangs-Befehle und „Vorgängen folgen“.",
+  "settings.threadTokenPattern.problem.risky": "Dieser Ausdruck könnte bei manchen Betreffs sehr lange laufen (eine Wiederholung in einer Wiederholung oder sich überlappende Wiederholungen). Bis du ihn umschreibst, ruhen die Vorgangs-Befehle und „Vorgängen folgen“.",
+  "settings.threadTokenPattern.problem.slow": "Dieser Ausdruck braucht bei einem langen Betreff zu lange: mehrere offene Wiederholungen wie „.*“, „\\w*“ oder „\\s*“ in einem Ausdruck. Fasse Trennzeichen zusammen, etwa „Ticket[\\s#:-]*(\\d+)“. Bis du ihn umschreibst, ruhen die Vorgangs-Befehle und „Vorgängen folgen“.",
   "settings.followField": "Folgen-Feld",
   "settings.followField.desc": "Frontmatter-Feld an der ersten Mail eines Vorgangs. „false“ heißt dort: diesem Vorgang nicht mehr folgen. Die Befehle „Diesem Vorgang nicht mehr folgen“ und „Diesem Vorgang wieder folgen“ setzen und entfernen es; ein beendeter Vorgang fehlt in „Folge-Mails anzeigen“ und wird von „Vorgängen folgen“ nicht kopiert. Leer lassen, um diese Befehle auszuschalten.",
   "settings.followField.problem.managed": "„{0}“ ist ein Feld, das Mailstone selbst verwaltet. Wähle einen anderen Namen; bis dahin bleiben die Folgen-Befehle aus.",
@@ -843,6 +849,7 @@ export const de: typeof en = {
   "error.command.tasknotes-unavailable": "TaskNotes ist nicht verfügbar, oder seine API hat nicht die erwartete Form.",
   "error.command.task-create-failed": "TaskNotes hat die Aufgabe abgelehnt oder das Anlegen ist gescheitert.",
   "error.command.nothing-to-do": "Es gibt nichts zu ändern.",
+  "error.command.thread-token-refused": "Es wurde nichts geändert. Der Ausdruck für die Vorgangs-Kennung ist nicht brauchbar, Vorgänge lassen sich deshalb nicht unterscheiden. Korrigiere ihn zuerst unter Einstellungen → Vorgangs-Kennung im Betreff.",
   "error.command.thread-field-off": "Vorgänge sind aus. Trage zuerst unter Einstellungen → Vorgangsfeld einen Feldnamen ein.",
   "error.command.follow-field-off": "Das Folgen ist aus. Trage zuerst unter Einstellungen → Folgen-Feld einen Feldnamen ein.",
   "error.command.inherit-fields-off": "Es werden keine Felder weitergegeben. Trage zuerst unter Einstellungen → Im Vorgang weitergegebene Felder einen Feldnamen ein.",
@@ -931,7 +938,10 @@ export const de: typeof en = {
   "settings.taskPreset.value.aria": "Feldwert",
   "settings.taskPreset.key.duplicate": "Ein Feld namens \"{0}\" gibt es schon.",
 
+  "notice.sharedAccountId": "Konto {0}: Zwei Konten hatten dieselbe interne Kennung und damit ein gemeinsames Passwort. Sie sind jetzt getrennt. Aktualisiere Mailstone zuerst auf allen Geräten und gib dann das Passwort im Konto-Dialog neu ein.",
+  "notice.accountServerChanged": "Konto {0}: Ein anderes Gerät hat den Server auf {1} geändert. Hier gilt weiter das auf diesem Gerät gespeicherte Passwort; gehört es zum bisherigen Server, gib das neue im Konto-Dialog ein.",
   "notice.secretConflict": "Konto {0}: Dafür sind zwei verschiedene Passwörter gespeichert. Nichts wurde überschrieben; gib das Passwort im Konto-Dialog neu ein.",
+  "notice.threadToken.refused": "Mailstone: Der Ausdruck für die Vorgangs-Kennung ist nicht brauchbar. Bis du ihn unter Einstellungen → Vorgangs-Kennung im Betreff korrigierst, ruhen die Vorgangs-Befehle und „Vorgängen folgen“.",
   "notice.settings.onCreateInvalid": "⚠️ Kategorie type \"{0}\" ist nicht in der erlaubten Liste — type auf den Default (mail) zurückgesetzt, deine übrigen Zusatzfelder bleiben. Prüfe profile.onCreate und onCreateAllowedValues in der data.json des Plugins.",
   "settings.taskPreset.type.invalid": "Das Feld type nimmt nur einen dieser Werte an: {1}. „{0}“ wurde nicht gespeichert.",
 

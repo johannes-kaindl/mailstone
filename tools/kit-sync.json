@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.164.6"
+      "ref": "0.169.0"
     },
     "code-kit": {
-      "ref": "0.140.0"
+      "ref": "0.145.0"
     }
   },
   "targets": [
@@ -69,7 +69,12 @@
         "smtp-client",
         "socket-transport",
         "command-registry",
-        "read-value"
+        "read-value",
+        "regex-compile",
+        "regex-execute",
+        "regex-probe",
+        "text-clip",
+        "visible-line"
       ]
     },
     {
@@ -124,7 +129,8 @@
         "pseudonymize-mode",
         "schema-i18n",
         "command-i18n",
-        "note-folder-plan"
+        "note-folder-plan",
+        "note-fields"
       ],
       "rewrite": [
         [
@@ -191,7 +197,9 @@
         "external-settings",
         "schema-form-modal",
         "account-secrets",
-        "empty-state"
+        "empty-state",
+        "device-store",
+        "trash-path"
       ],
       "rewrite": [
         [

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.6, src/apps/mailstone/core/thread/for-run.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.169.0, src/apps/mailstone/core/thread/for-run.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die Anlage-Werte der neuen Notizen eines Laufs (Sync und Import), die am Vault-Stand haengen: der Vorgangswert (A3)
 // und die geerbten Felder (A2). Schlaegt die Bruecke von den geparsten Mails und den vorab vergebenen Pfaden
 // (`assignRunPaths`) zu `threadValuesForNew` und `inheritedForNew`.
@@ -9,7 +9,7 @@ import type { OriginalFacts } from "../transform/original-facts";
 import { threadValuesForNew, type KnownThreadNote } from "./create-links";
 import { effectiveInheritFields, effectiveThreadField } from "./field";
 import { inheritedForNew } from "./inherit";
-import { tokenRegexOf } from "./token";
+import { tokenPatternProblem, tokenRegexOf } from "./token";
 
 /** Mail-ID -> Anlage-Werte (`{ ...geerbt, [threadField]: "[[Wurzel]]" }`). Leer, wenn weder der Vorgang noch das Erben gilt
  *  oder der Lauf keine neue Mail hat; der Index (`known`) wird dann gar nicht erst gebaut. */
@@ -39,7 +39,7 @@ export function threadExtrasForRun(
   const notes = known?.() ?? [];
   const token = tokenRegexOf(profile);
   const inherited = inheritedForNew(news, notes, keys, token);
-  const values = field === "" ? new Map<string, string>() : threadValuesForNew(news, notes, token);
+  const values = field === "" ? new Map<string, string>() : threadValuesForNew(news, notes, token, tokenPatternProblem(profile) !== null);
   for (const id of new Set([...inherited.keys(), ...values.keys()])) {
     const v = values.get(id);
     // Reihenfolge wie beim Anlegen: geerbt, dann Vorgang; verwaltete Felder gewinnen in `newNote` ohnehin.

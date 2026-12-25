@@ -1,5 +1,5 @@
-// vendored from obsidian-kit@0.164.6, src/apps/mailstone/core/view/cockpit-vm.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-import { hasOwnAddress, type Account } from "../settings";
+// vendored from obsidian-kit@0.169.0, src/apps/mailstone/core/view/cockpit-vm.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+import { accountName, hasOwnAddress, type Account } from "../settings";
 import type { SyncCounts } from "../sync/events";
 import type { RunState } from "../sync/run-state";
 
@@ -74,9 +74,9 @@ function condenseCounts(c: SyncCounts): { key: string; args: (string | number)[]
  *  VORGESEHENER Zustand: `addAccount()` setzt es auf "", das Konto-Modal erzwingt nichts.
  *  Ohne diesen Rueckfall traegt die Zeile nur Indikator und Knopf, und bei zwei Konten ist
  *  nicht erkennbar, welches man synchronisiert. Dieselbe Konvention wie im Settings-Tab
- *  (`acc.label || acc.id`) — ein zweiter Erklaertext waere §10-widrig. */
+ *  (`accountName`) — ein zweiter Erklaertext waere §10-widrig. */
 function anzeigename(a: Account): string {
-  return a.label || a.id;
+  return accountName(a);
 }
 
 export function buildCockpitViewModel(input: CockpitInput): CockpitViewModel {

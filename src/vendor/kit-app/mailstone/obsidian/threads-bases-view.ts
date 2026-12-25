@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.6, src/apps/mailstone/obsidian/threads-bases-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.169.0, src/apps/mailstone/obsidian/threads-bases-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /* Die Bases-Ansicht „Vorgänge“ (A4): eine Zeile je Vorgang. Eine reine `.base` mit `groupBy` zeigt je Gruppe alle Eintraege,
  * keine zusammengefasste Zeile. Die Base bestimmt, WELCHE Vorgaenge erscheinen (die ihrer Eintraege); gezaehlt und
  * bewertet wird ueber alle Mail-Notizen des Vaults, sonst faelschte ein Filter „nur eingehend“ Zahl und Zustand.
