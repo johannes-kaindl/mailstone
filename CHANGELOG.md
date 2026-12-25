@@ -16,8 +16,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 
-- *Thread token in the subject*: an expression that searches too long on a long subject is refused, with a note that shows how to rewrite it. Some expressions with four or more open repeats that worked before have to be rewritten, for example `Ticket\s*-?\s*#?\s*:?\s*(\d+)` as `Ticket[\s#:-]*(\d+)`.
-- As long as the expression is refused, nothing that depends on it is written or copied. Before, it counted as off, and *Recompute threads* regrouped threads that only the token held together.
+- **Thread token in the subject**: an expression that searches too long on a long subject is refused, with a note that shows how to rewrite it. Some expressions with four or more open repeats that worked before have to be rewritten, for example `Ticket\s*-?\s*#?\s*:?\s*(\d+)` as `Ticket[\s#:-]*(\d+)`.
+- As long as the expression is refused, nothing that depends on it is written or copied. Before, it counted as off, and **Recompute threads** regrouped threads that only the token held together.
 
 ### Fixed
 
