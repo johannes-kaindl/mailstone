@@ -117,7 +117,7 @@ summary: "What to check when an import does not behave as expected, including ho
 
 ### "Mailstone: existing mail notes brought to the current format: {0}. Your own text in them is unchanged."
 
-**Cause:** After an update, Mailstone writes the text it took from mails in the current format, once on each device. It changes the properties it manages and the message section, nothing else.
+**Cause:** After an update, Mailstone writes the text it took from mails in the current format, once on each device. It changes the properties it manages, the message section and, in the rest of the mail note, links to files with certain special characters in their names. These become Markdown links and still open the same file. Your other notes stay as they are.
 
 **Fix:** Nothing to do.
 
