@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.28.0] — 2026-12-30
+
 **Update all devices that share a vault.** A device with an earlier version handles passwords and properties the old way.
 
 ### Changed
