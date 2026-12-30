@@ -139,13 +139,14 @@ const NAMEN = {
   V45: "V45 HTML-Mail mit cid-Bild: kein rohes cid:, Platzhalter „(Inline-Bild: …)“ in der Notiz, das Bild bleibt in der .eml (kein Anhang)",
   V40: "V40 Update von 0.22.1: ein vorhandenes Konto-Passwort wird nach dem Neustart weiter gelesen, der alte Eintrag bleibt",
   V46: "V46 Konto von außen auf anderen Server gestellt (Name und Port): keine Anmeldung mit dem gespeicherten Passwort, eine Meldung fragt nach dem passenden",
-  V47: "V47 Konto von außen auf einen anderen Port am selben Rechner gestellt: gilt als anderer Server",
-  V48: "V48 localhost und 127.0.0.1 gelten als derselbe Server: Abgleich und Verbindungstest laufen weiter, ohne Rückfrage",
+  V47: "V47 Konto von außen auf einen anderen Port am selben Rechner gestellt: das gespeicherte Passwort gilt weiter, ohne Rückfrage",
+  V48: "V48 Konto von außen von 127.0.0.1 auf localhost gestellt: keine Anmeldung, eine Meldung fragt nach dem Passwort",
   V49: "V49 Die Rückfrage beim Entfernen eines Kontos nennt den bleibenden selbst gewählten Schlüsselbund-Eintrag",
   V50: "V50 Übernahme: ein mit der veröffentlichten Fassung gespeichertes Konto gleicht mit der neuen ohne neue Eingabe ab",
 } as const;
 type PunktId = keyof typeof NAMEN;
-/** `--nur-zugang` fährt nur diese Punkte (schneller Lauf, Gegenprobe gegen einen alten Bau). */
+/** `--nur-zugang` fährt nur diese Punkte (schneller Lauf, Gegenprobe gegen einen alten Bau). Gegenprobe-Punkte sind V46 und V49;
+ *  V47 und V48 halten die Server-Regel fest (ein Server ist sein Hostname) und dürfen gegen einen alten Bau grün oder rot sein, V50 braucht `--alt-bau`. */
 const ZUGANG_PUNKTE: readonly PunktId[] = ["V46", "V47", "V48", "V49", "V50"];
 const NUR_ZUGANG = process.argv.includes("--nur-zugang");
 const bilanz = createBilanz({ punkte: NUR_ZUGANG ? ZUGANG_PUNKTE.map((id) => NAMEN[id]) : Object.values(NAMEN) });
@@ -2112,8 +2113,8 @@ async function zugangPruefen(cdp: Cdp, datenDatei: string, pluginOrdner: string)
   const b = await zaehlFake(ZUGANG_B);
   try {
     await nachAenderungVonAussen(cdp, datenDatei, a, { punkt: "V46", id: ZUGANG_KONTO + "-server", host: "localhost", port: ZUGANG_B, ziel: b, derselbe: false });
-    await nachAenderungVonAussen(cdp, datenDatei, a, { punkt: "V47", id: ZUGANG_KONTO + "-port", host: "127.0.0.1", port: ZUGANG_B, ziel: b, derselbe: false });
-    await nachAenderungVonAussen(cdp, datenDatei, a, { punkt: "V48", id: ZUGANG_KONTO + "-name", host: "localhost", port: ZUGANG_A, ziel: a, derselbe: true });
+    await nachAenderungVonAussen(cdp, datenDatei, a, { punkt: "V47", id: ZUGANG_KONTO + "-port", host: "127.0.0.1", port: ZUGANG_B, ziel: b, derselbe: true });
+    await nachAenderungVonAussen(cdp, datenDatei, a, { punkt: "V48", id: ZUGANG_KONTO + "-name", host: "localhost", port: ZUGANG_A, ziel: a, derselbe: false });
     await v49_rueckfrageBeimEntfernen(cdp);
     await v50_uebernahme(cdp, a, pluginOrdner);
   } finally {

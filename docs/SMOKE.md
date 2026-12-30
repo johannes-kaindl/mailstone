@@ -427,9 +427,9 @@ Fünf Punkte mit zwei Fake-IMAP auf „CDP-Port plus 1“ und „plus 2“. Die 
 | Punkt | Handlung | Erwartung |
 |---|---|---|
 | V46 | von `127.0.0.1:A` auf `localhost:B` | B bekommt bei Abgleich und Verbindungstest keine Anmeldung, eine Meldung fragt nach dem passenden Passwort; nach neuer Eingabe erreicht die Anmeldung B |
-| V47 | von `127.0.0.1:A` auf `127.0.0.1:B` | wie V46: ein anderer Port gilt als anderer Server |
-| V48 | von `127.0.0.1:A` auf `localhost:A` | derselbe Server: Abgleich und Test laufen, keine Meldung |
+| V47 | von `127.0.0.1:A` auf `127.0.0.1:B` | derselbe Server, der Port zählt nicht: Abgleich und Test melden sich mit dem gespeicherten Passwort an B an, keine Meldung |
+| V48 | von `127.0.0.1:A` auf `localhost:A` | ein Server ist sein Hostname: keine Anmeldung, eine Meldung fragt nach dem Passwort; nach neuer Eingabe erreicht die Anmeldung den Server |
 | V49 | Konto mit selbst gewähltem Schlüsselbund-Eintrag entfernen | die Rückfrage nennt, dass dieser Eintrag bleibt, und er bleibt |
 | V50 | Konto und Passwort mit der veröffentlichten Fassung speichern, dann den gebauten Stand in dasselbe Profil und denselben Vault legen und die App neu laden | der Abgleich läuft ohne neue Eingabe |
 
-V50 braucht den Bau der veröffentlichten Fassung: `git archive <Tag>` in einen leeren Ordner außerhalb der Repos, dort `npm run build`, dann `--alt-bau <ordner>`. Ohne den Schalter zählt V50 als nichts gemessen. `--nur-zugang` fährt nur diese fünf Punkte. Für die Gegenprobe bündelt man den Treiber mit `--outfile` in den Ordner des alten Baus: dann misst er dessen `main.js`.
+V50 braucht den Bau der veröffentlichten Fassung: `git archive <Tag>` in einen leeren Ordner außerhalb der Repos, dort `npm run build`, dann `--alt-bau <ordner>`. Ohne den Schalter zählt V50 als nichts gemessen. `--nur-zugang` fährt nur diese fünf Punkte. Für die Gegenprobe bündelt man den Treiber mit `--outfile` in den Ordner des alten Baus: dann misst er dessen `main.js`. Gegenprobe-Punkte sind V46 und V49. V47 und V48 sind keine: sie dürfen gegen den alten Bau grün oder rot sein.
