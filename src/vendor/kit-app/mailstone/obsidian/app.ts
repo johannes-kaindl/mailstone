@@ -1,10 +1,10 @@
-// vendored from obsidian-kit@0.171.1, src/apps/mailstone/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.172.0, src/apps/mailstone/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { Notice, Platform, Plugin, TFile, parseYaml } from "obsidian";
 import { accountName, hasLegacySettings, loadSettings, onCreateInvalidValues, ownAddressesOf, rawOnCreate, separateSharedIds, type Account, type MailstoneSettings } from "../core/settings";
 import { STRINGS } from "../strings";
 import { settingsFile } from "../../../kit-obsidian/external-settings";
-import { ensureVaultSalt, vaultSaltMemory } from "../../../kit-obsidian/secret-link";
-import { accountSecretId, adoptAccountSecrets } from "./account-secrets";
+import { createDeviceSecrets, type DeviceSecrets } from "../../../kit-obsidian/device-secrets";
+import { adoptAccountSecrets, secretUses } from "./account-secrets";
 import { initPluginLanguage } from "../../../kit-obsidian/plugin-language";
 import { getLang, t } from "../../../code-kit/i18n";
 import { MailstoneSettingTab } from "./settings-tab";
@@ -79,7 +79,7 @@ import { MailstoneView, VIEW_TYPE_MAILSTONE, activateMailstoneView } from "./vie
 import { registerCliActions } from "../../../kit-obsidian/cli-actions";
 import { mailCliActions, mailCliState, type MailCliHost } from "./cli";
 import { createCliSyncRun } from "./cli-sync-run";
-import { quietNotesOnce } from "./quiet-notes";
+import { mendMovedLinks, quietNotesOnce } from "./quiet-notes";
 import { useYamlReader } from "../../../kit/quiet-fields";
 import { addOpenSidebarCommand } from "../../../kit-obsidian/sidebar-view";
 
@@ -281,7 +281,12 @@ export function syncNotices(
 }
 
 export class MailstoneApp {
-  constructor(readonly plugin: Plugin) {}
+  /** Welcher Schluesselbund-Eintrag auf diesem Geraet je Konto gilt; Passwoerter liest die App nur ueber `store`. */
+  private readonly deviceSecrets: DeviceSecrets;
+
+  constructor(readonly plugin: Plugin) {
+    this.deviceSecrets = createDeviceSecrets(plugin.app, plugin.manifest.id, obsidianSecretStore(plugin.app));
+  }
 
   settings: MailstoneSettings = loadSettings(undefined);
   private settingTab: MailstoneSettingTab | null = null;
@@ -366,7 +371,7 @@ export class MailstoneApp {
     if (ersterUngueltigerOnCreateWert) {
       new Notice(t("notice.settings.onCreateInvalid", ersterUngueltigerOnCreateWert));
     }
-    const secrets = obsidianSecretStore(this.plugin.app);
+    const secrets = this.deviceSecrets.store;
     // Objektreferenz statt Kopie: this.settings wird nach dieser Stelle im onload() nicht mehr
     // neu zugewiesen (nur Felder darin mutiert), der Tab sieht also stets den aktuellen Stand.
     this.settingTab = new MailstoneSettingTab(this.plugin.app, this.plugin, {
@@ -401,10 +406,10 @@ export class MailstoneApp {
     this.uidCache = createUidCache(raw?.uidCache);
     // D1 und D2 (Einstellungs-Angleichung Runde 2): alte Schlüssel (`openViewOnStartup`, gespeicherte Sprache) sind beim Laden umgeschrieben, einmal speichern.
     // Vault-Salz vor der ersten Kennung, gespeichert BEVOR eine daraus entsteht (sonst waere der Eintrag beim naechsten Start verwaist).
-    const salt = ensureVaultSalt(this.settings.vaultSalt, vaultSaltMemory(this.plugin.app, this.plugin.manifest.id, settingsFile(this.plugin)));
+    const salt = this.deviceSecrets.vaultSalt(this.settings.vaultSalt, settingsFile(this.plugin));
     this.settings.vaultSalt = salt.salt;
     if (salt.changed || hasLegacySettings(rawSettings)) await this.saveSettings();
-    if (this.adoptSecrets(secrets, salt.restored)) await this.saveSettings();
+    if (this.adoptSecrets()) await this.saveSettings();
     const hashes = { get: (k: string) => this.zoneHashes[k] ?? null, set: (k: string, v: string) => { this.zoneHashes[k] = v; } };
     this.held = createHeldMoves({
       app: this.plugin.app, busy: this.busy, profile: () => this.settings.profile, accounts: () => this.settings.accounts,
@@ -486,6 +491,9 @@ export class MailstoneApp {
     // Auto-Oeffnen ist Opt-in, Default aus (REGISTRY: Opt-in-Gate fuer Startup-Seiteneffekt).
     this.plugin.app.workspace.onLayoutReady(() => {
       void quietNotesOnce(this.plugin.app, this.plugin.manifest.id, this.settings.profile, () => this.entladen);
+      const mended = mendMovedLinks(this.plugin.app, () => this.settings.profile, () => this.entladen);
+      for (const event of mended.events) this.plugin.registerEvent(event);
+      mended.now();
       if (this.settings.openSidebarOnStartup) void activateMailstoneView(this.plugin.app);
       // Auch ein laengst gespeicherter Ausdruck kann nach einem Update abgelehnt sein. Befehle und Folgen halten dann an, und das steht sonst nur in den Einstellungen.
       // Gefragt wird nur, wenn der Ausdruck etwas bewirkt: die Zeitprobe laeuft im Fenster, und an seltenen Ausdruecken haengt sie selbst.
@@ -645,7 +653,7 @@ export class MailstoneApp {
   }
 
   private cliHost(notify: Notifier): MailCliHost {
-    const secrets = obsidianSecretStore(this.plugin.app);
+    const secrets = this.deviceSecrets.store;
     return {
       busy: this.busy,
       secret: (id) => secrets.get(id),
@@ -711,15 +719,10 @@ export class MailstoneApp {
     if (!isPlainObject(raw.settings)) return;
     // Dieselben Objekte weiterverwenden: Einstellungs-Tab und Dienste halten die Referenz.
     const salt = this.settings.vaultSalt;
-    const before = this.settings.accounts.map((a) => ({ id: a.id, hosts: [a.imap.host, a.smtp.host].join("\n") }));
     Object.assign(this.settings, loadSettings(raw.settings));
-    // Eine aeltere data.json ohne Salz behaelt das laufende; ein neues entstuende sonst bei jedem Einlesen und verwaiste die Eintraege.
-    const without = this.settings.vaultSalt === "";
-    const next = ensureVaultSalt(this.settings.vaultSalt || salt, vaultSaltMemory(this.plugin.app, this.plugin.manifest.id, settingsFile(this.plugin)));
-    this.settings.vaultSalt = next.salt;
-    const secrets = obsidianSecretStore(this.plugin.app);
-    this.adoptSecrets(secrets, without || next.restored);
-    this.followForeignAccounts(before, salt, secrets);
+    // Eine aeltere data.json ohne Salz behaelt das laufende; ein neues entstuende sonst bei jedem Einlesen.
+    this.settings.vaultSalt = this.deviceSecrets.vaultSalt(this.settings.vaultSalt, settingsFile(this.plugin), salt).salt;
+    this.adoptSecrets();
     // Verschiedene Werte bleiben beide (fremde zuerst, damit zwei Geraete zur Ruhe kommen): welcher zur Notiz passt, haengt davon ab, ob sie
     // selbst schon angekommen ist. `mergeNote` nimmt jeden davon an. Die Liste schrumpft erst, wenn die Zone hier neu geschrieben wird, und das
     // muss nie geschehen; deshalb ist sie auf vier gedeckelt. Beim Kuerzen bleibt der juengste eigene Wert (der zuletzt allein stehende).
@@ -749,31 +752,15 @@ export class MailstoneApp {
     this.settingTab?.update();
   }
 
-  /** Doppelte Kontokennungen trennen und alte Passwort-Eintraege unter die feste Kennung je Konto und Vault legen; `true`, wenn sich die Konten geaendert haben. */
-  private adoptSecrets(secrets: SecretStore, restored: boolean): boolean {
+  /** Doppelte Kontokennungen trennen und feststellen, welcher Passwort-Eintrag je Konto auf diesem Geraet gilt; `true`, wenn die Konten zu speichern sind. */
+  private adoptSecrets(): boolean {
     const separated = separateSharedIds(this.settings.accounts);
     this.settings.accounts = separated.accounts;
     for (const account of separated.affected) new Notice(t("notice.sharedAccountId", accountName(account)), 10000);
-    const result = adoptAccountSecrets(this.settings, secrets, restored);
+    const result = adoptAccountSecrets(this.settings, this.deviceSecrets);
     for (const account of result.conflicts) new Notice(t("notice.secretConflict", accountName(account)), 10000);
+    for (const account of result.moved) new Notice(t("notice.accountTargetChanged", accountName(account), account.imap.host || account.smtp.host), 10000);
     return result.changed || separated.affected.length > 0;
-  }
-
-  /** Was ein anderes Geraet an den Konten getan hat, wirkt auf die Passwoerter dieses Geraets. Ein dort geloeschtes Konto mit einer alten Kennung (`account-2`) verliert
-   *  sein Passwort, weil eine aeltere Fassung sie an das naechste Konto vergibt; eine zufaellige kommt nie wieder, dort bleibt es (Sync spielt auch kurz einen aelteren Stand
-   *  ein). Eine Fassung ganz ohne Konten loescht nichts: so sieht eine zurueckgesetzte data.json aus. Wechselt ein Konto den Server, gilt hier noch das alte Passwort:
-   *  nur ein Hinweis, denn ein blosser Umzug des Servers sieht genauso aus. */
-  private followForeignAccounts(before: readonly { id: string; hosts: string }[], salt: string, secrets: SecretStore): void {
-    if (this.settings.accounts.length === 0) return;
-    for (const old of before) {
-      const now = this.settings.accounts.find((a) => a.id === old.id);
-      if (!now) {
-        if (/^account-[0-9a-f]{8}$/.test(old.id)) continue;
-        try { secrets.delete(accountSecretId({ vaultSalt: salt }, { id: old.id })); } catch { /* best effort, wie beim Loeschen im Einstellungs-Tab; ohne Salz gab es hier keinen eigenen Eintrag */ }
-      } else if ([now.imap.host, now.smtp.host].join("\n") !== old.hosts && secrets.has(now.secretId)) {
-        new Notice(t("notice.accountServerChanged", accountName(now), now.imap.host || now.smtp.host), 10000);
-      }
-    }
   }
 
   /** Schreibt nur bei tatsaechlicher Aenderung — s. createPersister. */
@@ -783,6 +770,7 @@ export class MailstoneApp {
   }, (s) => ({ ...s, runState: Object.fromEntries(Object.entries(s.runState).filter(([id]) => !this.adoptedRuns.has(id))) }));
 
   async saveSettings(): Promise<void> {
+    this.deviceSecrets.follow(secretUses(this.settings));
     // uidCache.data() liefert die interne Referenz, keine Kopie — hier nur lesen, nie
     // hineinschreiben, sonst umgeht man die Verwerfungslogik des Caches bei UIDVALIDITY-Wechsel.
     await this.persist({ settings: this.settings, zoneHashes: this.zoneHashes, uidCache: this.uidCache.data(), runState: this.runState } satisfies PersistedState);
@@ -943,7 +931,7 @@ export class MailstoneApp {
    *  Lesende Sitzung (`imapConnect`), nie schreibend. */
   private originalsDeps(busy: BusyGuard): FetchOriginalDeps | null {
     if (!networkFeaturesAvailable()) return null;
-    const secrets = obsidianSecretStore(this.plugin.app);
+    const secrets = this.deviceSecrets.store;
     return {
       accounts: () => this.settings.accounts.map((a) => ({ id: a.id, label: accountName(a), folders: { allowlist: a.folders.allowlist, archive: a.folders.archive } })),
       connect: async (o) => {

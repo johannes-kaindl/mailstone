@@ -1,8 +1,9 @@
-// vendored from obsidian-kit@0.171.1, src/apps/mailstone/core/commands/extract.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.172.0, src/apps/mailstone/core/commands/extract.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { BLOCK_BEGIN } from "../merge/fences";
 import type { MailAttachmentMeta } from "../../../../code-kit/eml-parse";
 import { bytesEqual } from "../../../../code-kit/bytes-equal";
 import { fmKeyFor } from "../mirror/profile";
+import { quietLinks } from "../../../../kit/quiet-links";
 import { validateInput, type ObjectSchema } from "./schema";
 import { keepZoneHash } from "./zone";
 import type { CommandContext, CommandDescriptor, CommandErrorCode, CommandProbe, PlanResult } from "./types";
@@ -10,9 +11,9 @@ import type { CommandContext, CommandDescriptor, CommandErrorCode, CommandProbe,
 const EMBED_TYPES = /^(image\/|video\/|audio\/)|^application\/pdf$/;
 
 /** Bilder, Medien und PDFs bettet Obsidian mit `![[…]]` direkt ein; alles andere bleibt ein
- *  Link, damit die Notiz nicht mit einem leeren Rahmen aufgeht. */
+ *  Link, damit die Notiz nicht mit einem leeren Rahmen aufgeht. Einen Pfad, den `quietLinks` anders schreibt, gleich so. */
 export function attachmentLink(path: string, type: string): string {
-  return `${EMBED_TYPES.test(type) ? "!" : ""}[[${path}]]`;
+  return quietLinks(`${EMBED_TYPES.test(type) ? "!" : ""}[[${path}]]`, () => true);
 }
 
 /**
@@ -20,7 +21,7 @@ export function attachmentLink(path: string, type: string): string {
  * waere er beim naechsten mail.rerender verschwunden — sie wird dort vollstaendig ersetzt.
  */
 export function insertAttachmentLink(content: string, link: string): { ok: true; content: string } | { ok: false; code: CommandErrorCode } {
-  if (content.includes(link)) return { ok: false, code: "nothing-to-do" };
+  if (content.includes(link) || quietLinks(content, () => true).includes(link)) return { ok: false, code: "nothing-to-do" };
   const i = content.indexOf(BLOCK_BEGIN);
   if (i < 0) return { ok: false, code: "fences-missing" };
   return { ok: true, content: `${content.slice(0, i)}${link}\n\n${content.slice(i)}` };

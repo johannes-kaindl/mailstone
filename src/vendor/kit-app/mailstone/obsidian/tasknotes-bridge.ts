@@ -1,10 +1,11 @@
-// vendored from obsidian-kit@0.171.1, src/apps/mailstone/obsidian/tasknotes-bridge.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.172.0, src/apps/mailstone/obsidian/tasknotes-bridge.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Bruecke zu TaskNotes. Muster: src/obsidian/calendar-notes-bridge.ts (koda-agent/
 // src/obsidian/retrieval.ts als Ursprung). Bei JEDEM Aufruf frisch lesen — das
 // Nachbarplugin kann mitten in der Sitzung deaktiviert werden.
 import type { App } from "obsidian";
 import { readTaskNotesApi } from "../../../kit-obsidian/capability-apis";
 import { quietMarkdown } from "../../../kit/quiet-code";
+import { quietLinks } from "../../../kit/quiet-links";
 import { createTaskNotesTask, type TaskNotesTaskInput } from "../../../kit/tasknotes-source";
 
 // Lesen und Formpruefung (ohne `hasCapability`, die Capability-Strings sind unzuverlaessig) stehen in der Bibliothek.
@@ -18,7 +19,7 @@ function buildTaskInput(req: { title: string; due: string | null; noteLink: stri
     // Der Titel ist meist der Betreff, und TaskNotes schreibt ihn in eine neue Notiz.
     title: quietMarkdown(req.title),
     ...(req.due !== null ? { due: req.due } : {}),
-    details: `[[${req.noteLink}]]`,
+    details: quietLinks(`[[${req.noteLink}]]`, () => true),
   };
 }
 

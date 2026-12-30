@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.171.1, src/obsidian/empty-state.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.172.0, src/obsidian/empty-state.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Der Leerzustand nach UI-STANDARD §8: Klasse `<präfix>-empty`, ein kurzer Text, optional genau ein `mod-cta` als nächster Schritt. Ein Absatz
  *  „Konfiguriere …“ ohne Knopf lässt den Nutzer stehen. Das CSS zur Klasse bleibt beim Plugin.
  *
@@ -19,7 +19,7 @@ export const EMPTY_STATE_STRINGS_EN: EmptyStateStrings = {
 
 export const EMPTY_STATE_STRINGS_DE: EmptyStateStrings = {
   openSettings: "Einstellungen öffnen",
-  settingsUnavailable: "Die Einstellungen des Plugins stehen unter Einstellungen → Community-Plugins.",
+  settingsUnavailable: "Die Einstellungen des Plugins stehen unter Einstellungen → Externe Erweiterungen.",
 };
 
 export interface EmptyStateOptions {

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.171.1, src/apps/mailstone/obsidian/modals/account-modal.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.172.0, src/apps/mailstone/obsidian/modals/account-modal.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Konto-Editor: feste Felder statt Schema-Formular (Muster fuer das Layout, nicht fuer die
 // Deklarativitaet: `SchemaFormModal` des Kits) — ein imperatives Modal ist hier zulaessig,
 // die `settings-tab/prefer-setting-definitions`-Regel des Store-Scanners betrifft nur den Settings-
@@ -113,7 +113,7 @@ export class AccountModal extends Modal {
     this.renderHostPortTls(this.draft.smtp);
 
     new Setting(this.contentEl).setName(t("settings.account.username")).addText((c) =>
-      c.setValue(this.draft.username).onChange((v) => { this.draft.username = v; }),
+      c.setValue(this.draft.username).onChange((v) => { this.draft.username = v; this.connectionEdited(); }),
     );
 
     this.renderSecret();
@@ -202,13 +202,18 @@ export class AccountModal extends Modal {
     for (const p of PROTOCOLS) this.setLine(run, p, { phase: "idle", text: t("settings.account.test.untested", PROTOCOL_NAME[p]) });
   }
 
+  /** Das Ergebnis des letzten Tests gilt für die Verbindung von vorhin. Vor dem ersten Test steht noch keine Zeile da, und es kommt keine dazu. */
+  private connectionEdited(): void {
+    if (this.probe !== null) this.passwordTyped();
+  }
+
   private renderHeading(name: string): void {
     new Setting(this.contentEl).setName(name).setHeading();
   }
 
   private renderHostPortTls(target: { host: string; port: number; tls: TlsMode }): void {
     new Setting(this.contentEl).setName(t("settings.account.host")).addText((c) =>
-      c.setValue(target.host).onChange((v) => { target.host = v; }),
+      c.setValue(target.host).onChange((v) => { target.host = v; this.connectionEdited(); }),
     );
     // Eine ungültige Eingabe lässt sonst ihren gültigen Anfang stehen (70000 → 7000): dann gilt wieder der Port von vor dem Tippen, mit Hinweis.
     const row = new Setting(this.contentEl).setName(t("settings.account.port"));
@@ -219,6 +224,7 @@ export class AccountModal extends Modal {
         const n = parseNumberControl(v, { min: 1, max: 65535, integer: true });
         target.port = n ?? before;
         row.setDesc(n === null ? t("settings.account.port.invalid", String(before)) : "");
+        this.connectionEdited();
       });
     });
     new Setting(this.contentEl).setName(t("settings.account.tls")).addDropdown((c) => {
@@ -228,6 +234,7 @@ export class AccountModal extends Modal {
       // dieses Dropdown nicht angefasst wird (kein Re-Render der Optionsliste noetig).
       c.setValue(target.tls === "starttls" ? "starttls" : "implicit").onChange((v) => {
         target.tls = v === "starttls" ? "starttls" : "implicit";
+        this.connectionEdited();
       });
     });
   }

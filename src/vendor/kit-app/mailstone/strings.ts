@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.171.1, src/apps/mailstone/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.172.0, src/apps/mailstone/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { defineStrings, pickLang, setLang } from "../../code-kit/i18n";
 
 export const en = {
@@ -169,7 +169,7 @@ export const en = {
   "settings.accounts.desc.one": "{0} · 1 identity",
   "settings.account.edit": "Edit",
   "settings.account.remove": "Remove",
-  "settings.account.remove.confirm": "Remove this account? The stored password is deleted as well.",
+  "settings.account.remove.confirm": "Remove this account? The password Mailstone stored on this device is deleted as well; an older keychain entry you picked yourself stays. Other devices keep theirs; to make it invalid everywhere, change or revoke it with your provider.",
   "settings.account.label": "Label",
   "settings.account.imap": "IMAP",
   "settings.account.smtp": "SMTP",
@@ -440,7 +440,7 @@ export const en = {
   // plan of reading an enum from a vault-specific schema file (_types/mail.md) — that would
   // couple the plugin to one vault's schema (decided 2026-09-15, portability).
   "notice.sharedAccountId": "Account {0}: two accounts shared one internal ID and therefore one password. They are separate now. Update Mailstone on all your devices first, then enter the password again in the account dialog.",
-  "notice.accountServerChanged": "Account {0}: another device changed the server to {1}. This device still uses the password stored here; if it belongs to the previous server, enter the new one in the account dialog.",
+  "notice.accountTargetChanged": "Account {0}: another device changed the server or the user name ({1}). The password stored on this device is not used for it; enter the one that belongs to it in the account dialog.",
   "notice.secretConflict": "Account {0}: two different passwords are stored for it. Nothing was overwritten; enter the password again in the account dialog.",
   "notice.quietNotes": "Mailstone: existing mail notes brought to the current format: {0}. Your own text in them is unchanged.",
   "notice.quietNotes.attachments": "Mailstone: saved attachments that were left as they are: {0}. You find them here:\n{1}",
@@ -702,7 +702,7 @@ export const de: typeof en = {
   "settings.accounts.desc.one": "{0} · 1 Identität",
   "settings.account.edit": "Bearbeiten",
   "settings.account.remove": "Entfernen",
-  "settings.account.remove.confirm": "Dieses Konto entfernen? Das gespeicherte Passwort wird ebenfalls gelöscht.",
+  "settings.account.remove.confirm": "Dieses Konto entfernen? Das von Mailstone auf diesem Gerät gespeicherte Passwort wird ebenfalls gelöscht; ein früher selbst ausgewählter Eintrag im Schlüsselbund bleibt. Andere Geräte behalten ihres; damit es überall ungültig wird, ändere oder widerrufe es beim Anbieter.",
   "settings.account.label": "Bezeichnung",
   "settings.account.imap": "IMAP",
   "settings.account.smtp": "SMTP",
@@ -966,7 +966,7 @@ export const de: typeof en = {
   "settings.taskPreset.key.duplicate": "Ein Feld namens \"{0}\" gibt es schon.",
 
   "notice.sharedAccountId": "Konto {0}: Zwei Konten hatten dieselbe interne Kennung und damit ein gemeinsames Passwort. Sie sind jetzt getrennt. Aktualisiere Mailstone zuerst auf allen Geräten und gib dann das Passwort im Konto-Dialog neu ein.",
-  "notice.accountServerChanged": "Konto {0}: Ein anderes Gerät hat den Server auf {1} geändert. Hier gilt weiter das auf diesem Gerät gespeicherte Passwort; gehört es zum bisherigen Server, gib das neue im Konto-Dialog ein.",
+  "notice.accountTargetChanged": "Konto {0}: Ein anderes Gerät hat den Server oder den Benutzernamen geändert ({1}). Das auf diesem Gerät gespeicherte Passwort wird dafür nicht benutzt; gib das passende im Konto-Dialog ein.",
   "notice.secretConflict": "Konto {0}: Dafür sind zwei verschiedene Passwörter gespeichert. Nichts wurde überschrieben; gib das Passwort im Konto-Dialog neu ein.",
   "notice.quietNotes": "Mailstone: Vorhandene Mail-Notizen auf die aktuelle Schreibweise gebracht: {0}. Dein eigener Text darin ist unverändert.",
   "notice.quietNotes.attachments": "Mailstone: Gespeicherte Anhänge, die unverändert geblieben sind: {0}. Du findest sie hier:\n{1}",
@@ -1064,3 +1064,9 @@ export const de: typeof en = {
 export function initI18n(raw: string): void { defineStrings({ en, de }); setLang(pickLang(raw)); }
 /** Die Texte für `initPluginLanguage({ strings })` (D1: die Sprache folgt Obsidian). */
 export const STRINGS = { en, de };
+
+/** Was ein Neubeginn mit Standardwerten kostet (Kit `external-settings`, `startOver`). */
+export const START_OVER = {
+  en: "Set up your accounts and your profile again, and allow plugins to send mail again. Pseudonymization stays off until you turn it on again. Your mail notes stay.",
+  de: "Konten, Profil und die Sendeerlaubnis für Plugins richtest du neu ein. Pseudonymisieren bleibt aus, bis du es wieder einschaltest. Deine Mailnotizen bleiben.",
+};

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.171.1, src/apps/mailstone/core/commands/zone.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.172.0, src/apps/mailstone/core/commands/zone.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { splitBody } from "../merge/fences";
 import { zoneHash } from "../../../../kit/quiet-fields";
 

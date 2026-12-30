@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.171.1, src/apps/mailstone/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.172.0, src/apps/mailstone/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import {
   Notice,
   Platform,
@@ -14,7 +14,7 @@ import {
 import { getLang, t } from "../../../code-kit/i18n";
 import { confirmAction, applyDestructive } from "../../../kit-obsidian/confirm";
 import { accountName, newAccount, onCreateInvalidValues, type Account, type MailstoneSettings } from "../core/settings";
-import type { SecretStore } from "../../../code-kit/secrets";
+import type { DeviceSecretStore } from "../../../kit-obsidian/device-secrets";
 import type { SocketTransport } from "../../../code-kit/socket-transport";
 import { effectiveFollowField, followFieldProblem, inheritFieldProblem, threadFieldProblem } from "../core/thread/field";
 import { tokenPatternProblem } from "../core/thread/token";
@@ -45,7 +45,7 @@ const TOKEN_PAUSE_MS = 400;
 export interface SettingsHost {
   settings: MailstoneSettings;
   saveSettings(): Promise<void>;
-  secrets: SecretStore;
+  secrets: DeviceSecretStore;
   /** Fabrik statt Instanz: der Verbindungstest im Konto-Editor bekommt einen frischen Transport. */
   transport(): SocketTransport;
   /** Fuer den Sync-Stand-Hinweis auf Mobile (Welle 7) — Sync laeuft nur am Desktop. */
@@ -342,9 +342,10 @@ export class MailstoneSettingTab extends PluginSettingTab {
   }
 
   /** Best effort: ein Fehlschlag beim Aufraeumen verhindert das Entfernen nicht. */
-  private dropSecret(id: string): void {
+  private dropSecret(id: string, everyServer = false): void {
     try {
-      this.host.secrets.delete(id);
+      if (everyServer) this.host.secrets.deleteAll(id);
+      else this.host.secrets.delete(id);
     } catch {
       /* best effort */
     }
@@ -365,7 +366,10 @@ export class MailstoneSettingTab extends PluginSettingTab {
       }
       this.host.settings.accounts = this.host.settings.accounts.filter((a) => a.id !== account.id);
       // Geloescht werden nur die eigenen Eintraege (nach einer Trennung auch der alte unter der blossen Kennung); ein frueher verknuepfter fremder gehoert dem Nutzer und bleibt.
-      for (const own of [account, { id: account.id }]) this.dropSecret(accountSecretId(this.host.settings, own));
+      const own = accountSecretId(this.host.settings, account);
+      this.dropSecret(own, true);
+      const bare = accountSecretId(this.host.settings, { id: account.id });
+      if (bare !== own) this.dropSecret(bare);
       await this.host.saveSettings();
       this.update();
     })();

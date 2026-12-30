@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.171.1, src/apps/mailstone/obsidian/vault-notes.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.172.0, src/apps/mailstone/obsidian/vault-notes.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { MAIL_EML_KEY } from "../core/commands/eml";
 import { splitFrontmatter, wikilinkOf } from "../../../kit/frontmatter";
 import { MARKER_FIELDS } from "../core/mirror/markers";
@@ -20,6 +20,8 @@ import { ensureVaultFolder } from "../../../kit-obsidian/vault-folder";
 import { trashEmptyFolders } from "../../../kit-obsidian/empty-folders";
 import { vaultDirname } from "../../../kit/vault-path";
 import { linkSourcesTo } from "../../../kit/link-sources";
+import { linkDestination } from "../../../kit/quiet-links";
+import { quietMarks } from "../../../kit/quiet-marks";
 import { errorMessage } from "../../../code-kit/error-message";
 import { resolveRelPath } from "../../../code-kit/rel-path";
 import { mailFields } from "./mail-fields";
@@ -196,9 +198,13 @@ async function relocateFiles(app: App, note: TFile, p: RelocatePlan, linked: Rea
 /** Was auf den Pfad eines Links folgen kann: Ende, Anzeigetext, Ueberschrift. */
 const LINK_ENDS = ["]]", "|", "#"];
 
-/** Links mit vollem Pfad (`attachmentLink`, auch mit `|…` oder `#…`) auf den neuen Ort umgeschrieben. */
+/** Links mit vollem Pfad (`attachmentLink`, auch mit `|…` oder `#…`) auf den neuen Ort umgeschrieben, auch in der Schreibweise von `quietLinks`. */
 const retarget = (text: string, moved: readonly Move[]): string =>
-  moved.reduce((out, m) => LINK_ENDS.reduce((acc, end) => acc.split(`[[${m.from}${end}`).join(`[[${m.to}${end}`), out), text);
+  moved.reduce((out, m) => {
+    const wiki = LINK_ENDS.reduce((acc, end) => acc.split(`[[${m.from}${end}`).join(`[[${m.to}${end}`), out);
+    const from = quietMarks(m.from) === m.from ? null : linkDestination(m.from), to = linkDestination(m.to);
+    return from === null || to === null ? wiki : [")", "#"].reduce((acc, end) => acc.split(`](${from}${end}`).join(`](${to}${end}`), wiki);
+  }, text);
 
 /** Die eigenen Links einer Notiz folgen ihren Dateien. */
 async function relinkOwn(app: App, note: TFile, moved: readonly Move[]): Promise<void> {

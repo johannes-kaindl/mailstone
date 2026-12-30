@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.171.1, src/apps/mailstone/index.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.172.0, src/apps/mailstone/index.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Mailstone als App im Kit: Mail als Vault-Notiz (IMAP-Allowlist-Ordner, Sync, Posteingang, Kommandos, SMTP-Versand, Plugin-API v1, CLI-Aktionen).
  *  Das Plugin im Repo trägt nur Manifest, `main.ts` (Klasse `extends Plugin`, ruft `mountMailstone`) und `styles.css` (erzeugt aus `MAILSTONE_CSS` und den Kit-Konstanten).
  *  Netzwerkfunktionen laufen nur am Desktop: `tls`/`net` kommen per `desktopRequire` aus dem Kit-Baustein `obsidian/node-socket`.
@@ -11,6 +11,7 @@ import type { SyncService } from "./core/sync/service";
 import { MailstoneApp } from "./obsidian/app";
 import type { BusyGuard } from "../../code-kit/busy-guard";
 import { watchExternalSettings } from "../../kit-obsidian/external-settings";
+import { START_OVER } from "./strings";
 
 export { MailstoneApp } from "./obsidian/app";
 export type { MailstoneApi } from "./core/api/types";
@@ -38,7 +39,7 @@ export async function mountMailstone(plugin: Plugin): Promise<MailstoneApp> {
     syncService: { get: () => app.syncService, configurable: true },
   });
   // Vor dem ersten loadData: Sync vom anderen Gerät neu einlesen (Kit `external-settings`).
-  const external = watchExternalSettings(plugin, () => app.settings, (data) => { app.reloadSettings(data); });
+  const external = watchExternalSettings(plugin, () => app.settings, (data) => { app.reloadSettings(data); }, { startOver: START_OVER });
   external.onUnload(() => app.unload());
   await external.start(() => app.load());
   return app;

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.171.1, src/apps/mailstone/obsidian/command-flow.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.172.0, src/apps/mailstone/obsidian/command-flow.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { TFile, normalizePath, type App } from "obsidian";
 import { parseEml } from "../core/mime/parse";
 import { emlPathFor, verifyEml } from "../core/commands/eml";
@@ -10,6 +10,7 @@ import type { MailProfile } from "../core/mirror/profile";
 import { transformMail, type TransformPort } from "../core/transform/transform-mail";
 import type { OriginalFacts } from "../core/transform/original-facts";
 import type { RestorePort } from "../core/transform/restore";
+import { bytesEqual } from "../../../code-kit/bytes-equal";
 import type { ParsedMail } from "../../../code-kit/eml-parse";
 import { noMailText } from "./transform-text";
 import { pickSchemaForm, type SchemaFormOptions } from "../../../kit-obsidian/schema-form-modal";
@@ -211,6 +212,15 @@ export async function buildContext(
         const name = parsed.attachments.filter((x) => x.name === a.name).map((x) => quietFileName(plain, parsed.attachmentData.get(x.key) ?? new Uint8Array())).find((n) => n !== plain) ?? plain;
         const frei = await app.fileManager.getAvailablePathForAttachment(name, file.path);
         attachmentPaths.set(a.name, frei);
+        // Eine fruehere Fassung hat dieselbe Anlage unter ihrem eigenen Namen gespeichert: dann gilt die.
+        const frueher = name === plain ? null : app.vault.getFileByPath(normalizePath(joinVaultPath(vaultDirname(frei), plain)));
+        if (frueher) {
+          const data = new Uint8Array(await app.vault.readBinary(frueher));
+          if (parsed.attachments.some((x) => x.name === a.name && bytesEqual(parsed.attachmentData.get(x.key) ?? new Uint8Array(), data))) {
+            vorhandeneAnhaenge.set(a.name, { path: frueher.path, data });
+            continue;
+          }
+        }
         // Weicht Obsidian auf "<stamm> 1" aus, liegt am blanken Namen bereits eine Datei. Deren
         // Bytes braucht `plan()`, um zu entscheiden, ob es DIESELBE Anlage ist (dann wird sie
         // verlinkt) oder eine gleichnamige andere (dann entsteht die zweite Datei).
