@@ -4,6 +4,21 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+**Update all devices that share a vault.** A device with an earlier version handles passwords and properties the old way.
+
+### Changed
+
+- Each device keeps the password of an account for the server and user name it was entered for. If another device changes one of them, a notice asks for the password that belongs to it. A password that is stored already keeps working after the update.
+- Deleting an account deletes the passwords Mailstone stored for it on this device; an older keychain entry you picked yourself stays, and other devices keep theirs. The question before deleting says so.
+- A rare spelling of a property that holds text from a mail is written differently. The first sync or import after the update goes through your existing mail notes once more for this. A search for exactly such characters in a property, or a comparison with the exact value in a base, no longer matches.
+- Links in a mail note to a saved attachment with special characters in its name are written as Markdown links with an encoded path. File, name, preview and backlinks stay the same, and the link follows when you move the attachment. **Extract an attachment** finds such a file and does not save it a second time.
+
+### Fixed
+
+- A change to a note that is being edited in a Canvas card, in the page preview, in a table cell or in a second window stays, and typed text stays with it.
+- In the account dialog, the result of a connection test disappears when you change the server, port, encryption or user name.
+- A damaged or half-synced `data.json`: the notice says what starting over with default settings costs, and several rare cases in which a setting could be lost are closed.
+
 ## [0.27.0] — 2026-12-25
 
 ### Added
