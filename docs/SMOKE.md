@@ -419,3 +419,17 @@ V11 stand seit 0.15.0 rot (Inbox-Panel da, aber versteckt), V12 und V13 klickten
 Gemessen mit einer eigenen Probe gegen den Kit-Stand `0f6051aca` in einer Zweitinstanz mit Wegwerf-Vault, nicht mit dem Treiber dieses Repos: 29 von 30 Punkten grün. Geprüft sind die vier Einstellungen für neue Anhänge, der Umzug mit und ohne eigenen Ordner je Mail, ein gesperrter Anhang samt Rückweg, die Rücknahme eines Imports und das Wegräumen leerer Ordner.
 
 ⚠️ **Bewusste Abweichung, kein Fehler:** Heißt ein Anhang in der Mail `a\b.txt`, legt Mailstone `a b.txt` an, Obsidian selbst nähme `b.txt`. Obsidian liest den Rückstrich als Ordnertrenner und wirft den Teil davor weg. Mailstone behält ihn, damit zwei Anhänge wie `2025\Rechnung.pdf` und `2026\Rechnung.pdf` unterscheidbar bleiben. Die Links der Notiz treffen die Datei.
+
+## Konto, Server und Passwort (2026-12-30)
+
+Fünf Punkte mit zwei Fake-IMAP auf „CDP-Port plus 1“ und „plus 2“. Die Fakes zählen, wie oft sich jemand mit Zugangsdaten anmeldet. Das Passwort wird im Konto-Dialog getippt und mit *OK* gespeichert. Die Änderung am Server kommt wie beim Sync von außen an: Der Treiber schreibt `data.json` neu und wartet, bis das Plugin den Stand über `onExternalSettingsChange` hat. IMAP steht beim Einlesen wieder auf TLS, für den Klartext-Fake setzt der Treiber danach nur im Speicher `tls: "none"`.
+
+| Punkt | Handlung | Erwartung |
+|---|---|---|
+| V46 | von `127.0.0.1:A` auf `localhost:B` | B bekommt bei Abgleich und Verbindungstest keine Anmeldung, eine Meldung fragt nach dem passenden Passwort; nach neuer Eingabe erreicht die Anmeldung B |
+| V47 | von `127.0.0.1:A` auf `127.0.0.1:B` | wie V46: ein anderer Port gilt als anderer Server |
+| V48 | von `127.0.0.1:A` auf `localhost:A` | derselbe Server: Abgleich und Test laufen, keine Meldung |
+| V49 | Konto mit selbst gewähltem Schlüsselbund-Eintrag entfernen | die Rückfrage nennt, dass dieser Eintrag bleibt, und er bleibt |
+| V50 | Konto und Passwort mit der veröffentlichten Fassung speichern, dann den gebauten Stand in dasselbe Profil und denselben Vault legen und die App neu laden | der Abgleich läuft ohne neue Eingabe |
+
+V50 braucht den Bau der veröffentlichten Fassung: `git archive <Tag>` in einen leeren Ordner außerhalb der Repos, dort `npm run build`, dann `--alt-bau <ordner>`. Ohne den Schalter zählt V50 als nichts gemessen. `--nur-zugang` fährt nur diese fünf Punkte. Für die Gegenprobe bündelt man den Treiber mit `--outfile` in den Ordner des alten Baus: dann misst er dessen `main.js`.

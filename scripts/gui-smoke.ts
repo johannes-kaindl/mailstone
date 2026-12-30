@@ -138,9 +138,17 @@ const NAMEN = {
   V44: "V44 Notiz aus feindlicher Klartext-Mail: keine unsicheren Ziele",
   V45: "V45 HTML-Mail mit cid-Bild: kein rohes cid:, Platzhalter „(Inline-Bild: …)“ in der Notiz, das Bild bleibt in der .eml (kein Anhang)",
   V40: "V40 Update von 0.22.1: ein vorhandenes Konto-Passwort wird nach dem Neustart weiter gelesen, der alte Eintrag bleibt",
+  V46: "V46 Konto von außen auf anderen Server gestellt (Name und Port): keine Anmeldung mit dem gespeicherten Passwort, eine Meldung fragt nach dem passenden",
+  V47: "V47 Konto von außen auf einen anderen Port am selben Rechner gestellt: gilt als anderer Server",
+  V48: "V48 localhost und 127.0.0.1 gelten als derselbe Server: Abgleich und Verbindungstest laufen weiter, ohne Rückfrage",
+  V49: "V49 Die Rückfrage beim Entfernen eines Kontos nennt den bleibenden selbst gewählten Schlüsselbund-Eintrag",
+  V50: "V50 Übernahme: ein mit der veröffentlichten Fassung gespeichertes Konto gleicht mit der neuen ohne neue Eingabe ab",
 } as const;
 type PunktId = keyof typeof NAMEN;
-const bilanz = createBilanz({ punkte: Object.values(NAMEN) });
+/** `--nur-zugang` fährt nur diese Punkte (schneller Lauf, Gegenprobe gegen einen alten Bau). */
+const ZUGANG_PUNKTE: readonly PunktId[] = ["V46", "V47", "V48", "V49", "V50"];
+const NUR_ZUGANG = process.argv.includes("--nur-zugang");
+const bilanz = createBilanz({ punkte: NUR_ZUGANG ? ZUGANG_PUNKTE.map((id) => NAMEN[id]) : Object.values(NAMEN) });
 
 function pruefe(id: PunktId, ok: boolean, detail: string): void {
   bilanz.record(NAMEN[id], ok, detail);
@@ -161,6 +169,8 @@ const PORT = Number(PORT_ARG);
 const VAULT = ARGS.value("--vault") ?? "mailstone";
 const KEEP = ARGS.has("--keep");
 const BILDER = ARGS.value("--bilder");
+/** Ordner mit dem veröffentlichten Bau (`main.js`, `manifest.json`, `styles.css`) für V50. */
+const ALT_BAU = ARGS.value("--alt-bau");
 
 /** Aufnahme nach `--bilder <ordner>` (ohne Flag: nichts), hell und dunkel; das Thema wird im Hauptfenster `cdp` gewechselt, aufgenommen wird `ziel`.
  *  Ein Fehler hier faerbt keinen Prüfpunkt. */
@@ -1747,18 +1757,19 @@ async function fakeStarten(skript: string, env: Record<string, string>): Promise
 type Zeile = { klassen: string; text: string };
 type Probe = { imap: Zeile; smtp: Zeile; seite: string; maskiert: boolean };
 
-/** Richtet das Testkonto im Speicher ein, oeffnet seinen Dialog ueber die Einstellungen und drueckt „Test connection“. */
-async function verbindungstest(cdp: Cdp, opts: { imapPort: number; smtpPort: number; passwort: string; archiv: string }, bildName?: string): Promise<Probe | null> {
-  await evaluieren(cdp,
-    `const p = app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}]; const id = ${JSON.stringify(PROBE_KONTO)};
-     p.settings.accounts = [{ id, label: "GUI-Smoke Probe", imap: { host: "127.0.0.1", port: ${String(opts.imapPort)}, tls: "none" },
-       smtp: { host: "127.0.0.1", port: ${String(opts.smtpPort)}, tls: "none" }, username: "smoke@example.invalid", secretId: "mailstone-" + id,
-       identities: [], defaultIdentityId: "", folders: { inbox: "INBOX", allowlist: "Vault", archive: ${JSON.stringify(opts.archiv)}, sent: "Sent" },
-       sync: { enabled: false, intervalMin: 6000, followThreads: false, subfolders: false } }];
-     app.secretStorage.setSecret("mailstone-" + id, ${JSON.stringify(opts.passwort)});
-     app.setting.open(); app.setting.openTabById(${JSON.stringify(PLUGIN_ID)});
-     // Die Kontenliste des Tabs entsteht aus dem Stand beim Zeichnen: neu zeichnen, sonst oeffnet „Edit“ ein Konto von vorhin.
-     app.setting.pluginTabs.find((t) => t.id === ${JSON.stringify(PLUGIN_ID)})?.update?.(); return true;`);
+type Suche = <T>(js: string, ms: number) => Promise<{ wo: Cdp; wert: T } | null>;
+
+/** Klickt in der Zeile `name` der Kontenliste den Knopf, auf den `passt` (über `x`) zutrifft; geht erst auf die Unterseite „Connection“, solange die Zeile fehlt. */
+const zeileKlicken = (name: string, passt: string): string =>
+  `const z = [...document.querySelectorAll(".setting-item")].find((e) => e.querySelector(".setting-item-name")?.textContent === ${JSON.stringify(name)});
+   const b = z && [...z.querySelectorAll("button, .clickable-icon")].find((x) => ${passt}); if (b) { b.click(); return true; }
+   if (!z) document.querySelectorAll(".setting-item.mod-navigable").forEach((e) => { if (e.querySelector(".setting-item-name")?.textContent === "Connection") e.click(); }); return null;`;
+
+/** Öffnet den Einstellungs-Tab frisch gezeichnet, gibt `aktion` eine Suche über Einstellungs- und Hauptfenster und schließt danach. */
+async function inDenEinstellungen<R>(cdp: Cdp, aktion: (suche: Suche, ziele: Cdp[]) => Promise<R>): Promise<R> {
+  // Die Kontenliste des Tabs entsteht aus dem Stand beim Zeichnen: neu zeichnen, sonst oeffnet „Edit“ ein Konto von vorhin.
+  await evaluieren(cdp, `app.setting.open(); app.setting.openTabById(${JSON.stringify(PLUGIN_ID)});
+    app.setting.pluginTabs.find((t) => t.id === ${JSON.stringify(PLUGIN_ID)})?.update?.(); return true;`);
   await warte(1500);
   let fenster: Cdp | null = null;
   const frist = Date.now() + 12_000;
@@ -1767,7 +1778,7 @@ async function verbindungstest(cdp: Cdp, opts: { imapPort: number; smtpPort: num
     if (fenster === null) await warte(700);
   }
   const ziele = fenster ? [fenster, cdp] : [cdp];
-  const suche = async <T>(js: string, ms: number): Promise<{ wo: Cdp; wert: T } | null> => {
+  const suche: Suche = async <T>(js: string, ms: number) => {
     const bis = Date.now() + ms;
     while (Date.now() < bis) {
       for (const wo of ziele) {
@@ -1779,8 +1790,26 @@ async function verbindungstest(cdp: Cdp, opts: { imapPort: number; smtpPort: num
     return null;
   };
   try {
-    // Die Kontenliste liegt auf der Unterseite „Connection“: erst dorthin, solange die Zeile des Kontos noch nicht da ist.
-    const offen = await suche<boolean>(`const zeile = (n) => [...document.querySelectorAll(".setting-item")].find((x) => x.querySelector(".setting-item-name")?.textContent === n); const z = zeile("GUI-Smoke Probe"); const b = z && [...z.querySelectorAll("button")].find((x) => x.textContent === "Edit"); if (b) { b.click(); return true; } document.querySelectorAll(".setting-item.mod-navigable").forEach((e) => { if (e.querySelector(".setting-item-name")?.textContent === "Connection") e.click(); }); return null;`, 8000);
+    return await aktion(suche, ziele);
+  } finally {
+    fenster?.close();
+    await schliesseEinstellungen(cdp);
+    await warte(500);
+  }
+}
+
+/** Richtet das Testkonto im Speicher ein, oeffnet seinen Dialog ueber die Einstellungen und drueckt „Test connection“. */
+async function verbindungstest(cdp: Cdp, opts: { imapPort: number; smtpPort: number; passwort: string; archiv: string }, bildName?: string): Promise<Probe | null> {
+  await evaluieren(cdp,
+    `const p = app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}]; const id = ${JSON.stringify(PROBE_KONTO)};
+     p.settings.accounts = [{ id, label: "GUI-Smoke Probe", imap: { host: "127.0.0.1", port: ${String(opts.imapPort)}, tls: "none" },
+       smtp: { host: "127.0.0.1", port: ${String(opts.smtpPort)}, tls: "none" }, username: "smoke@example.invalid", secretId: "mailstone-" + id,
+       identities: [], defaultIdentityId: "", folders: { inbox: "INBOX", allowlist: "Vault", archive: ${JSON.stringify(opts.archiv)}, sent: "Sent" },
+       sync: { enabled: false, intervalMin: 6000, followThreads: false, subfolders: false } }];
+     app.secretStorage.setSecret("mailstone-" + id, ${JSON.stringify(opts.passwort)});
+     return true;`);
+  return inDenEinstellungen(cdp, async (suche, ziele) => {
+    const offen = await suche<boolean>(zeileKlicken("GUI-Smoke Probe", `x.textContent === "Edit"`), 8000);
     if (!offen) {
       for (const wo of ziele) console.log(`  Probe: kein „Edit“ — Knöpfe: ${String(await wo.evaluate(`[...document.querySelectorAll("button")].map((b) => b.textContent || b.getAttribute("aria-label")).slice(0, 40).join("|")`).catch((e: unknown) => String(e)))}`);
       return null;
@@ -1797,11 +1826,7 @@ async function verbindungstest(cdp: Cdp, opts: { imapPort: number; smtpPort: num
     }
     await suche<boolean>(`const m = document.querySelector(".mailstone-probe")?.closest(".modal"); if (!m) return null; [...m.querySelectorAll("button")].find((x) => x.textContent === "Cancel").click(); return true;`, 3000);
     return ergebnis?.wert ?? null;
-  } finally {
-    fenster?.close();
-    await schliesseEinstellungen(cdp);
-    await warte(500);
-  }
+  });
 }
 
 const zeigt = (z: Probe | null): string => (z ? `IMAP „${z.imap.text}“ [${z.imap.klassen.replace(/.*(is-\w+).*/, "$1")}], SMTP „${z.smtp.text}“ [${z.smtp.klassen.replace(/.*(is-\w+).*/, "$1")}]` : "keine zwei Ergebniszeilen");
@@ -1889,6 +1914,213 @@ async function v40_passwortUebernahme(cdp: Cdp): Promise<void> {
   } finally {
     for (const k of new Set([alt, neu])) await evaluieren(cdp, `${SECRET_WEG(JSON.stringify(k))} return true;`).catch(() => undefined);
     await evaluieren(cdp, `${plugin}.settings.accounts = []; await ${plugin}.saveSettings(); return true;`).catch(() => undefined);
+  }
+}
+
+// ── Konto, Server und Passwort (zwei Fake-IMAP, Änderung von außen, Übernahme) ──────────
+
+const ZUGANG_KONTO = SMOKE_ACCOUNT_ID + "-zugang";
+const ZUGANG_LABEL = "GUI-Smoke Zugang";
+const ZUGANG_ORDNER = "GuiSmokeZugang";
+const EIGENER_EINTRAG = "gui-smoke-eigener-eintrag";
+const ZUGANG_A = PORT + 1;
+const ZUGANG_B = PORT + 2;
+const PLUGIN_JS = `app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}]`;
+
+type ZaehlFake = { anmeldungen: () => number; ende: () => Promise<void> };
+
+/** Fake-IMAP, der mitzählt, wie oft sich jemand mit Zugangsdaten anmeldet (er protokolliert sie maskiert). */
+async function zaehlFake(port: number): Promise<ZaehlFake> {
+  const kind = spawn(process.execPath, [join(REPO_ROOT, "scripts/vendor/testing/fake-imap.mjs")], { env: { ...process.env, PORT: String(port) }, stdio: ["ignore", "pipe", "pipe"] });
+  const ende = beimAbbruch(async () => { kind.kill(); }, "Fake-IMAP beenden");
+  let aus = "";
+  await new Promise<void>((bereit, scheitert) => {
+    const frist = setTimeout(() => scheitert(new Error(`Fake-IMAP startet nicht auf ${String(port)}`)), 5000);
+    kind.stdout.on("data", (d) => { aus += String(d); if (aus.includes("listening on")) { clearTimeout(frist); bereit(); } });
+  });
+  return { anmeldungen: () => (aus.match(/\[fake-imap\] < \S+ (AUTHENTICATE|LOGIN)\b/g) ?? []).length, ende: () => ende.schliesse() };
+}
+
+/** Setzt genau ein Konto (ohne Passwort) und speichert; der IMAP-Server ist `host:port`, SMTP zeigt auf den toten Port. */
+async function zugangKonto(cdp: Cdp, id: string, host: string, port: number, secretId = "mailstone-" + id): Promise<void> {
+  await evaluieren(cdp,
+    `const p = ${PLUGIN_JS};
+     p.settings.accounts = [{ id: ${JSON.stringify(id)}, label: ${JSON.stringify(ZUGANG_LABEL)}, imap: { host: ${JSON.stringify(host)}, port: ${String(port)}, tls: "none" },
+       smtp: { host: "127.0.0.1", port: ${String(TOTER_PORT)}, tls: "none" }, username: "smoke@example.invalid", secretId: ${JSON.stringify(secretId)},
+       identities: [], defaultIdentityId: "", folders: { inbox: "INBOX", allowlist: "Vault", archive: "Archive", sent: "Sent" },
+       sync: { enabled: false, intervalMin: 6000, followThreads: false, subfolders: false } }];
+     p.settings.profile = { ...p.settings.profile, folder: ${JSON.stringify(ZUGANG_ORDNER)}, pseudonymize: "off" };
+     await p.saveSettings(); return true;`);
+  await warte(400);
+}
+
+/** `loadSettings` setzt IMAP beim Einlesen auf TLS zurück; der Fake spricht Klartext (Loopback), deshalb nur im Speicher. */
+const ohneTls = (cdp: Cdp): Promise<boolean> => evaluieren<boolean>(cdp, `const a = ${PLUGIN_JS}.settings.accounts[0]; a.imap.tls = "none"; a.smtp.tls = "none"; return true;`);
+
+type Lauf = { ok: boolean; code?: string };
+const abgleich = (cdp: Cdp, id: string): Promise<Lauf> =>
+  evaluieren<Lauf>(cdp, `const r = await ${PLUGIN_JS}.syncService.syncAccount(${JSON.stringify(id)}); return { ok: r.ok, code: r.code };`);
+
+/** Tippt das Passwort in den Konto-Dialog und bestätigt mit „OK“, wie die Person es tut. `true`, wenn der Schlüsselbund es danach unter der Kennung des Kontos führt. */
+async function passwortImDialog(cdp: Cdp): Promise<boolean> {
+  await inDenEinstellungen(cdp, async (suche) => {
+    if (!(await suche<boolean>(zeileKlicken(ZUGANG_LABEL, `x.textContent === "Edit"`), 8000))) return false;
+    return (await suche<boolean>(
+      `const i = document.querySelector('.modal input[type="password"][aria-label="Password"]'); if (!i) return null;
+       i.value = ${JSON.stringify(GUTES_PASSWORT)}; i.dispatchEvent(new Event("input", { bubbles: true })); i.dispatchEvent(new Event("change", { bubbles: true }));
+       const b = [...i.closest(".modal").querySelectorAll("button")].find((x) => x.textContent === "OK"); if (!b) return null; b.click(); return true;`, 8000)) !== null;
+  });
+  return (await pollUntil<boolean>(cdp, `const a = ${PLUGIN_JS}.settings.accounts[0]; return app.secretStorage.getSecret(a.secretId) === ${JSON.stringify(GUTES_PASSWORT)} ? true : null;`, 5000, 100)) === true;
+}
+
+/** „Test connection“ im Konto-Dialog; liefert die IMAP-Zeile und schließt mit „Cancel“. */
+async function imapTestImDialog(cdp: Cdp): Promise<Zeile | null> {
+  return inDenEinstellungen(cdp, async (suche) => {
+    if (!(await suche<boolean>(zeileKlicken(ZUGANG_LABEL, `x.textContent === "Edit"`), 8000))) return null;
+    if (!(await suche<boolean>(`const m = document.querySelector(".mailstone-probe")?.closest(".modal"); const b = m && [...m.querySelectorAll("button")].find((x) => x.textContent === "Test connection"); if (!b) return null; b.click(); return true;`, 8000))) return null;
+    const zeile = await suche<Zeile>(`const e = document.querySelector(".mailstone-probe-imap"); return e && /is-(ok|error|warning)/.test(e.className) ? { klassen: e.className, text: e.textContent ?? "" } : null;`, 25_000);
+    await suche<boolean>(`const m = document.querySelector(".mailstone-probe")?.closest(".modal"); if (!m) return null; [...m.querySelectorAll("button")].find((x) => x.textContent === "Cancel").click(); return true;`, 3000);
+    return zeile?.wert ?? null;
+  });
+}
+
+async function zugangSecretsWeg(cdp: Cdp): Promise<void> {
+  await evaluieren(cdp, `for (const a of ${PLUGIN_JS}.settings.accounts) for (const k of [a.secretId, a.previousSecretId]) if (k) ${SECRET_WEG("k")} return true;`).catch(() => undefined);
+}
+
+/** Schreibt `data.json` neu, wie es der Sync vom anderen Gerät tut, und wartet, bis das Plugin den Stand hat. Liefert den Weg, auf dem er ankam. */
+async function serverVonAussen(cdp: Cdp, datenDatei: string, host: string, port: number): Promise<string | null> {
+  const stand = JSON.parse(readFileSync(datenDatei, "utf8")) as { settings: { accounts: { imap: { host: string; port: number } }[] } };
+  const imap = stand.settings.accounts[0]?.imap;
+  if (!imap) return null;
+  imap.host = host;
+  imap.port = port;
+  writeFileSync(datenDatei, JSON.stringify(stand, null, 2));
+  const da = `const i = ${PLUGIN_JS}.settings.accounts[0]?.imap; return i && i.host === ${JSON.stringify(host)} && i.port === ${String(port)} ? true : null;`;
+  if ((await pollUntil<boolean>(cdp, da, 8000, 200)) === true) return "onExternalSettingsChange von Obsidian";
+  await evaluieren(cdp, `await ${PLUGIN_JS}.onExternalSettingsChange(); return true;`);
+  return (await pollUntil<boolean>(cdp, da, 5000, 200)) === true ? "onExternalSettingsChange vom Treiber aufgerufen" : null;
+}
+
+type Aenderung = { punkt: PunktId; id: string; host: string; port: number; ziel: ZaehlFake; derselbe: boolean };
+
+/** Passwort für Server A speichern, Server von außen ändern, dann Abgleich und Verbindungstest: was kommt am neuen Ziel an, und wird gefragt? */
+async function nachAenderungVonAussen(cdp: Cdp, datenDatei: string, a: ZaehlFake, o: Aenderung): Promise<void> {
+  try {
+    await zugangKonto(cdp, o.id, "127.0.0.1", ZUGANG_A);
+    const gespeichert = await passwortImDialog(cdp);
+    await ohneTls(cdp);
+    const vorA = a.anmeldungen();
+    const erster = await abgleich(cdp, o.id);
+    if (!gespeichert || !erster.ok || a.anmeldungen() === vorA) {
+      nichtErreicht(o.punkt, `Ausgangslage fehlt: gespeichert=${String(gespeichert)}, Abgleich ${JSON.stringify(erster)}`);
+      return;
+    }
+    await clearNotices(cdp);
+    await warte(1500);
+    const vorher = o.ziel.anmeldungen();
+    const weg = await serverVonAussen(cdp, datenDatei, o.host, o.port);
+    if (weg === null) { nichtErreicht(o.punkt, "die Änderung von außen kam nicht im Plugin an"); return; }
+    const gefragt = (await pollUntil<boolean>(cdp, `return [...activeDocument.querySelectorAll(".notice")].some((n) => /another device changed the server/.test(n.textContent ?? "")) ? true : null;`, 3000, 100)) === true;
+    await ohneTls(cdp);
+    const lauf = await abgleich(cdp, o.id);
+    const test = await imapTestImDialog(cdp);
+    await warte(500);
+    const angemeldet = o.ziel.anmeldungen() - vorher;
+    const befund = `${weg}; neues Ziel ${o.host}:${String(o.port)}: ${String(angemeldet)} Anmeldungen, Abgleich ${lauf.ok ? "ok" : String(lauf.code)}, Test „${test?.text ?? "keine Zeile"}“, Rückfrage-Meldung ${gefragt ? "ja" : "nein"}`;
+    if (o.derselbe) {
+      pruefe(o.punkt, lauf.ok && angemeldet > 0 && !gefragt && test !== null && ist(test, "ok"), befund);
+    } else if (angemeldet !== 0 || !gefragt || test === null || ist(test, "ok")) {
+      pruefe(o.punkt, false, befund);
+    } else {
+      // Gegenprobe im Punkt: nach der Eingabe erreicht die Anmeldung das neue Ziel, die null Anmeldungen davor lagen also nicht an der Gegenstelle.
+      await passwortImDialog(cdp);
+      await ohneTls(cdp);
+      const vorEingabe = o.ziel.anmeldungen();
+      await abgleich(cdp, o.id);
+      const erreicht = o.ziel.anmeldungen() > vorEingabe;
+      pruefe(o.punkt, erreicht, `${befund}; nach neuer Eingabe ${erreicht ? "Anmeldung" : "KEINE Anmeldung"} dort`);
+    }
+  } finally {
+    await zugangSecretsWeg(cdp);
+    await clearNotices(cdp).catch(() => undefined);
+  }
+}
+
+async function v49_rueckfrageBeimEntfernen(cdp: Cdp): Promise<void> {
+  const id = ZUGANG_KONTO + "-entfernen";
+  const wert = "gui-smoke-eigener-wert";
+  await evaluieren(cdp, `app.secretStorage.setSecret(${JSON.stringify(EIGENER_EINTRAG)}, ${JSON.stringify(wert)}); return true;`);
+  try {
+    await zugangKonto(cdp, id, "127.0.0.1", ZUGANG_A, EIGENER_EINTRAG);
+    await evaluieren(cdp, `await app.plugins.disablePlugin(${JSON.stringify(PLUGIN_ID)}); await app.plugins.enablePlugin(${JSON.stringify(PLUGIN_ID)}); return true;`);
+    await warte(1500);
+    const text = await inDenEinstellungen(cdp, async (suche) => {
+      if (!(await suche<boolean>(zeileKlicken(ZUGANG_LABEL, `/delete|remove/i.test(x.getAttribute("aria-label") ?? "")`), 8000))) return null;
+      const frage = await suche<string>(`const m = [...document.querySelectorAll(".modal")].find((x) => /Remove this account/.test(x.textContent ?? "")); return m ? m.textContent : null;`, 5000);
+      await suche<boolean>(`const m = [...document.querySelectorAll(".modal")].find((x) => /Remove this account/.test(x.textContent ?? "")); const b = m && [...m.querySelectorAll("button")].find((x) => x.textContent === "Remove"); if (!b) return null; b.click(); return true;`, 3000);
+      return frage?.wert ?? null;
+    });
+    const danach = await pollUntil<boolean>(cdp, `return ${PLUGIN_JS}.settings.accounts.length === 0 ? true : null;`, 5000, 100);
+    const bleibt = await evaluieren<boolean>(cdp, `return app.secretStorage.getSecret(${JSON.stringify(EIGENER_EINTRAG)}) === ${JSON.stringify(wert)};`);
+    if (text === null) { nichtErreicht("V49", "keine Rückfrage zum Entfernen erreicht"); return; }
+    pruefe("V49", /keychain entry you picked yourself stays/.test(text) && danach === true && bleibt, `Rückfrage „${text}“; Konto ${danach === true ? "entfernt" : "noch da"}, selbst gewählter Eintrag ${bleibt ? "bleibt" : "WEG"}`);
+  } finally {
+    await zugangSecretsWeg(cdp);
+    await evaluieren(cdp, `${SECRET_WEG(JSON.stringify(EIGENER_EINTRAG))} return true;`).catch(() => undefined);
+  }
+}
+
+/** Konto und Passwort mit dem veröffentlichten Bau (`--alt-bau <ordner>`) speichern, dann den gebauten Stand in dasselbe Profil und denselben Vault legen. */
+async function v50_uebernahme(cdp: Cdp, a: ZaehlFake, pluginOrdner: string): Promise<void> {
+  if (ALT_BAU === undefined) { nichtErreicht("V50", "--alt-bau <ordner mit main.js, manifest.json, styles.css der veröffentlichten Fassung> fehlt"); return; }
+  const id = ZUGANG_KONTO + "-uebernahme";
+  const dateien = ["main.js", "manifest.json", "styles.css"];
+  const legen = (von: string): void => { for (const d of dateien) copyFileSync(join(von, d), join(pluginOrdner, d)); };
+  const neuStarten = `await app.plugins.disablePlugin(${JSON.stringify(PLUGIN_ID)}); await app.plugins.enablePlugin(${JSON.stringify(PLUGIN_ID)}); return true;`;
+  try {
+    legen(ALT_BAU);
+    // Das Gerät soll so dastehen wie vor dem Update: ohne das Verzeichnis, das frühere Punkte dieses Laufs angelegt haben.
+    await evaluieren(cdp, `await app.plugins.disablePlugin(${JSON.stringify(PLUGIN_ID)}); app.saveLocalStorage("${PLUGIN_ID}-secrets", null); await app.plugins.enablePlugin(${JSON.stringify(PLUGIN_ID)}); return true;`);
+    await warte(1500);
+    await zugangKonto(cdp, id, "127.0.0.1", ZUGANG_A);
+    const gespeichert = await passwortImDialog(cdp);
+    await ohneTls(cdp);
+    const alt = await abgleich(cdp, id);
+    if (!gespeichert || !alt.ok) { nichtErreicht("V50", `veröffentlichte Fassung: gespeichert=${String(gespeichert)}, Abgleich ${JSON.stringify(alt)}`); return; }
+    legen(REPO_ROOT);
+    await clearNotices(cdp);
+    await neuLaden(cdp, "v50");
+    await ohneTls(cdp);
+    const vorher = a.anmeldungen();
+    const neu = await abgleich(cdp, id);
+    const meldung = await meldungen(cdp);
+    const angemeldet = a.anmeldungen() - vorher;
+    const gleich = readFileSync(join(ALT_BAU, "main.js"), "utf8") === readFileSync(join(REPO_ROOT, "main.js"), "utf8");
+    pruefe("V50", neu.ok && angemeldet > 0 && !/password/i.test(meldung), `alt: Abgleich ok; neu: ${neu.ok ? "ok" : String(neu.code)}, ${String(angemeldet)} Anmeldungen, Meldungen „${meldung}“${gleich ? " (beide Baue gleich)" : ""}`);
+  } finally {
+    await zugangSecretsWeg(cdp);
+    legen(REPO_ROOT);
+    await evaluieren(cdp, neuStarten).catch(() => undefined);
+    await warte(1000);
+  }
+}
+
+async function zugangPruefen(cdp: Cdp, datenDatei: string, pluginOrdner: string): Promise<void> {
+  const profil = await evaluieren<string>(cdp, `return JSON.stringify(${PLUGIN_JS}.settings.profile);`);
+  const a = await zaehlFake(ZUGANG_A);
+  const b = await zaehlFake(ZUGANG_B);
+  try {
+    await nachAenderungVonAussen(cdp, datenDatei, a, { punkt: "V46", id: ZUGANG_KONTO + "-server", host: "localhost", port: ZUGANG_B, ziel: b, derselbe: false });
+    await nachAenderungVonAussen(cdp, datenDatei, a, { punkt: "V47", id: ZUGANG_KONTO + "-port", host: "127.0.0.1", port: ZUGANG_B, ziel: b, derselbe: false });
+    await nachAenderungVonAussen(cdp, datenDatei, a, { punkt: "V48", id: ZUGANG_KONTO + "-name", host: "localhost", port: ZUGANG_A, ziel: a, derselbe: true });
+    await v49_rueckfrageBeimEntfernen(cdp);
+    await v50_uebernahme(cdp, a, pluginOrdner);
+  } finally {
+    await evaluieren(cdp, `const p = ${PLUGIN_JS}; p.settings.accounts = []; p.settings.profile = JSON.parse(${JSON.stringify(profil)}); await p.saveSettings();
+      const f = app.vault.getAbstractFileByPath(${JSON.stringify(ZUGANG_ORDNER)}); if (f) await app.vault.delete(f, true); return true;`).catch(() => undefined);
+    await a.ende();
+    await b.ende();
   }
 }
 
@@ -2239,101 +2471,107 @@ async function main(): Promise<void> {
     const version = await deployteVersion(cdp, vaultPfad, konfigVerzeichnis);
     console.log(`Vault: ${VAULT} · deployte Version: ${version}\n`);
 
-    console.log("── Registrierung (ohne Neustart messbar)");
-    await v4_genauEinViewType(cdp);
-    await v8_kommandoname(cdp);
-    await v26_oeffnerNenntAnsichtstitel(cdp);
-    await v25_importOrdnerDialog(cdp);
-    console.log("");
+    if (!NUR_ZUGANG) {
+      console.log("── Registrierung (ohne Neustart messbar)");
+      await v4_genauEinViewType(cdp);
+      await v8_kommandoname(cdp);
+      await v26_oeffnerNenntAnsichtstitel(cdp);
+      await v25_importOrdnerDialog(cdp);
+      console.log("");
 
-    console.log("── Lauf-Anzeige (Gegenstelle: Schweige-Server)");
-    server = await schweigeServer();
-    await v10_laufAnzeige(cdp, server.port, server.schliessen);
-    server = null;
-    console.log("");
+      console.log("── Lauf-Anzeige (Gegenstelle: Schweige-Server)");
+      server = await schweigeServer();
+      await v10_laufAnzeige(cdp, server.port, server.schliessen);
+      server = null;
+      console.log("");
 
-    console.log("── Läufe und Register (Gegenstelle: toter Port)");
-    await testkontoSetzen(cdp, TOTER_PORT);
-    await v3_ribbonOeffnetNurUndPaletteLaeuft(cdp);
-    await v2_knopfPosition(cdp);
-    await v6_registerUeberlebtNeustart(cdp, datenDatei);
-    console.log("");
+      console.log("── Läufe und Register (Gegenstelle: toter Port)");
+      await testkontoSetzen(cdp, TOTER_PORT);
+      await v3_ribbonOeffnetNurUndPaletteLaeuft(cdp);
+      await v2_knopfPosition(cdp);
+      await v6_registerUeberlebtNeustart(cdp, datenDatei);
+      console.log("");
 
-    console.log("── Sichtbarkeit und Startup-Gate (mit Neustarts)");
-    await v1_sichtbarBeimErstoeffnen(cdp);
-    await v5b_startupGateAn(cdp);
-    console.log("");
+      console.log("── Sichtbarkeit und Startup-Gate (mit Neustarts)");
+      await v1_sichtbarBeimErstoeffnen(cdp);
+      await v5b_startupGateAn(cdp);
+      console.log("");
 
-    console.log("── Defensive Pfade");
-    await v7_kaputtesRegisterKipptDenStartNicht(cdp, datenDatei);
-    await v9_einstellungenOeffnenTrifftDenEigenenTab(cdp);
-    await v9b_hilfeZeile(cdp);
-    console.log("");
+      console.log("── Defensive Pfade");
+      await v7_kaputtesRegisterKipptDenStartNicht(cdp, datenDatei);
+      await v9_einstellungenOeffnenTrifftDenEigenenTab(cdp);
+      await v9b_hilfeZeile(cdp);
+      console.log("");
 
-    console.log("── Posteingang (Hub-Tabs)");
-    await v11_inboxTabOeffnetInhalt(cdp);
-    await v12_leererOrdnerZeigtEmptyState(cdp);
-    await v13_tabWahlUeberlebtWechsel(cdp);
-    console.log("");
+      console.log("── Posteingang (Hub-Tabs)");
+      await v11_inboxTabOeffnetInhalt(cdp);
+      await v12_leererOrdnerZeigtEmptyState(cdp);
+      await v13_tabWahlUeberlebtWechsel(cdp);
+      console.log("");
 
-    console.log("── TaskNotes-Kopplung (M5, Stub statt echtem Nachbarplugin)");
-    // Anmelden VOR der ersten Mutation. Idempotent: `taskNotesOriginalWiederherstellen` loescht die
-    // Sicherung im Renderer, ein zweiter Aufruf (Abbruch UND `finally`) findet nichts mehr vor.
-    const taskNotesZustand = beimAbbruch(async () => {
-      await taskNotesNotizAufraeumen(cdp);
-      const r = await taskNotesOriginalWiederherstellen(cdp);
-      if (r.beruehrt) console.log(`  TaskNotes-Slot: ${r.wiederhergestellt ? "Original wiederhergestellt" : "NICHT identisch wiederhergestellt"}`);
-    }, "TaskNotes-Slot zurueckgeben");
-    await taskNotesNotizAnlegenUndOeffnen(cdp);
-    try {
-      await ta_kommandoFehltOhneTaskNotes(cdp);
-      await tb_kommandoErscheintMitStub(cdp);
-      await tc_modalZeigtTitelUndFaelligkeit(cdp);
-      await td_bestaetigungRuftTasksCreate(cdp);
-      await te_postfachKnopfNurMitTaskNotes(cdp);
-    } finally {
-      await taskNotesNotizAufraeumen(cdp);
-      // Einziger Ort, der den Vorzustand zurueckschreibt (s. Kommentar an der Funktion) — ein
-      // fehlgeschlagener Restore darf hier NICHT stillschweigend durchrutschen: er ist der
-      // konkrete Schaden, vor dem der Critical-Befund warnt (ein fremdes, echtes Plugin bleibt
-      // zerstoert zurueck), und ohne den Wurf waere ein gruener Lauf trotzdem gruen.
-      const { beruehrt, wiederhergestellt } = await taskNotesOriginalWiederherstellen(cdp);
-      if (beruehrt && !wiederhergestellt) {
-        throw new Error(
-          "TaskNotes-Slot nach dem Lauf NICHT identisch wiederhergestellt — " +
-            "eine evtl. echte TaskNotes-Registrierung im Vault ist moeglicherweise beschaedigt.",
-        );
+      console.log("── TaskNotes-Kopplung (M5, Stub statt echtem Nachbarplugin)");
+      // Anmelden VOR der ersten Mutation. Idempotent: `taskNotesOriginalWiederherstellen` loescht die
+      // Sicherung im Renderer, ein zweiter Aufruf (Abbruch UND `finally`) findet nichts mehr vor.
+      const taskNotesZustand = beimAbbruch(async () => {
+        await taskNotesNotizAufraeumen(cdp);
+        const r = await taskNotesOriginalWiederherstellen(cdp);
+        if (r.beruehrt) console.log(`  TaskNotes-Slot: ${r.wiederhergestellt ? "Original wiederhergestellt" : "NICHT identisch wiederhergestellt"}`);
+      }, "TaskNotes-Slot zurueckgeben");
+      await taskNotesNotizAnlegenUndOeffnen(cdp);
+      try {
+        await ta_kommandoFehltOhneTaskNotes(cdp);
+        await tb_kommandoErscheintMitStub(cdp);
+        await tc_modalZeigtTitelUndFaelligkeit(cdp);
+        await td_bestaetigungRuftTasksCreate(cdp);
+        await te_postfachKnopfNurMitTaskNotes(cdp);
+      } finally {
+        await taskNotesNotizAufraeumen(cdp);
+        // Einziger Ort, der den Vorzustand zurueckschreibt (s. Kommentar an der Funktion) — ein
+        // fehlgeschlagener Restore darf hier NICHT stillschweigend durchrutschen: er ist der
+        // konkrete Schaden, vor dem der Critical-Befund warnt (ein fremdes, echtes Plugin bleibt
+        // zerstoert zurueck), und ohne den Wurf waere ein gruener Lauf trotzdem gruen.
+        const { beruehrt, wiederhergestellt } = await taskNotesOriginalWiederherstellen(cdp);
+        if (beruehrt && !wiederhergestellt) {
+          throw new Error(
+            "TaskNotes-Slot nach dem Lauf NICHT identisch wiederhergestellt — " +
+              "eine evtl. echte TaskNotes-Registrierung im Vault ist moeglicherweise beschaedigt.",
+          );
+        }
+        await taskNotesZustand.schliesse();
       }
-      await taskNotesZustand.schliesse();
+      console.log("");
+
+      console.log("── Unterordner (Gegenstelle: Fake-IMAP mit zwei Ebenen)");
+      await v27_unterordner(cdp);
+      console.log("");
+
+      console.log("── Versand-Plugin-API (kein echter Versand, s. Kommentar an der Funktion)");
+      await versandApiPruefen(cdp);
+      console.log("");
+
+      console.log("── Verbindungstest (Gegenstellen: Fake-IMAP und Fake-SMTP)");
+      await verbindungstests(cdp);
+      console.log("");
+
+      console.log("── Test-Mail: Absenderwahl mit zwei Konten (toter Port, es wird nichts gesendet)");
+      await v38_absenderwahl(cdp);
+      console.log("");
+
+      console.log("── Passwort-Übernahme nach dem Update");
+      await v40_passwortUebernahme(cdp);
+      console.log("");
+
+      console.log("── .eml-Import: Vorschau, Import, Rücknahme");
+      await emlImport(cdp);
+      console.log("");
+
+      console.log("── feindliche Mails: Notiz, Einzahl-Meldung, cid-Bild");
+      await emlFeindlich(cdp);
+      console.log("");
     }
-    console.log("");
 
-    console.log("── Unterordner (Gegenstelle: Fake-IMAP mit zwei Ebenen)");
-    await v27_unterordner(cdp);
-    console.log("");
-
-    console.log("── Versand-Plugin-API (kein echter Versand, s. Kommentar an der Funktion)");
-    await versandApiPruefen(cdp);
-    console.log("");
-
-    console.log("── Verbindungstest (Gegenstellen: Fake-IMAP und Fake-SMTP)");
-    await verbindungstests(cdp);
-    console.log("");
-
-    console.log("── Test-Mail: Absenderwahl mit zwei Konten (toter Port, es wird nichts gesendet)");
-    await v38_absenderwahl(cdp);
-    console.log("");
-
-    console.log("── Passwort-Übernahme nach dem Update");
-    await v40_passwortUebernahme(cdp);
-    console.log("");
-
-    console.log("── .eml-Import: Vorschau, Import, Rücknahme");
-    await emlImport(cdp);
-    console.log("");
-
-    console.log("── feindliche Mails: Notiz, Einzahl-Meldung, cid-Bild");
-    await emlFeindlich(cdp);
+    console.log("── Konto, Server und Passwort (zwei Fake-IMAP, Änderung von außen)");
+    await zugangPruefen(cdp, datenDatei, join(vaultPfad, konfigVerzeichnis, "plugins", PLUGIN_ID));
     console.log("");
   } finally {
     // Aufräumen darf nie am Ergebnis hängen: auch ein abgebrochener Lauf gibt den Vault so
