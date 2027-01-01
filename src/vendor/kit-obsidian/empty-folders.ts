@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.172.0, src/obsidian/empty-folders.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.178.0, src/obsidian/empty-folders.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { normalizePath, type App, type TFolder } from "obsidian";
 import { trashOrThrow } from "./trash-path";
 

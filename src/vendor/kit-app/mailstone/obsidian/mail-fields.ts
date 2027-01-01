@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.172.0, src/apps/mailstone/obsidian/mail-fields.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.178.0, src/apps/mailstone/obsidian/mail-fields.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die Felder einer Notiz aus dem Metadata-Cache, wie sie aus der Mail kamen.
 import type { App, TFile } from "obsidian";
 import { unquietValue } from "../../../kit/quiet-marks";

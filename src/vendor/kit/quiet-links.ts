@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.172.0, src/pure/quiet-links.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.178.0, src/pure/quiet-links.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // quiet-links.ts — ein Link auf eine Datei, deren Name `<%` enthält, so geschrieben, dass die Zeichenfolge weder in der Notiz noch in ihrer gezeichneten Fassung steht. Die Datei behält ihren Namen. Kein obsidian-Import.
 //
 // `quietMarks` geht hier nicht: ein Zeichen im Pfad, und der Link träfe die Datei nicht mehr. Ein Markdown-Link darf seinen Pfad dagegen kodiert schreiben, und Obsidian liest daraus wieder genau denselben

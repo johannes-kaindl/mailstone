@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.172.0, src/apps/mailstone/obsidian/views/cockpit-panel.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.178.0, src/apps/mailstone/obsidian/views/cockpit-panel.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { Platform, setIcon } from "obsidian";
 import { t, tn } from "../../../../code-kit/i18n";
 import type { Account } from "../../core/settings";

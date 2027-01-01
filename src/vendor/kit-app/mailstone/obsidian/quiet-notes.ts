@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.172.0, src/apps/mailstone/obsidian/quiet-notes.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.178.0, src/apps/mailstone/obsidian/quiet-notes.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Einmal je Geraet und Vault: vorhandene Mail-Notizen auf die heutige Schreibweise fuer fremden Text bringen (`core/merge/quiet-note`).
 import { Notice, TFile, type App, type EventRef } from "obsidian";
 import { createDeviceStore, deviceFlag } from "../../../kit-obsidian/device-store";

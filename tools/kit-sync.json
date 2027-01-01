@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.172.0"
+      "ref": "0.178.0"
     },
     "code-kit": {
-      "ref": "0.152.0"
+      "ref": "0.153.0"
     }
   },
   "targets": [
@@ -149,7 +149,8 @@
         "endpoint-origin",
         "quiet-links",
         "quiet-note",
-        "quiet-places"
+        "quiet-places",
+        "link-after-move"
       ],
       "rewrite": [
         [
@@ -159,6 +160,14 @@
         [
           "../pure/",
           "./"
+        ],
+        [
+          "../vendor/code-kit/web/",
+          "../code-kit/"
+        ],
+        [
+          "../obsidian/",
+          "../kit-obsidian/"
         ]
       ]
     },
@@ -232,7 +241,8 @@
         "short-name",
         "after-link-update",
         "device-secrets",
-        "foreign-note"
+        "foreign-note",
+        "notes-rewritten-by-move"
       ],
       "rewrite": [
         [
@@ -270,6 +280,10 @@
         [
           "../../obsidian/",
           "../../kit-obsidian/"
+        ],
+        [
+          "../../vendor/code-kit/web/",
+          "../../code-kit/"
         ]
       ],
       "vendorJson": "src/vendor/kit-app"
@@ -290,6 +304,10 @@
         [
           "../../../obsidian/",
           "../../../kit-obsidian/"
+        ],
+        [
+          "../../../vendor/code-kit/web/",
+          "../../../code-kit/"
         ]
       ],
       "vendorJson": false
@@ -310,6 +328,10 @@
         [
           "../../../../obsidian/",
           "../../../../kit-obsidian/"
+        ],
+        [
+          "../../../../vendor/code-kit/web/",
+          "../../../../code-kit/"
         ]
       ],
       "vendorJson": false
@@ -330,6 +352,10 @@
         [
           "../../../../obsidian/",
           "../../../../kit-obsidian/"
+        ],
+        [
+          "../../../../vendor/code-kit/web/",
+          "../../../../code-kit/"
         ]
       ],
       "vendorJson": false
@@ -350,6 +376,10 @@
         [
           "../../../../obsidian/",
           "../../../../kit-obsidian/"
+        ],
+        [
+          "../../../../vendor/code-kit/web/",
+          "../../../../code-kit/"
         ]
       ],
       "vendorJson": false
@@ -370,6 +400,10 @@
         [
           "../../../../obsidian/",
           "../../../../kit-obsidian/"
+        ],
+        [
+          "../../../../vendor/code-kit/web/",
+          "../../../../code-kit/"
         ]
       ],
       "vendorJson": false
@@ -390,6 +424,10 @@
         [
           "../../../../obsidian/",
           "../../../../kit-obsidian/"
+        ],
+        [
+          "../../../../vendor/code-kit/web/",
+          "../../../../code-kit/"
         ]
       ],
       "vendorJson": false
@@ -410,6 +448,10 @@
         [
           "../../../../obsidian/",
           "../../../../kit-obsidian/"
+        ],
+        [
+          "../../../../vendor/code-kit/web/",
+          "../../../../code-kit/"
         ]
       ],
       "vendorJson": false
@@ -430,6 +472,10 @@
         [
           "../../../../obsidian/",
           "../../../../kit-obsidian/"
+        ],
+        [
+          "../../../../vendor/code-kit/web/",
+          "../../../../code-kit/"
         ]
       ],
       "vendorJson": false
@@ -450,6 +496,10 @@
         [
           "../../../../obsidian/",
           "../../../../kit-obsidian/"
+        ],
+        [
+          "../../../../vendor/code-kit/web/",
+          "../../../../code-kit/"
         ]
       ],
       "vendorJson": false
@@ -494,6 +544,10 @@
         [
           "../../../../obsidian/",
           "../../../../kit-obsidian/"
+        ],
+        [
+          "../../../../vendor/code-kit/web/",
+          "../../../../code-kit/"
         ]
       ],
       "vendorJson": false
@@ -514,6 +568,10 @@
         [
           "../../../../obsidian/",
           "../../../../kit-obsidian/"
+        ],
+        [
+          "../../../../vendor/code-kit/web/",
+          "../../../../code-kit/"
         ]
       ],
       "vendorJson": false
@@ -534,6 +592,10 @@
         [
           "../../../../obsidian/",
           "../../../../kit-obsidian/"
+        ],
+        [
+          "../../../../vendor/code-kit/web/",
+          "../../../../code-kit/"
         ]
       ],
       "vendorJson": false
@@ -554,6 +616,10 @@
         [
           "../../../../obsidian/",
           "../../../../kit-obsidian/"
+        ],
+        [
+          "../../../../vendor/code-kit/web/",
+          "../../../../code-kit/"
         ]
       ],
       "vendorJson": false
@@ -574,6 +640,10 @@
         [
           "../../../../obsidian/",
           "../../../../kit-obsidian/"
+        ],
+        [
+          "../../../../vendor/code-kit/web/",
+          "../../../../code-kit/"
         ]
       ],
       "vendorJson": false
@@ -594,6 +664,10 @@
         [
           "../../../obsidian/",
           "../../../kit-obsidian/"
+        ],
+        [
+          "../../../vendor/code-kit/web/",
+          "../../../code-kit/"
         ]
       ],
       "vendorJson": false
@@ -614,6 +688,10 @@
         [
           "../../../../obsidian/",
           "../../../../kit-obsidian/"
+        ],
+        [
+          "../../../../vendor/code-kit/web/",
+          "../../../../code-kit/"
         ]
       ],
       "vendorJson": false
@@ -634,6 +712,10 @@
         [
           "../../../../obsidian/",
           "../../../../kit-obsidian/"
+        ],
+        [
+          "../../../../vendor/code-kit/web/",
+          "../../../../code-kit/"
         ]
       ],
       "vendorJson": false

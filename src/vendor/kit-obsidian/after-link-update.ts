@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.172.0, src/obsidian/after-link-update.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.178.0, src/obsidian/after-link-update.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // In eine Notiz schreiben, während Obsidian nach einem Umbenennen Links nachzieht.
 //
 // Obsidian merkt sich die Stellen der Links, verschiebt die Datei, fragt vielleicht nach und schreibt die neuen Links danach blind an diese Stellen. Ändert dazwischen jemand die Notiz, landet der neue Link mitten in ihrem Text

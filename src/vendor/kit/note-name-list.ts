@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.172.0, src/pure/note-name-list.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.178.0, src/pure/note-name-list.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Notizen in einer Meldung beim Namen nennen statt nur zu zählen: ein paar Namen, vom Rest die Zahl.
 import { noteName } from "../code-kit/rel-path";
 

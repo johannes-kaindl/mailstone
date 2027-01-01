@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.172.0, src/apps/mailstone/obsidian/held-moves.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.178.0, src/apps/mailstone/obsidian/held-moves.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Umzuege, die auf den Nutzer warten. Zieht eine Mail auf dem Server um und zeigt eine andere Notiz auf sie, fragt Obsidian beim Verschieben nach den
 // Links, solange „Interne Links automatisch aktualisieren“ aus ist. Im Abgleich beantwortet das niemand: er stand, bis jemand klickte. Und bei
 // offener Frage weiterschreiben geht auch nicht, Obsidian setzt den Link danach an die alte Textstelle und zerstoert Text (gemessen 2026-12-24 an
